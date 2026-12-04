@@ -1,6 +1,6 @@
 {
-  "name": "taigasteam",
-  "version": "3.2.0",
+  "name": "dantelauncher",
+  "version": "3.2.0-lf.1",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -14,15 +14,14 @@
     "build:locales": "node tools/build-locales.mjs"
   },
   "main": "desktop/main.cjs",
-  "productName": "TaigaSteam",
-  "description": "Taiga Launcher, jogos de emulador, de PC e ports de console na Biblioteca Steam",
+  "productName": "Dante Launcher",
+  "description": "Dante Launcher - emulator, PC and console port games in the Steam library",
   "devDependencies": {
     "electron": "44.7.1"
   },
-  "taigaUpdates": "GabrielTaiga/Taiga-Launcher-for-Steam",
-  "taigaUpdatesFallback": ["GabrielTaiga/taiga-launcher"],
+  "taigaUpdates": "eisora08/dante-launcher",
   "taigaDiscord": "",
   "taigaServer": "https://taiga-launcher.taigadominio.workers.dev",
-  "author": "Taiga (GabrielTaiga)",
-  "repository": "https://github.com/GabrielTaiga/taiga-launcher"
+  "author": "eisora08 (fork of Taiga by GabrielTaiga)",
+  "repository": "https://github.com/eisora08/dante-launcher"
 }
