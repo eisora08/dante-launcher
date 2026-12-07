@@ -28,10 +28,16 @@ import {SteamCommunity} from './lib/steam-community.mjs';
 import {RALogWatcher,raLogCandidates} from './lib/ra-log.mjs';
 import {externalResults,externalPreview} from './lib/external.mjs';
 import {reconcile,inventoryCandidates,duplicateOf,portTwinOf} from './lib/reconcile.mjs';
+import {createRecomp} from './lib/recomp.mjs';
+import {createRecompDownloads} from './lib/recomp-download.mjs';
+import {createLuaGames} from './lib/lua-games.mjs';
+import {createPlugins} from './lib/plugins.mjs';
+import {createThemes} from './lib/themes.mjs';
+import {createTools} from './lib/tools.mjs';
 import {collectionWrites,collectionDelete} from './lib/steam-collections.mjs';
 import {brandIcons} from './lib/brand-icons.mjs';
 import {readBuiltinKeys,attachBuiltinKeys} from './lib/builtin-keys.mjs';
-import {installedGames,libraryShortcuts,localArt,localPlaytime,ownedGames} from './lib/steam-library.mjs';
+import {installedGames,libraryShortcuts,localArt,cacheArt,localPlaytime,ownedGames} from './lib/steam-library.mjs';
 import {inventory} from './lib/inventory.mjs';
 import {exactIdentity,identityKey,internallyIdentified} from './lib/identification.mjs';
 import {obsoleteArtwork,commitSteamFiles} from './lib/steam-write.mjs';
@@ -115,6 +121,19 @@ export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,l
  // Xbox: abre a página do jogo no app Xbox. Quando o jogo aparece instalado, a mesma entrada vira o jogo
  // instalado (mesmo atalho da Steam, mesmas artes e tempo de jogo).
  const legendary=new Legendary({dataDir,log:m=>nglNote('[epic] '+m)});setLegendaryExe(legendary.exe);
+// Catálogo Recomp: só dados públicos (GPL-safe), cache de 6 h em cache/recomp.
+const recomp=createRecomp({dataDir,log:m=>nglNote('[recomp] '+m)});
+// Builds Recomp: release do GitHub, download streaming e extração ZIP.
+const recompDownloads=createRecompDownloads({dataDir,recomp,log:m=>nglNote('[recomp] '+m)});
+// AppIds dos manifests .lua da Steam entram no tab Steam Library como "Tu cuenta".
+const luaGames=createLuaGames({dataDir,log:m=>nglNote('[lua] '+m)});
+try{setTimeout(()=>luaGames.warm(config.steamDir),8000).unref?.();}catch{}
+// Plugins locais do LumaForge: leitura do disco e alternância via extension-config.json.
+const plugins=createPlugins({log:m=>nglNote('[plugins] '+m)});
+// Temas: active.json no formato Millennium + sync via named pipe do proxy.
+const themes=createThemes({log:m=>nglNote('[themes] '+m)});
+// Componentes na raiz da Steam: só leitura (estado, versão local e última release).
+const tools=createTools({log:m=>nglNote('[tools] '+m)});
  const installWatch=new Map();
  const pfnFromUrl=u=>String(u||'').match(/AppsFolder\\([^!\\]+)!/i)?.[1]||'';
  const itemStoreKey=it=>it.store==='epic'?(it.appName?'epic:'+String(it.appName).toLowerCase():''):it.store==='xbox'?((it.pfn||pfnFromUrl(it.url))?'xbox:'+String(it.pfn||pfnFromUrl(it.url)).toLowerCase():''):'';
@@ -647,6 +666,10 @@ export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,l
  function sync(ids,opts={}){const run=syncChain.then(()=>syncNow(ids,opts));syncChain=run.catch(()=>{});return run;}
  async function syncNow(ids,{remove=false,restart=false,openSteam=false,installIntegration=true,adopt={},classic=false,dropCollection=false}={}){
   validatePaths(false);if(!Array.isArray(ids))throw Error('Seleção inválida.');const games=[...new Set(ids)].map(getGame);if(!games.length)throw Error('Selecione pelo menos um jogo.');
+  // Jogo recém-importado (Recomp) com enriquecimento pendente: aplica capa e ficha antes de gravar o atalho,
+  // para o botão "Adicionar à Steam" não criar um atalho sem arte na janela entre a importação e o fundo.
+  if(!remove){let touched=false;for(const g of games){const job=pendingFinish.get(g.id);if(!job)continue;try{await quickCover(g,job.choice);}catch{}try{if(job.choice)await providers.enrich(g,{igdb:job.choice.igdb,sgdb:job.choice.sgdb,free:job.choice.free});}catch{}// Mantém o trabalho de fundo (vínculo com a Steam, tamanho, tradução), só evita repetir a ficha.
+   pendingFinish.set(g.id,{...job,choice:null});touched=true;}if(touched)persist();}
   if(!remove)for(const g of games){if(!g.demo&&!g.notInstalled&&!isFile(g.path))throw Error('Jogo não encontrado: '+g.title);launchFor(g,config,demoExecutable);}
   const wasRunning=await win.running({fresh:true}),active=wasRunning?await win.activeAccount():null;if(active&&active!==config.account)throw Error('A conta selecionada não é a conta aberta na Steam. Selecione a conta '+active+' nas configurações para aplicar nesta Biblioteca.');
   // Steam aberta com a integração: adiciona/atualiza direto na Steam, sem fechar nem reiniciar.
@@ -791,7 +814,7 @@ export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,l
   const url=new URL(req.url,local),route=url.pathname;
   const send=(data,status=200)=>{if(data&&typeof data==='object')for(const key of ['error','message'])if(typeof data[key]==='string')data[key]=locale.text(data[key]);res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
   try{
-   if(req.method==='GET'&&route==='/api/steam-art'){const appId=Number(url.searchParams.get('appid')),kind=url.searchParams.get('kind');if(!Number.isSafeInteger(appId)||!['cover','hero','logo','wide','icon'].includes(kind))throw Error('Arte inválida.');const image=localArt(config.steamDir,config.account,appId)[kind];if(!image){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':image.file.endsWith('.png')?'image/png':image.file.endsWith('.ico')?'image/x-icon':image.file.endsWith('.webp')?'image/webp':'image/jpeg'});return res.end(fs.readFileSync(image.file));}
+   if(req.method==='GET'&&route==='/api/steam-art'){const appId=Number(url.searchParams.get('appid')),kind=url.searchParams.get('kind');if(!Number.isSafeInteger(appId)||!['cover','hero','logo','wide','icon'].includes(kind))throw Error('Arte inválida.');const image=localArt(config.steamDir,config.account,appId)[kind]||cacheArt(config.steamDir,appId)[kind];if(!image){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':image.file.endsWith('.png')?'image/png':image.file.endsWith('.ico')?'image/x-icon':image.file.endsWith('.webp')?'image/webp':image.file.endsWith('.svg')?'image/svg+xml':'image/jpeg'});return res.end(fs.readFileSync(image.file));}
    if(route==='/api/avatar'){if(origin&&origin!==local&&origin!==`http://localhost:${port}`){res.writeHead(403);return res.end();}const account=win.accounts(config.steamDir).find(a=>a.id===url.searchParams.get('id')),file=account&&win.avatarFile(config.steamDir,account.steamId);if(!file){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':file.endsWith('.png')?'image/png':'image/jpeg'});return res.end(fs.readFileSync(file));}
    if(/^\/flags\/(pt-BR|en|es|fr|de)\.svg$/.test(route)){res.writeHead(200,{'Content-Type':'image/svg+xml'});return res.end(fs.readFileSync(path.join(ROOT,'web',route)));}
    if(route==='/locale.js'){res.writeHead(200,{'Content-Type':'text/javascript'});return res.end(fs.readFileSync(path.join(ROOT,'locales/catalog.cjs'),'utf8')+'\n'+fs.readFileSync(path.join(ROOT,'locales/runtime.cjs'),'utf8'));}
@@ -812,13 +835,15 @@ export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,l
     const key=gid+':'+n+':'+g.cardSet.at+':'+(g.art?.logo||''),hit=cardCache.get(key);const svg=hit||cardSvg({image:path.join(dataDir,'art',path.basename(it.file)),name:it.name,kind:it.kind,logo:g.art?.logo?path.join(dataDir,'art',path.basename(g.art.logo)):'',title:g.title});if(!hit){cardCache.set(key,svg);if(cardCache.size>200)cardCache.delete(cardCache.keys().next().value);}
     res.writeHead(200,{'Content-Type':'image/svg+xml; charset=utf-8','Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'});return res.end(svg);}
    if(req.method==='GET'&&route.startsWith('/store-art/')){const g=db.games.find(x=>x.id===route.slice(11));const url=g?.storeImages?.cover;if(!g||!url){res.writeHead(404);return res.end();}let name=g.art?.cover;if(!name){try{name=await providers.image(url);if(!g.art?.cover&&!g.artPinned?.cover){g.art={...(g.art||{}),cover:name};persistSoon();}}catch{res.writeHead(404);return res.end();}}const f=path.join(dataDir,'art',path.basename(name));if(!isFile(f)){res.writeHead(404);return res.end();}const b=fs.readFileSync(f);res.writeHead(200,{'Content-Type':imageType(b)==='png'?'image/png':imageType(b)==='ico'?'image/x-icon':'image/jpeg','Cache-Control':'private, max-age=600'});return res.end(b);}
+   if(req.method==='GET'&&route==='/api/dante-theme-preview'){if(origin&&origin!==local&&origin!==`http://localhost:${port}`){res.writeHead(403);return res.end();}const id=String(url.searchParams.get('id')||'');if(!id||/[\\/]/.test(id)||id.includes('..')){res.writeHead(400);return res.end();}let file;try{file=await themes.preview(id);}catch{res.writeHead(404);return res.end();}try{const bytes=fs.readFileSync(file),ext=path.extname(file).toLowerCase(),type=ext==='.png'?'image/png':ext==='.webp'?'image/webp':ext==='.gif'?'image/gif':'image/jpeg';res.writeHead(200,{'Content-Type':type,'Cache-Control':'private, max-age=300'});return res.end(bytes);}catch{res.writeHead(404);return res.end();}}
+   if(req.method==='GET'&&route==='/api/dante-theme-catalog-preview'){if(origin&&origin!==local&&origin!==`http://localhost:${port}`){res.writeHead(403);return res.end();}const id=String(url.searchParams.get('id')||'');if(!id||id.length>200){res.writeHead(400);return res.end();}let file;try{file=await themes.catalogPreview(id);}catch{res.writeHead(404);return res.end();}try{const bytes=fs.readFileSync(file),ext=path.extname(file).toLowerCase(),type=ext==='.png'?'image/png':ext==='.webp'?'image/webp':ext==='.gif'?'image/gif':'image/jpeg';res.writeHead(200,{'Content-Type':type,'Cache-Control':'private, max-age=86400'});return res.end(bytes);}catch{res.writeHead(404);return res.end();}}
    if(route.startsWith('/art/')){const name=route.slice(5);if(!/^[a-f0-9]+\.(png|jpg|ico)$/.test(name))throw Error('Imagem inválida');const f=path.join(dataDir,'art',name);if(!fs.existsSync(f)){res.writeHead(404);return res.end();}const stat=fs.statSync(f),etag='"'+stat.size+'-'+stat.mtimeMs+'"';res.setHeader('Cache-Control','private, max-age=0, must-revalidate');res.setHeader('ETag',etag);if(req.headers['if-none-match']===etag){res.writeHead(304);return res.end();}res.writeHead(200,{'Content-Type':name.endsWith('.jpg')?'image/jpeg':name.endsWith('.ico')?'image/x-icon':'image/png'});return res.end(fs.readFileSync(f));}
    if(!route.startsWith('/api/')){
     if(origin==='https://steamloopback.host'){res.writeHead(403);return res.end();}
     if(/^\/fonts\/[A-Za-z0-9_-]+\.ttf$/.test(route)){const f=path.join(ROOT,'web',route);if(!isFile(f)){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':'font/ttf'});return res.end(fs.readFileSync(f));}
-    const name=({'/':'index.html','/app.js':'app.js','/style.css':'style.css','/achievement-view.js':'achievement-view.cjs','/achievement-view.css':'achievement-view.css','/qrcode.js':'qrcode.js'})[route];if(!name){res.writeHead(404);return res.end();}
+    const name=({'/':'index.html','/app.js':'app.js','/style.css':'style.css','/themes.css':'themes.css','/chrome.css':'chrome.css','/dante.js':'dante.js','/dante.css':'dante.css','/achievement-view.js':'achievement-view.cjs','/achievement-view.css':'achievement-view.css','/qrcode.js':'qrcode.js'})[route];if(!name){res.writeHead(404);return res.end();}
     let data=fs.readFileSync(path.join(ROOT,'web',name));if(name==='index.html')data=Buffer.from(data.toString().replace('__ADMIN_TOKEN__',config.adminToken));
-    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' https://media.retroachievements.org https://cdn2.steamgriddb.com https://cdn.steamgriddb.com https://images.igdb.com https://shared.fastly.steamstatic.com https://shared.steamstatic.com; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'");
+    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' https://media.retroachievements.org https://cdn2.steamgriddb.com https://cdn.steamgriddb.com https://images.igdb.com https://shared.fastly.steamstatic.com https://shared.steamstatic.com https://recompstore.com; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'");
     res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.css')?'text/css':'text/javascript'});return res.end(data);
    }
    const token=req.headers.authorization?.replace(/^Bearer /,'');const admin=token===config.adminToken,read=token===config.readToken;
@@ -838,8 +863,10 @@ export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,l
     const local=installedGames(config.steamDir),shorts=libraryShortcuts(config.steamDir,config.account);let owned=[],complete=false,message='';
     try{owned=await ownedGames(providers,config);complete=true;save(path.join(dataDir,'cache','steam-owned-'+config.account+'.json'),{at:Date.now(),games:owned});}catch(e){message=e.message;const old=json(path.join(dataDir,'cache','steam-owned-'+config.account+'.json'),null);if(old){owned=old.games;message+=' Mostrando a última lista salva.';}}
     const combined=new Map();for(const g of [...owned,...local.filter(g=>!complete||owned.some(o=>o.appId===g.appId)),...shorts])combined.set(g.appId,{...combined.get(g.appId),...g});
+    // Manifests .lua da Steam: só o appId é necessário para pintar a card e trocar o artwork.
+    try{const lua=luaGames.games(config.steamDir);for(const entry of lua.games)if(!combined.has(entry.appId))combined.set(entry.appId,{appId:entry.appId,title:entry.title,lua:true,depots:entry.depots,pins:entry.pins,mtime:entry.mtime});if(lua.pending)luaGames.warm(config.steamDir);}catch(e){nglNote('[lua] '+e.message);}
     const artDb=json(path.join(dataDir,'steam-art-edits.json'),{}),played=localPlaytime(config.steamDir,config.account);nativeGames.clear();const list=[];
-    for(const raw of combined.values()){const lp=played.get(raw.appId),item=lp&&!raw.shortcut?{...raw,playtime:Math.max(raw.playtime||0,lp.playtime),lastPlayed:Math.max(raw.lastPlayed||0,lp.lastPlayed)}:raw;const id='steam-'+config.account+'-'+item.appId,stored=artDb[id]||{},g={...stored,...item,id,native:true,platformName:'PC (Microsoft Windows)',metadata:{},art:stored.art||{},artPinned:stored.artPinned||{},account:config.account};nativeGames.set(id,g);list.push({...g,localArt:Object.fromEntries(Object.entries(localArt(config.steamDir,config.account,item.appId)).map(([kind,value])=>[kind,value.url]))});}
+    for(const raw of combined.values()){const lp=played.get(raw.appId),item=lp&&!raw.shortcut?{...raw,playtime:Math.max(raw.playtime||0,lp.playtime),lastPlayed:Math.max(raw.lastPlayed||0,lp.lastPlayed)}:raw;const id='steam-'+config.account+'-'+item.appId,stored=artDb[id]||{},g={...stored,...item,id,native:true,platformName:'PC (Microsoft Windows)',metadata:{},art:stored.art||{},artPinned:stored.artPinned||{},account:config.account};nativeGames.set(id,g);const art={...cacheArt(config.steamDir,item.appId),...localArt(config.steamDir,config.account,item.appId)};list.push({...g,localArt:Object.fromEntries(Object.entries(art).map(([kind,value])=>[kind,value.url]))});}
     return send({games:list.sort((a,b)=>a.title.localeCompare(b.title)),complete,message});
    }
 
@@ -848,15 +875,117 @@ export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,l
    if(req.method==='GET'&&route==='/api/jobs')return send({jobs:queue.summary(),scanStatus});
    if(req.method==='GET'&&route==='/api/activity')return send({items:json(path.join(dataDir,'activity.json'),[])});
    if(req.method==='GET'&&route==='/api/state'){readSteamSnapshot();return send({settings:configView(),games:db.games.filter(g=>!g.hidden).map(privateGame),hiddenGames:db.games.filter(g=>g.hidden).map(privateGame),busy,lastSync:json(path.join(dataDir,'last-sync.json'),null)});}
+// Recomp: catálogo público em cache, sem código de terceiros.
+if(req.method==='GET'&&route==='/api/recomp-catalog'){
+ const force=url.searchParams.get('refresh')==='1';
+ try{await recomp.ensure(force);}catch(e){return send({error:'Catálogo Recomp indisponível: '+e.message},502);}
+ return send(recomp.browse({q:url.searchParams.get('q')||'',origin:url.searchParams.get('origin')||'',limit:Number(url.searchParams.get('limit'))||60,offset:Number(url.searchParams.get('offset'))||0})||{total:0,apps:[],origins:[]});
+}
+if(req.method==='GET'&&route==='/api/recomp-status')return send(recomp.status()||{apps:0});
+// Builds Recomp: release do GitHub sob demanda, download em segundo plano.
+if(req.method==='GET'&&route==='/api/dante-recomp-state'){
+ const st=recompDownloads.state();
+ for(const item of st.installed){
+  item.missing=!item.exe||!isFile(item.exe);
+  const g=db.games.find(x=>!x.demo&&(String(x.path||'').toLowerCase()===String(item.exe||'').toLowerCase()||String(x.gameRoot||'').toLowerCase()===String(item.dir||'').toLowerCase()));
+  if(g){item.gameId=g.id;item.title=g.title;item.inSteam=!!g.bindings?.[config.account];}
+  // Catalog fields (cover, origin, canonical name) for the installed cards.
+  const app=recomp.find(item.appId);
+  if(app){item.game=item.game||app.game||'';item.origin=app.origin||'';item.cover=app.cover||'';item.hero=app.hero||'';item.repo=app.repo||'';}
+ }
+ return send(st);
+}
+if(req.method==='GET'&&route==='/api/dante-recomp-job')return send(recompDownloads.job(String(url.searchParams.get('id')||''))||{});
+// Update das builds instaladas: compara a tag gravada com a última release do
+// GitHub (cache de 6 h + ETag). Não bloqueia /api/state e tolera falhas.
+if(req.method==='POST'&&route==='/api/dante-recomp-updates'){
+ const normTag=v=>String(v||'').trim().replace(/^v/i,'').toLowerCase();
+ const list=recompDownloads.installed().filter(r=>r.appId&&r.exe&&isFile(r.exe));
+ const items=[],errors={};let next=0;
+ const one=async()=>{while(next<list.length){const r=list[next++];
+  const app=recomp.find(r.appId);if(!app||!app.repo){errors[r.appId]='Repositório não encontrado no catálogo.';continue;}
+  try{const latest=await recompDownloads.latest(app);const current=normTag(r.tag||r.version),nextTag=normTag(latest.tag||latest.name);
+   const item={appId:r.appId,currentTag:r.tag||'',latestTag:latest.tag||'',latestName:latest.name||'',published:latest.published||'',update:!!nextTag&&nextTag!==current};
+   items.push(item);
+  }catch(e){errors[r.appId]=e.message;}
+ }};
+ await Promise.all(Array.from({length:Math.min(3,list.length||1)},one));return send({items,errors});
+}
+// Plugins: estado real da pasta do LumaForge (nada é instalado por aqui).
+if(req.method==='GET'&&route==='/api/dante-plugins'){
+ try{return send({dir:plugins.dir(),plugins:await plugins.list()});}catch(e){return send({error:'Pasta de plugins indisponível: '+e.message},502);}
+}
+// Componentes da raiz da Steam (CDP Proxy, OpenSteamTool, CloudRedirect) — leitura apenas.
+if(req.method==='GET'&&route==='/api/dante-tools'){
+ try{return send(await tools.status({force:url.searchParams.get('refresh')==='1'}));}catch(e){return send({error:'Componentes indisponíveis: '+e.message},502);}
+}
+// Temas: active.json no formato Millennium + os skin.json instalados.
+if(req.method==='GET'&&route==='/api/dante-themes'){
+ try{return send(themes.state());}catch(e){return send({error:'Pasta de temas indisponível: '+e.message},502);}
+}
+if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
+ try{return send(await themes.catalog(url.searchParams.get('refresh')==='1'));}catch(e){return send({error:'Catálogo de temas indisponível: '+e.message},502);}
+}
    if(req.method!=='POST')return send({error:'Rota não encontrada'},404);
    let text='';for await(const chunk of req){text+=chunk;if(text.length>1024*1024)throw Error('Requisição muito grande');}const body=JSON.parse(text||'{}');
    // 2.2.3: uma tarefa em segundo plano (artes, busca na Steam, conquistas) ou outro pedido em andamento não recusa
    // mais o clique: o pedido espera a vez (a fila não começa outra tarefa enquanto houver pedido esperando).
    // Login de contas e escolha de arquivo/pasta não mexem na coleção: abrem na hora, sem esperar outra tarefa.
-   const free=/^\/api\/((epic|xbox|psn|ra)-(login|logout)|pick|bug-report)$/.test(route);
+   const free=/^\/api\/((epic|xbox|psn|ra)-(login|logout)|pick|bug-report)$/.test(route)||/^\/api\/dante-recomp-(root|release|download|cancel|uninstall|open)$/.test(route);
    if(!free&&(busy||queue.running)){waiting++;try{const until=Date.now()+180000;while((busy||queue.running)&&Date.now()<until&&!closed)await new Promise(r=>setTimeout(r,120));}finally{waiting--;}}
    if(!free&&(busy||queue.running))return send({error:'Uma operação já está em andamento. Aguarde.'},409);if(!free)busy=true;
    try{
+    // Liga/desliga um plugin local. O proxy relê a pasta no próximo ciclo.
+    // Builds Recomp: release do GitHub, download em segundo plano e estado instalado.
+    if(route==='/api/dante-recomp-root')return send({root:recompDownloads.setRoot(body.dir)});
+    if(route==='/api/dante-recomp-release'){const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');try{return send(await recompDownloads.resolve(app));}catch(e){return send({error:e.message},502);}}
+    if(route==='/api/dante-recomp-download'){const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');return send(recompDownloads.start(app));}
+    if(route==='/api/dante-recomp-cancel')return send(recompDownloads.cancel(String(body.id||'')));
+    if(route==='/api/dante-recomp-uninstall')return send(recompDownloads.uninstall(String(body.id||'')));
+    if(route==='/api/dante-recomp-open'){const id=String(body.id||''),record=recompDownloads.installed().find(x=>x.appId===id),dir=record?.dir||recompDownloads.root();if(process.platform==='win32')try{spawn(explorer(),[dir],{detached:true,stdio:'ignore'}).unref();}catch{}return send({dir});}
+    if(route==='/api/dante-plugins/toggle'){
+     if(typeof body.id!=='string'||!body.id)throw Error('Plugin inválido.');
+     return send({plugin:plugins.setEnabled(body.id,body.enabled!==false)});
+    }
+    if(route==='/api/dante-plugins/install'){
+     if(typeof body.id!=='string'||!body.id)throw Error('Plugin inválido.');
+     return send(await plugins.install(body.id));
+    }
+    if(route==='/api/dante-plugins/uninstall'){
+     if(typeof body.id!=='string'||!body.id)throw Error('Plugin inválido.');
+     return send(await plugins.uninstall(body.id));
+    }
+    if(route==='/api/dante-tools/install'){
+     if(typeof body.id!=='string'||!body.id)throw Error('Componente inválido.');
+     return send(await tools.install(body.id));
+    }
+    if(route==='/api/dante-tools/uninstall'){
+     if(typeof body.id!=='string'||!body.id)throw Error('Componente inválido.');
+     return send(await tools.uninstall(body.id));
+    }
+    if(route==='/api/dante-tools/toggle'){
+     if(typeof body.id!=='string'||!body.id)throw Error('Componente inválido.');
+     return send(await tools.toggle(body.id,body.enabled!==false));
+    }
+    if(route==='/api/dante-themes/activate'){
+     if(typeof body.id!=='string'||!body.id)throw Error('Tema inválido.');
+     return send(await themes.activate(body.id));
+    }
+    if(route==='/api/dante-themes/deactivate')return send(await themes.deactivate());
+    if(route==='/api/dante-themes/condition'){
+     if(typeof body.id!=='string'||!body.id||typeof body.key!=='string'||!body.key)throw Error('Condição inválida.');
+     if(body.reset===true)return send(await themes.resetCondition(body.id,body.key));
+     if(typeof body.value!=='string')throw Error('Valor inválido.');
+     return send(await themes.setCondition(body.id,body.key,body.value));
+    }
+    if(route==='/api/dante-theme-install'){
+     if(typeof body.id!=='string'||!body.id)throw Error('Tema inválido.');
+     return send(await themes.install(body.id));
+    }
+    if(route==='/api/dante-theme-uninstall'){
+     if(typeof body.id!=='string'||!body.id)throw Error('Tema inválido.');
+     return send(await themes.uninstall(body.id));
+    }
     if(route==='/api/native-art-apply'){const g=getGame(body.id);if(!g.native||g.account!==config.account)throw Error('Reabra a biblioteca da conta selecionada.');validatePaths(false);const grid=path.join(config.steamDir,'userdata',config.account,'config/grid'),writes=[];for(const [kind,name] of Object.entries(g.art||{})){const suffix={cover:'p',wide:'',hero:'_hero',logo:'_logo',icon:'_icon'}[kind];if(suffix===undefined)continue;let bytes=fs.readFileSync(path.join(dataDir,'art',path.basename(name))),ext=imageType(bytes);if(kind==='icon'){bytes=await iconBytes(bytes,iconResize);ext='ico';}writes.push([path.join(grid,g.appId+suffix+'.'+ext),bytes]);}if(!writes.length)throw Error('Escolha uma arte primeiro.');const wasRunning=await win.running();if(wasRunning){const active=await win.activeAccount();if(active&&active!==config.account)throw Error('Selecione o perfil aberto na Steam antes de aplicar.');if(!body.restart)throw Error('Feche a Steam ou marque fechar e reabrir para aplicar.');await win.stopSteam(config.steamDir);}if(await win.running())throw Error('A Steam ainda está aberta.');const result=commitSteamFiles(writes,obsoleteArtwork(grid,writes.map(([f])=>f)),path.join(dataDir,'backups','native-art',config.account,Date.now().toString()));if(wasRunning&&body.restart)win.startSteam(config.steamDir,Number(config.steamDebugPort)||DEFAULT_DEBUG_PORT);return send({message:'Artes aplicadas. Confira na Steam.',result});}
     if(route==='/api/emulators-discover'){
      const roots=body.paths||defaultDiscoveryRoots(config,{appRoot:launcherExecutable?path.dirname(launcherExecutable):ROOT});const found=await inventory('emulators',roots);discoveryResult=found;const applied=applyDiscovery(config,found,{force:true});saveConfig();clearRetroArchCache();const moved=await reassignProfiles();return send({applied,moved:moved.changed,readyGames:moved.ready,...found});
@@ -1001,7 +1130,7 @@ export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,l
      const hadArtKeys=!!config.sgdbKey,hadIgdb=!!(config.igdbId&&config.igdbSecret);for(const key of ['sgdbKey','igdbId','igdbSecret','raKey','steamKey'])if(typeof body[key]==='string'&&body[key].trim())config[key]=body[key].trim();if(!hadArtKeys&&config.sgdbKey||!hadIgdb&&config.igdbId&&config.igdbSecret)setTimeout(()=>completeArtworkAfterKeys().catch(()=>{}),500);
      if(typeof body.steamDir==='string'){const ac=win.accounts(config.steamDir);if(!ac.some(a=>a.id===config.account))config.account=ac.find(a=>a.recent)?.id||ac[0]?.id||'';}
      if(Array.isArray(body.roots))config.roots=body.roots.filter(x=>typeof x==='string'&&x.trim());
-     const raBefore=!!config.preferences.retroarchFirst,libBefore=!!config.preferences.showUninstalled,colBefore=!!config.preferences.storeCollections+'|'+!!config.preferences.emuCollection;if(typeof body.retroarchAsked==='boolean'){config.retroarchAsked=body.retroarchAsked;}if(typeof body.setupDone==='boolean'){config.setupDone=body.setupDone;}if(typeof body.seenVersion==='string'&&/^\d+\.\d+\.\d+$/.test(body.seenVersion)){config.seenVersion=body.seenVersion;}if(body.supportHideUntil!==undefined){const n=Number(body.supportHideUntil);config.supportHideUntil=Number.isFinite(n)&&n>0?Math.min(n,Date.now()+400*864e5):0;}if(body.preferences){for(const k of ['autoLookup','closeSteam','scanOnStart','autoCollection','watchFolders','autoDiscover','autoSync','discordPresence','startWithWindows','showUninstalled','storeCollections','retroarchFirst','emuCollection'])if(typeof body.preferences[k]==='boolean')config.preferences[k]=body.preferences[k];if(['legendary','launcher'].includes(body.preferences.epicInstaller))config.preferences.epicInstaller=body.preferences.epicInstaller;if(typeof body.preferences.startWithWindows==='boolean')try{onStartupChange?.(body.preferences.startWithWindows);}catch{}if(['system','light','dark'].includes(body.preferences.theme))config.preferences.theme=body.preferences.theme;}
+     const raBefore=!!config.preferences.retroarchFirst,libBefore=!!config.preferences.showUninstalled,colBefore=!!config.preferences.storeCollections+'|'+!!config.preferences.emuCollection;if(typeof body.retroarchAsked==='boolean'){config.retroarchAsked=body.retroarchAsked;}if(typeof body.setupDone==='boolean'){config.setupDone=body.setupDone;}if(typeof body.seenVersion==='string'&&/^\d+\.\d+\.\d+$/.test(body.seenVersion)){config.seenVersion=body.seenVersion;}if(body.supportHideUntil!==undefined){const n=Number(body.supportHideUntil);config.supportHideUntil=Number.isFinite(n)&&n>0?Math.min(n,Date.now()+400*864e5):0;}if(body.preferences){for(const k of ['autoLookup','closeSteam','scanOnStart','autoCollection','watchFolders','autoDiscover','autoSync','discordPresence','startWithWindows','showUninstalled','storeCollections','retroarchFirst','emuCollection'])if(typeof body.preferences[k]==='boolean')config.preferences[k]=body.preferences[k];if(['legendary','launcher'].includes(body.preferences.epicInstaller))config.preferences.epicInstaller=body.preferences.epicInstaller;if(typeof body.preferences.startWithWindows==='boolean')try{onStartupChange?.(body.preferences.startWithWindows);}catch{}if(['system','light','dark','oled','navy','steam'].includes(body.preferences.theme))config.preferences.theme=body.preferences.theme;}
      if(typeof body.epicInstallDir==='string'){const d=body.epicInstallDir.trim();if(d&&!path.isAbsolute(d))throw Error('Escolha uma pasta válida para instalar os jogos da Epic.');config.epicInstallDir=d;}
      saveConfig();setWatchRoots();
      if(raBefore!==!!config.preferences.retroarchFirst)reassignProfiles().catch(e=>nglNote('Emuladores: '+e.message));
@@ -1126,7 +1255,12 @@ export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,l
       // Resultado da identificação local (dump verificado, hash RA, AppID Steam).
       const storeItem=session.items.find(i=>i.path.toLowerCase()===g.path.toLowerCase())?.store;if(storeItem){g.store={name:storeItem.name,label:storeItem.label,id:storeItem.id,...(storeItem.namespace?{namespace:storeItem.namespace,appName:storeItem.appName||''}:{})};if(storeItem.needsLauncher&&storeItem.url){g.profile='store';g.launch={exe:storeItem.launcherExe||explorer(),args:storeItem.url};g.needsReview=false;}else if(storeItem.args)g.launch={args:storeItem.args};}
       const resolved=session.resolved?.get(g.path.toLowerCase()),detectedKey=session.items.find(i=>i.path.toLowerCase()===g.path.toLowerCase())?.platformKey||null;if(resolved&&(!chosenPlatform||!detectedKey||chosenPlatform.key===detectedKey)){if(resolved.raId){g.raId=resolved.raId;g.raSource='hash';}if(resolved.canonicalName){g.canonicalName=resolved.canonicalName;if(resolved.dat?.title&&g.title===resolved.dat.title)g.titleSource='dat';}if(resolved.dat)g.dat=resolved.dat;if(resolved.steamAppId&&g.profile==='pc'){g.metadataSteamAppId=resolved.steamAppId;}if(resolved.identificationReasons?.length)g.identification={reasons:resolved.identificationReasons,at:new Date().toISOString()};}
-      const warnings=[];if(item.choice){const choice=externalChoices.get(item.choice);g.title=choice.name;g.metadata={};if(!resolved?.raId){delete g.raId;delete g.raSource;}if(body.deferred){pendingFinish.set(g.id,{choice});if(choice.previewArt&&!g.art?.cover&&isFile(path.join(dataDir,'art',path.basename(choice.previewArt))))g.art={...(g.art||{}),cover:path.basename(choice.previewArt)};}else try{warnings.push(...await providers.enrich(g,{igdb:choice.igdb,sgdb:choice.sgdb,free:choice.free}));}catch(e){warnings.push(e.message);}}
+      const warnings=[];if(item.choice){const choice=externalChoices.get(item.choice);g.title=choice.name;g.metadata={};if(!resolved?.raId){delete g.raId;delete g.raSource;}if(body.deferred){
+       pendingFinish.set(g.id,{choice});if(choice.previewArt&&!g.art?.cover&&isFile(path.join(dataDir,'art',path.basename(choice.previewArt))))g.art={...(g.art||{}),cover:path.basename(choice.previewArt)};
+       // Importação de um jogo só (Recomp): entrega capa e ficha antes de responder, para a tela de detalhe
+       // abrir completa em vez de mostrar o cartão vazio enquanto o trabalho em segundo plano termina.
+       if(body.items.length===1){try{await quickCover(g,choice);}catch{}if(!g.metadata?.summary){let timer;const enrich=providers.enrich(g,{igdb:choice.igdb,sgdb:choice.sgdb,free:choice.free}).catch(e=>{warnings.push(e.message);});try{await Promise.race([enrich,new Promise(r=>{timer=setTimeout(r,15000);})]);}finally{clearTimeout(timer);}}}
+      }else try{warnings.push(...await providers.enrich(g,{igdb:choice.igdb,sgdb:choice.sgdb,free:choice.free}));}catch(e){warnings.push(e.message);}}
       if(item.gameRoot&&body.deferred&&['pc','ps3','vita3k','shadps4'].includes(g.profile)){g.gameRoot=item.gameRoot;pendingFinish.set(g.id,{...(pendingFinish.get(g.id)||{}),root:item.gameRoot});}
       else if(item.gameRoot&&['pc','ps3','vita3k','shadps4'].includes(g.profile))try{const size=await inventory('size',[item.gameRoot]);if(size.items[0]){g.installedBytes=size.items[0].bytes;g.gameRoot=size.items[0].root;g.sizeBasis='Arquivos da pasta do jogo, medidos em '+size.items[0].at;g.sizeMeasuredAt=size.items[0].at;}else warnings.push(...size.errors.map(e=>e.message));}catch(e){warnings.push('Tamanho: '+e.message);}
       if(!body.deferred)await autoSteamLink(g);else pendingFinish.set(g.id,{...(pendingFinish.get(g.id)||{}),link:true});
@@ -1357,6 +1491,12 @@ if(startInjector){setTimeout(()=>coverSweep().catch(()=>{}),15000).unref?.();con
  return {server,dataDir,injector,nglLog,nglBackend,getLanguage:()=>config.language||sysLang,startWithWindows:()=>config.preferences?.startWithWindows!==false,findPorts:()=>findPortsNearConsoleGames()};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const app=createApp();app.server.on('error',e=>{if(e.code==='EADDRINUSE'){console.error('Porta 48767 ocupada. Verifique se o Taiga PSP já está aberto.');}else console.error(e.message);process.exitCode=1;});
- app.server.listen(48767,'127.0.0.1',()=>{console.log('Taiga Launcher: http://127.0.0.1:48767, deixe esta janela aberta para os painéis da Steam.');if(process.argv.includes('--open')&&process.platform==='win32'){const child=spawn('explorer.exe',['http://127.0.0.1:48767'],{stdio:'ignore'});child.on('error',()=>{});}});
+ // Modo headless: integração com a Steam sem janela (mantém o servidor e o injetor vivos em segundo plano).
+ const headless=process.argv.includes('--headless'),app=createApp({startInjector:headless,launcherExecutable:headless?process.execPath:null});
+ let attempt=0;
+ const listen=()=>app.server.once('error',e=>{if(headless&&e.code==='EADDRINUSE'&&attempt++<40)return setTimeout(listen,500);if(!headless&&e.code==='EADDRINUSE'){console.error('Porta 48767 ocupada. Verifique se o Taiga PSP já está aberto.');}else console.error(e.message);process.exitCode=1;}).listen(48767,'127.0.0.1',()=>{
+  if(headless){const f=path.join(app.dataDir,'taiga-headless.pid');fs.writeFileSync(f,String(process.pid));process.on('exit',()=>{try{fs.unlinkSync(f);}catch{}});return;}
+  console.log('Taiga Launcher: http://127.0.0.1:48767, deixe esta janela aberta para os painéis da Steam.');if(process.argv.includes('--open')&&process.platform==='win32'){const child=spawn('explorer.exe',['http://127.0.0.1:48767'],{stdio:'ignore'});child.on('error',()=>{});}
+ });
+ listen();
 }

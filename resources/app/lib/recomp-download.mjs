@@ -1,0 +1,441 @@
+// ---------------------------------------------------------------------------
+// Recomp downloads — GitHub release lookup, streaming download and ZIP extract
+// ---------------------------------------------------------------------------
+// RecompLauncher's catalog carries no download URL: each entry points at a
+// GitHub repository. We resolve its latest release, install the Windows build
+// under a configurable folder and let Taiga Launcher import the executable.
+import fs from 'node:fs';
+import path from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createInflateRaw } from 'node:zlib';
+import { atomic, json } from './files.mjs';
+import { zipEntries } from './zip.mjs';
+
+const UA = 'DanteLauncher/1.0 (+https://github.com/eisora08/dante-launcher)';
+const RELEASE_TTL = 6 * 60 * 60 * 1000;
+const RELEASE_FLOOR = 60 * 1000;
+
+const IGNORE_EXE = /unins|setup|install|vcredist|vc_redist|directx|dxsetup|dotnet|crash|updater|update|launcher_server|redist/i;
+const IGNORE_DIR = /(^|[\\/])(_?commonredist|redist|directx|dotnet|vcredist|__installer)([\\/]|$)/i;
+
+function explain(status) {
+  if (status === 404) return 'repository not public or not found';
+  if (status === 403 || status === 429) return 'GitHub rate limit';
+  return 'GitHub HTTP ' + status;
+}
+
+function safeRel(name) {
+  const rel = String(name || '').replace(/\\/g, '/').replace(/^\/+/, '');
+  const parts = rel.split('/').filter((part) => part && part !== '.');
+  if (!parts.length || parts.some((part) => part === '..') || /^[a-zA-Z]:/.test(rel)) return '';
+  return parts.join('/');
+}
+
+export function pickWindowsAsset(assets) {
+  const list = (assets || []).filter((a) => a && a.name && !/\.(sig|sha256|sha512|md5|txt)$/i.test(a.name));
+  const zips = list.filter((a) => /\.zip$/i.test(a.name) && !/source|debug|symbols/i.test(a.name));
+  const winZip = zips.filter((a) => /windows|win64|win32|win-x64|x64-win|_win\b|-win\b/i.test(a.name));
+  if (winZip.length) return { asset: winZip.sort((a, b) => b.size - a.size)[0], kind: 'zip' };
+  if (zips.length) return { asset: zips.sort((a, b) => b.size - a.size)[0], kind: 'zip' };
+  const exes = list.filter((a) => /\.exe$/i.test(a.name) && /windows|win64|win32|_win\b|-win\b/i.test(a.name));
+  if (exes.length) return { asset: exes.sort((a, b) => b.size - a.size)[0], kind: 'exe' };
+  return { asset: null, kind: '' };
+}
+
+function pruneRelease(raw) {
+  return {
+    tag: raw.tag_name || '',
+    name: raw.name || raw.tag_name || '',
+    published: raw.published_at || '',
+    body: String(raw.body || '').slice(0, 4000),
+    assets: (raw.assets || []).map((a) => ({
+      name: a.name,
+      size: Number(a.size) || 0,
+      url: a.browser_download_url,
+    })),
+  };
+}
+
+export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
+  const stateFile = path.join(dataDir, 'recomp.json');
+  const cacheFile = path.join(dataDir, 'cache', 'recomp', 'releases.json');
+
+  let state = json(stateFile, null);
+  if (!state || typeof state !== 'object') state = { root: '', installed: {} };
+  if (!state.installed || typeof state.installed !== 'object') state.installed = {};
+  let releases = json(cacheFile, null);
+  if (!releases || typeof releases !== 'object') releases = {};
+
+  const jobs = new Map(); // appId -> job
+  const controllers = new Map();
+
+  function persist() {
+    atomic(stateFile, JSON.stringify(state));
+  }
+
+  function defaultRoot() {
+    return path.join(dataDir, 'recomp', 'games');
+  }
+
+  function root() {
+    return state.root || defaultRoot();
+  }
+
+  function setRoot(value) {
+    const dir = String(value || '').trim();
+    if (!dir || !path.isAbsolute(dir)) throw new Error('Escolha uma pasta absoluta para as builds.');
+    fs.mkdirSync(dir, { recursive: true });
+    state.root = dir;
+    persist();
+    log('recomp: pasta ' + dir);
+    return dir;
+  }
+
+  async function release(app, { force = false } = {}) {
+    const repo = String(app?.repo || '').trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('Repositório Recomp inválido.');
+    const cached = releases[repo];
+    if (cached && !force && Date.now() - cached.at < RELEASE_TTL) return cached.release;
+    if (cached && Date.now() - cached.at < RELEASE_FLOOR) return cached.release;
+    try {
+      let res = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          res = await fetch('https://api.github.com/repos/' + repo + '/releases/latest', {
+            headers: {
+              'User-Agent': UA,
+              Accept: 'application/vnd.github+json',
+              ...(cached?.etag ? { 'If-None-Match': cached.etag } : {}),
+            },
+            signal: AbortSignal.timeout(20000),
+          });
+          break;
+        } catch (e) {
+          if (attempt === 2) throw new Error('GitHub unreachable (' + (e.cause?.code || e.message) + ')');
+          await new Promise((r) => setTimeout(r, 900 * (attempt + 1)));
+        }
+      }
+      if (res.status === 304 && cached) {
+        cached.at = Date.now();
+        atomic(cacheFile, JSON.stringify(releases));
+        return cached.release;
+      }
+      if (!res.ok) throw new Error(explain(res.status));
+      const release = pruneRelease(await res.json());
+      if (!release.assets.length) throw new Error('release has no downloadable assets');
+      releases[repo] = { at: Date.now(), etag: res.headers.get('etag') || '', release };
+      atomic(cacheFile, JSON.stringify(releases));
+      return release;
+    } catch (e) {
+      if (cached) {
+        log('recomp: release em cache para ' + repo + ' (' + e.message + ')');
+        return cached.release;
+      }
+      throw e;
+    }
+  }
+
+  async function resolve(app) {
+    const releaseInfo = await release(app);
+    const picked = pickWindowsAsset(releaseInfo.assets);
+    return {
+      repo: app.repo,
+      tag: releaseInfo.tag,
+      name: releaseInfo.name,
+      published: releaseInfo.published,
+      body: releaseInfo.body,
+      assets: releaseInfo.assets.map((a) => ({ name: a.name, size: a.size })),
+      asset: picked.asset
+        ? { name: picked.asset.name, size: picked.asset.size, kind: picked.kind, url: picked.asset.url }
+        : null,
+      message: picked.asset ? '' : 'This project has no Windows build in its latest release.',
+    };
+  }
+
+  function publicJob(job) {
+    return {
+      appId: job.appId,
+      status: job.status,
+      phase: job.phase,
+      percent: job.percent,
+      received: job.received,
+      total: job.total,
+      message: job.message || '',
+      error: job.error || '',
+      asset: job.asset ? job.asset.name : '',
+      dir: job.dir || '',
+      exe: job.exe || '',
+      exes: job.exes || [],
+    };
+  }
+
+  function touch(job) {
+    job.updatedAt = Date.now();
+  }
+
+  async function downloadFile(url, dest, job, signal) {
+    let last = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch(url, { headers: { 'User-Agent': UA }, redirect: 'follow', signal });
+        if (!res.ok) throw new Error('Download HTTP ' + res.status);
+        if (!res.body) throw new Error('Download vazio.');
+        const total = Number(res.headers.get('content-length')) || job.total || 0;
+        job.total = total;
+        job.percent = 0;
+        job.received = 0;
+        job.phase = 'downloading';
+        touch(job);
+        const counter = new Transform({
+          transform(chunk, enc, cb) {
+            job.received += chunk.length;
+            job.percent = total ? Math.min(78, Math.round((job.received / total) * 78)) : 0;
+            touch(job);
+            cb(null, chunk);
+          },
+        });
+        await pipeline(Readable.fromWeb(res.body), counter, fs.createWriteStream(dest));
+        return;
+      } catch (e) {
+        if (signal.aborted) throw new Error('cancelled');
+        last = e;
+        try { fs.rmSync(dest, { force: true }); } catch {}
+        if (attempt < 2) await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+      }
+    }
+    throw new Error('Download failed (' + (last?.cause?.code || last?.message || 'network') + ')');
+  }
+
+  async function extractZip(zipFile, dest, job, signal) {
+    const entries = zipEntries(zipFile);
+    job.phase = 'extracting';
+    touch(job);
+    let done = 0;
+    for (const entry of entries) {
+      if (signal.aborted) throw new Error('cancelled');
+      const rel = safeRel(entry.name);
+      if (!rel) continue;
+      if (IGNORE_DIR.test(rel)) {
+        done += 1;
+        continue;
+      }
+      const target = path.join(dest, ...rel.split('/'));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      const fd = fs.openSync(zipFile, 'r');
+      let start;
+      try {
+        const head = Buffer.alloc(30);
+        fs.readSync(fd, head, 0, 30, entry.local);
+        if (head.readUInt32LE(0) !== 0x04034b50) throw new Error('ZIP inválido.');
+        start = entry.local + 30 + head.readUInt16LE(26) + head.readUInt16LE(28);
+      } finally {
+        fs.closeSync(fd);
+      }
+      if (!entry.packed) {
+        fs.writeFileSync(target, '');
+      } else {
+        const source = fs.createReadStream(zipFile, { start, end: start + entry.packed - 1 });
+        const out = fs.createWriteStream(target);
+        if (entry.method === 0) await pipeline(source, out);
+        else if (entry.method === 8) await pipeline(source, createInflateRaw(), out);
+        else throw new Error('Método de compressão ZIP não suportado.');
+      }
+      done += 1;
+      job.percent = 78 + Math.round((done / entries.length) * 20);
+      touch(job);
+    }
+  }
+
+  function walkExes(rootDir) {
+    const out = [];
+    const walk = (dir, depth) => {
+      if (depth > 5) return;
+      let list;
+      try {
+        list = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const item of list) {
+        const full = path.join(dir, item.name);
+        if (item.isDirectory()) {
+          if (/^(node_modules|\.git|__macosx)$/i.test(item.name)) continue;
+          walk(full, depth + 1);
+        } else if (/\.exe$/i.test(item.name) && !IGNORE_EXE.test(item.name)) {
+          try {
+            const size = fs.statSync(full).size;
+            if (size > 20 * 1024) out.push({ path: full, size });
+          } catch {}
+        }
+      }
+    };
+    walk(rootDir, 0);
+    return out.sort((a, b) => b.size - a.size);
+  }
+
+  function chooseExe(exes, app) {
+    if (!exes.length) return '';
+    const words = [app?.game, app?.name].filter(Boolean).map((s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '')).filter((s) => s.length > 4);
+    const named = exes.find((exe) => {
+      const base = path.basename(exe.path).toLowerCase().replace(/[^a-z0-9]/g, '');
+      return words.some((word) => base.includes(word.slice(0, 12)) || word.includes(base.slice(0, 12)));
+    });
+    return (named || exes[0]).path;
+  }
+
+  function start(app) {
+    if (!app?.id) throw new Error('Build Recomp inválida.');
+    const running = jobs.get(app.id);
+    if (running && ['resolving', 'downloading', 'extracting'].includes(running.status)) return publicJob(running);
+    const job = {
+      appId: app.id,
+      status: 'resolving',
+      phase: 'release',
+      percent: 0,
+      received: 0,
+      total: 0,
+      message: '',
+      error: '',
+      dir: '',
+      exe: '',
+      exes: [],
+      asset: null,
+      updatedAt: Date.now(),
+    };
+    jobs.set(app.id, job);
+    const controller = new AbortController();
+    controllers.set(app.id, controller);
+    const signal = controller.signal;
+    const target = path.join(root(), String(app.id).replace(/[^\w.-]+/g, '_'));
+
+    (async () => {
+      const work = path.join(path.dirname(target), '.' + path.basename(target) + '.download');
+      let archive = '';
+      try {
+        const info = await resolve(app);
+        if (signal.aborted) throw new Error('cancelled');
+        if (!info.asset) throw new Error(info.message || 'No Windows build found.');
+        job.asset = info.asset;
+        job.total = info.asset.size || 0;
+        job.message = info.tag ? 'Release ' + info.tag : '';
+        job.status = 'downloading';
+        touch(job);
+        fs.rmSync(work, { recursive: true, force: true });
+        fs.mkdirSync(work, { recursive: true });
+        archive = path.join(work, info.asset.name.replace(/[^\w.-]+/g, '_'));
+
+        if (!info.asset.url) throw new Error('Download URL missing.');
+        await downloadFile(info.asset.url, archive, job, signal);
+        if (signal.aborted) throw new Error('cancelled');
+
+        // Extract next to the old build and only swap once the new files are
+        // complete: a failed update keeps the previous installation usable.
+        const staging = path.join(work, 'extracted');
+        fs.mkdirSync(staging, { recursive: true });
+        if (info.asset.kind === 'exe') {
+          const out = path.join(staging, info.asset.name.replace(/[^\w.-]+/g, '_'));
+          fs.copyFileSync(archive, out);
+        } else {
+          await extractZip(archive, staging, job, signal);
+        }
+        if (!chooseExe(walkExes(staging), app)) throw new Error('No executable found in the downloaded build.');
+
+        const backup = path.join(work, 'previous');
+        if (fs.existsSync(target)) fs.renameSync(target, backup);
+        try {
+          fs.renameSync(staging, target);
+        } catch (e) {
+          if (fs.existsSync(backup) && !fs.existsSync(target)) fs.renameSync(backup, target);
+          throw e;
+        }
+        job.exes = walkExes(target);
+        job.exe = chooseExe(job.exes, app);
+        job.dir = path.dirname(job.exe);
+        job.percent = 100;
+        job.phase = 'done';
+        job.status = 'done';
+        state.installed[app.id] = {
+          appId: app.id,
+          name: app.name,
+          game: app.game || '',
+          version: (info.tag || '').replace(/^v/i, '') || app.version || '',
+          dir: job.dir,
+          exe: job.exe,
+          exes: job.exes.map((e) => e.path),
+          asset: info.asset.name,
+          tag: info.tag || '',
+          at: new Date().toISOString(),
+        };
+        persist();
+        log('recomp: ' + app.id + ' instalado em ' + job.dir);
+      } catch (e) {
+        if (signal.aborted || e.message === 'cancelled') {
+          job.status = 'cancelled';
+          job.phase = 'cancelled';
+          job.message = 'Cancelled.';
+        } else {
+          job.status = 'error';
+          job.phase = 'error';
+          job.error = e.message;
+        }
+      } finally {
+        controllers.delete(app.id);
+        // The new build is staged inside `work` until it is complete, so a
+        // cancel or error never removes the currently installed files.
+        try {
+          fs.rmSync(work, { recursive: true, force: true });
+        } catch {}
+        touch(job);
+      }
+    })();
+
+    return publicJob(job);
+  }
+
+  function cancel(appId) {
+    const controller = controllers.get(appId);
+    if (controller) controller.abort();
+    return { cancelled: !!controller };
+  }
+
+  function uninstall(appId) {
+    const record = state.installed[appId];
+    if (!record) return { removed: false };
+    const bases = [path.resolve(root()), path.resolve(defaultRoot())];
+    const dirs = [record.dir, path.dirname(record.exe || '')].filter(Boolean).map((d) => path.resolve(d));
+    for (const dir of dirs) {
+      if (!bases.some((base) => dir !== base && dir.startsWith(base + path.sep))) continue;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+    delete state.installed[appId];
+    persist();
+    return { removed: true };
+  }
+
+  // Latest GitHub release for an installed build (tag/name only), used by the
+  // update check. Shares the release cache/ETag with the download resolver.
+  async function latest(app) {
+    const info = await release(app);
+    return { tag: info.tag || '', name: info.name || '', published: info.published || '' };
+  }
+
+  function installed() {
+    return Object.values(state.installed).map((r) => ({ ...r }));
+  }
+
+  return {
+    root,
+    setRoot,
+    resolve,
+    latest,
+    start,
+    cancel,
+    uninstall,
+    installed,
+    job: (appId) => (jobs.has(appId) ? publicJob(jobs.get(appId)) : null),
+    state() {
+      return { root: root(), installed: installed(), jobs: [...jobs.values()].map(publicJob) };
+    },
+  };
+}

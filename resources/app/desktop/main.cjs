@@ -1,12 +1,20 @@
-const {app,BrowserWindow,Menu,dialog,session,shell,nativeTheme,nativeImage,Tray,Notification,safeStorage}=require('electron');
+const {app,BrowserWindow,Menu,ipcMain,dialog,session,shell,nativeTheme,nativeImage,Tray,Notification,safeStorage}=require('electron');
 // Logins e chaves do config.json protegidos pelo Windows (DPAPI): só este usuário, neste PC, consegue ler.
 const secretBox={available:()=>{try{return safeStorage.isEncryptionAvailable();}catch{return false;}},encrypt:s=>safeStorage.encryptString(s).toString('base64'),decrypt:b=>safeStorage.decryptString(Buffer.from(b,'base64'))};
 const path=require('node:path');
 const fs=require('node:fs');
 const {conversionScript}=require('./image-conversion.cjs');
 const desktopLocale=require('../locales/runtime.cjs').create('pt-BR'),T=(key,params)=>desktopLocale.t(key,params);
-const BASE='http://127.0.0.1:48767';
+const BASE=process.env.DANTE_DEV_URL||'http://127.0.0.1:48767';
+// Dev only: lets the UI be inspected over CDP while working on the new frontend.
+if(process.env.DANTE_DEV_URL)app.commandLine.appendSwitch('remote-debugging-port','9222');
 let mainWindow,service,tray,quitting=false;
+let backgroundOff=false,headlessSpawned=false;
+// Integração com a Steam sem interface: um processo headless mantém o servidor e o injetor vivos
+// mesmo quando a janela do launcher não está aberta (inclusive no autostart do Windows com --hidden).
+const headlessPidFile=()=>path.join(process.env.TAIGA_DATA||path.join(process.env.LOCALAPPDATA||path.join(require('node:os').homedir(),'AppData','Local'),'Taiga Launcher'),'taiga-headless.pid');
+function stopHeadless(){try{const f=headlessPidFile(),pid=Number(fs.readFileSync(f,'utf8'));if(pid&&pid!==process.pid){try{process.kill(pid,0);process.kill(pid);}catch{}}fs.unlinkSync(f);}catch{}}
+function startHeadless(){if(backgroundOff||headlessSpawned)return;headlessSpawned=true;try{const child=require('node:child_process').spawn(process.execPath,[path.join(__dirname,'..','server.mjs'),'--headless'],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},detached:true,stdio:'ignore'});child.on('error',()=>{});child.unref();}catch{}}
 // Abrir junto com o Windows (minimizado na bandeja). Regravado a cada abertura: vale mesmo se a pasta do programa mudar.
 function applyStartup(on){if(process.platform!=='win32'||process.defaultApp)return;try{app.setLoginItemSettings({openAtLogin:!!on,path:process.execPath,args:['--hidden']});}catch{}}
 const demoArg=args=>{const i=args.indexOf('--taiga-demo');return i>=0&&/^(?:demo|external)-[a-z0-9-]+$/.test(args[i+1]||'')?args[i+1]:null;};
@@ -22,6 +30,9 @@ if(launchIndex>=0){
 }else if(!app.requestSingleInstanceLock()){app.quit();}else{
  app.on('second-instance',(_event,args)=>{pendingDemo=demoArg(args)||pendingDemo;if(mainWindow){if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus();showDemo();}});
  app.whenReady().then(async()=>{
+  // Iniciado pelo Windows (--hidden): sem janela nem bandeja; só a integração em segundo plano.
+  if(process.argv.includes('--hidden')){quitting=true;app.quit();return;}
+  stopHeadless();await new Promise(r=>setTimeout(r,400));
   // Ícone novo do programa: o Windows guarda o antigo em cache; depois de uma atualização, pede para ele recarregar.
   try{const fsx=require('fs'),px=require('path'),mark=px.join(app.getPath('userData'),'icon-version.txt'),ver=app.getVersion()+':'+fsx.statSync(px.join(__dirname,'icon.ico')).size;if(process.platform==='win32'&&(()=>{try{return fsx.readFileSync(mark,'utf8')!==ver;}catch{return true;}})()){require('child_process').spawn('ie4uinit.exe',['-show'],{detached:true,stdio:'ignore',windowsHide:true}).on('error',()=>{}).unref();fsx.writeFileSync(mark,ver);}}catch{}
   nativeTheme.themeSource='system';
@@ -78,11 +89,38 @@ if(launchIndex>=0){
   // (com transparência) continuam PNG. Só troca se ficar pelo menos 10% menor.
   const imageCompress=async bytes=>{if(!bytes||bytes.length<400*1024||!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return bytes;const img=nativeImage.createFromBuffer(bytes);if(img.isEmpty())return bytes;const bmp=img.toBitmap();for(let i=3;i<bmp.length;i+=4)if(bmp[i]<250)return bytes;const {width}=img.getSize();const out=(width>2560?img.resize({width:2560,quality:'best'}):img).toJPEG(90);return out.length&&out.length<bytes.length*0.9?out:bytes;};
   const heroFromCover=async bytes=>{const img=nativeImage.createFromBuffer(bytes);if(img.isEmpty())return null;const s=img.getSize();const tiny=img.resize({width:10,height:Math.max(4,Math.round(10*s.height/s.width)),quality:'good'});const big=tiny.resize({width:1920,height:Math.round(1920*s.height/s.width),quality:'best'});const h=big.getSize().height;const crop=big.crop({x:0,y:Math.max(0,Math.round((h-620)/2)),width:1920,height:Math.min(620,h)});return crop.toJPEG(88);};
-  service=createApp({systemLanguages:(()=>{try{const l=app.getPreferredSystemLanguages();if(l&&l.length)return l;}catch{}try{return [app.getLocale()];}catch{return [];}})(),onStartupChange:on=>applyStartup(on),psnLogin,onApplyUpdate:script=>{const {spawn}=require('child_process');spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',script],{detached:true,stdio:'ignore',windowsHide:true}).unref();setTimeout(()=>{quitting=true;app.quit();},300);},secretBox,epicLogin,xboxLogin,pageFetch,imageThumb,imageCompress,heroFromCover,picker,fileIcon:async file=>{try{const img=await app.getFileIcon(file,{size:'large'});return img.isEmpty()?null:img.toPNG();}catch{return null;}},readShortcut:file=>{try{return process.platform==='win32'?shell.readShortcutLink(file).target:'';}catch{return '';}},startInjector:false,launcherExecutable:process.execPath,onLanguageChange:language=>{desktopLocale.setLanguage(language);if(mainWindow)buildMenu();},onAchievementUnlocked:(game,achievement,source)=>{if(Notification.isSupported())new Notification({title:desktopLocale.t('achievement.unlocked')+' · '+game.title,body:achievement.title+' · '+source,silent:true}).show();},imageConvert:async bytes=>{if(!mainWindow||mainWindow.isDestroyed())throw Error('Abra o programa para converter a logo.');const encoded=await mainWindow.webContents.executeJavaScript(conversionScript(bytes.toString('base64')));const png=Buffer.from(encoded,'base64');if(png.length>12000000)throw Error('Logo convertida muito grande. Escolha outra imagem.');return png;},imageValidate:async bytes=>{if(nativeImage.createFromBuffer(bytes).isEmpty())throw Error('A imagem não pôde ser aberta. Use PNG, JPG ou ICO válido.');},iconResize:async bytes=>{const img=nativeImage.createFromBuffer(bytes);if(img.isEmpty())throw Error('Ícone inválido.');return img.resize({width:256,height:256,quality:'best'}).toPNG();},onOpenManager:()=>{if(mainWindow){if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus();}},onSteamNeedsIntegration:()=>{if(!Notification.isSupported())return;const n=new Notification({title:desktopLocale.t('inj.notifyTitle'),body:desktopLocale.t('inj.notifyBody')});n.on('click',()=>{if(mainWindow){if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus();}});n.show();}});
+  service=createApp({systemLanguages:(()=>{try{const l=app.getPreferredSystemLanguages();if(l&&l.length)return l;}catch{}try{return [app.getLocale()];}catch{return [];}})(),onStartupChange:on=>applyStartup(on),psnLogin,onApplyUpdate:script=>{const {spawn}=require('child_process');spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',script],{detached:true,stdio:'ignore',windowsHide:true}).unref();setTimeout(()=>{quitting=true;app.quit();},300);},secretBox,epicLogin,xboxLogin,pageFetch,imageThumb,imageCompress,heroFromCover,picker,fileIcon:async file=>{try{const img=await app.getFileIcon(file,{size:'large'});return img.isEmpty()?null:img.toPNG();}catch{return null;}},readShortcut:file=>{try{return process.platform==='win32'?shell.readShortcutLink(file).target:'';}catch{return '';}},startInjector:true,launcherExecutable:process.execPath,onLanguageChange:language=>{desktopLocale.setLanguage(language);},onAchievementUnlocked:(game,achievement,source)=>{if(Notification.isSupported())new Notification({title:desktopLocale.t('achievement.unlocked')+' · '+game.title,body:achievement.title+' · '+source,silent:true}).show();},imageConvert:async bytes=>{if(!mainWindow||mainWindow.isDestroyed())throw Error('Abra o programa para converter a logo.');const encoded=await mainWindow.webContents.executeJavaScript(conversionScript(bytes.toString('base64')));const png=Buffer.from(encoded,'base64');if(png.length>12000000)throw Error('Logo convertida muito grande. Escolha outra imagem.');return png;},imageValidate:async bytes=>{if(nativeImage.createFromBuffer(bytes).isEmpty())throw Error('A imagem não pôde ser aberta. Use PNG, JPG ou ICO válido.');},iconResize:async bytes=>{const img=nativeImage.createFromBuffer(bytes);if(img.isEmpty())throw Error('Ícone inválido.');return img.resize({width:256,height:256,quality:'best'}).toPNG();},onOpenManager:()=>{if(mainWindow){if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus();}},onSteamNeedsIntegration:()=>{if(!Notification.isSupported())return;const n=new Notification({title:desktopLocale.t('inj.notifyTitle'),body:desktopLocale.t('inj.notifyBody')});n.on('click',()=>{if(mainWindow){if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus();}});n.show();}});
   await new Promise((resolve,reject)=>{service.server.once('error',reject);service.server.listen(48767,'127.0.0.1',resolve);});
-  mainWindow=new BrowserWindow({width:1360,height:910,minWidth:900,minHeight:650,show:false,title:'Dante Launcher',backgroundColor:'#121214',icon:path.join(__dirname,'icon.png'),autoHideMenuBar:false,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,preload:path.join(__dirname,'preload.cjs')}});
-  desktopLocale.setLanguage(service.getLanguage());function buildMenu(){const menu=Menu.buildFromTemplate([{label:T("ui.aaf3890f825b"),submenu:[{label:T("ui.6d241c1d8918"),accelerator:'CmdOrCtrl+O',click:()=>mainWindow.webContents.executeJavaScript("window.taigaUI?.addGame()")},{label:T("ui.871f24c4cdaf"),accelerator:'CmdOrCtrl+,',click:()=>mainWindow.webContents.executeJavaScript("window.taigaUI?.settings()")},{type:'separator'},{label:T("ui.3ffa2a9e9b4d"),role:'quit'}]},{label:T("ui.2b5f23437f58"),submenu:[{label:T("ui.95d2c5ee416c"),role:'undo'},{label:T("ui.274ae2147e50"),role:'redo'},{type:'separator'},{label:T("ui.5f33afb1fada"),role:'cut'},{label:T("ui.885410773340"),role:'copy'},{label:T("ui.0b05605e06b1"),role:'paste'},{label:T("ui.3f15201e6326"),role:'selectAll'}]},{label:T("ui.7177004af80d"),submenu:[{label:T("ui.29bd1ffce463"),role:'minimize'},{label:T("ui.e8011276d020"),role:'togglefullscreen'},{type:'separator'},{label:T("ui.920e9ae504c0"),role:'resetZoom'},{label:T("ui.3db2c9b3d1fb"),role:'zoomIn'},{label:T("ui.5a8d8b8afc6b"),role:'zoomOut'}]},{label:T("ui.0085ce04a077"),submenu:[{label:T("ui.00e12234ed13"),click:()=>shell.openPath(path.join(path.dirname(process.execPath),'LEIA-ME.txt'))},{label:T("ui.015b15b58807"),click:()=>shell.openPath(service.dataDir)},{label:T("ui.d901a843b555"),click:()=>dialog.showMessageBox(mainWindow,{type:'info',title:'Dante Launcher',message:'Dante Launcher · '+require('../package.json').version,detail:T('about.detail')})}]}]);
-  Menu.setApplicationMenu(menu);}buildMenu();
+  desktopLocale.setLanguage(service.getLanguage());
+  mainWindow=new BrowserWindow({width:1360,height:910,minWidth:900,minHeight:650,show:false,title:'Dante Launcher',backgroundColor:'#0C1117',icon:path.join(__dirname,'icon.png'),frame:false,titleBarStyle:'hidden',autoHideMenuBar:true,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,preload:path.join(__dirname,'preload.cjs')}});
+  // Sem menu nativo: a barra de título é a nossa (desktop/titlebar no frontend).
+  Menu.setApplicationMenu(null);
+  // Windows 11: Mica atrás da barra de título transparente (Fluent). Em versões
+  // antigas o strip usa a cor do tema.
+  const micaAvailable=process.platform==='win32'&&Number(String(process.getSystemVersion?.()||'').split('.')[2]||0)>=22000;
+  let micaApplied=false;
+  if(micaAvailable)try{mainWindow.setBackgroundMaterial('mica');mainWindow.setBackgroundColor('#00000000');micaApplied=true;}catch{}
+  const winState=()=>mainWindow&&!mainWindow.isDestroyed()?{maximized:mainWindow.isMaximized(),fullscreen:mainWindow.isFullScreen(),mica:micaApplied}:{maximized:false,fullscreen:false,mica:false};
+  const sendWinState=()=>{try{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('win:state',winState());}catch{}};
+  ipcMain.on('win:minimize',()=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.minimize();});
+  ipcMain.on('win:toggle-maximize',()=>{if(!mainWindow||mainWindow.isDestroyed())return;mainWindow.isMaximized()?mainWindow.unmaximize():mainWindow.maximize();});
+  ipcMain.on('win:close',()=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.close();});
+  ipcMain.handle('win:state',()=>winState());
+  ipcMain.on('app:open-data',()=>shell.openPath(service.dataDir));
+  ipcMain.on('app:open-readme',()=>shell.openPath(path.join(path.dirname(process.execPath),'LEIA-ME.txt')));
+  ipcMain.handle('app:about',async()=>{const options={type:'info',title:'Dante Launcher',message:'Dante Launcher · '+require('../package.json').version,detail:T('about.detail')};if(mainWindow&&!mainWindow.isDestroyed())await dialog.showMessageBox(mainWindow,options);else dialog.showMessageBoxSync(options);return true;});
+  mainWindow.on('maximize',sendWinState);mainWindow.on('unmaximize',sendWinState);
+  mainWindow.on('enter-full-screen',sendWinState);mainWindow.on('leave-full-screen',sendWinState);
+  // Atalhos que viviam no menu nativo.
+  mainWindow.webContents.on('before-input-event',(event,input)=>{if(input.type!=='keyDown')return;const ctrl=input.control||input.meta,key=String(input.key||'').toLowerCase();
+   if(ctrl&&key==='o'){event.preventDefault();mainWindow.webContents.executeJavaScript("window.taigaUI?.addGame()");}
+   else if(ctrl&&input.key===','){event.preventDefault();mainWindow.webContents.executeJavaScript("window.taigaUI?.settings()");}
+   else if(key==='f11'){event.preventDefault();mainWindow.setFullScreen(!mainWindow.isFullScreen());}
+   else if(ctrl&&key==='q'){event.preventDefault();quitting=true;app.quit();}
+   else if(ctrl&&(input.key==='+'||input.key==='=')){event.preventDefault();mainWindow.webContents.setZoomLevel(Math.min(mainWindow.webContents.getZoomLevel()+.5,5));}
+   else if(ctrl&&input.key==='-'){event.preventDefault();mainWindow.webContents.setZoomLevel(Math.max(mainWindow.webContents.getZoomLevel()-.5,-5));}
+   else if(ctrl&&input.key==='0'){event.preventDefault();mainWindow.webContents.setZoomLevel(0);}
+  });
   // Links do programa (Discord, perfis, cadastro) abrem no navegador; só https e só destes sites.
   mainWindow.webContents.setWindowOpenHandler(({url})=>{try{const u=new URL(url);if(u.protocol==='https:'&&/(^|\.)(discord\.gg|discord\.com|github\.com|steamcommunity\.com|retroachievements\.org|gog\.com|steamgriddb\.com)$/i.test(u.hostname))shell.openExternal(u.href);}catch{}return {action:'deny'};});
   mainWindow.webContents.on('will-navigate',(event,url)=>{if(url!==BASE&&url!==BASE+'/')event.preventDefault();});
@@ -93,7 +131,7 @@ if(launchIndex>=0){
   const atLogin=process.argv.includes('--hidden')||(()=>{try{return app.getLoginItemSettings().wasOpenedAtLogin;}catch{return false;}})();
   applyStartup(service.startWithWindows());
   mainWindow.once('ready-to-show',()=>{if(!atLogin)mainWindow.show();});
-  tray=new Tray(path.join(__dirname,'icon.ico'));tray.setToolTip('Dante Launcher · '+T('tray.active'));const show=()=>{if(mainWindow){mainWindow.show();mainWindow.focus();}};tray.on('double-click',show);tray.setContextMenu(Menu.buildFromTemplate([{label:T("ui.f6c1d76ee2f7"),click:show},{type:'separator'},{label:T("ui.8c80cf084687"),click:()=>app.quit()}]));
+  tray=new Tray(path.join(__dirname,'icon.ico'));tray.setToolTip('Dante Launcher · '+T('tray.active'));const show=()=>{if(mainWindow){mainWindow.show();mainWindow.focus();}};tray.on('double-click',show);tray.setContextMenu(Menu.buildFromTemplate([{label:T("ui.f6c1d76ee2f7"),click:show},{type:'separator'},{label:T("ui.8c80cf084687"),click:()=>app.quit()},{label:T("tray.quitBackground"),click:()=>{backgroundOff=true;stopHeadless();app.quit();}}]));
   mainWindow.on('close',event=>{if(!quitting){event.preventDefault();mainWindow.hide();}});
   mainWindow.on('closed',()=>{mainWindow=null;});
   // Janela fechada (programa só na bandeja): depois de 1 minuto a tela é descarregada e a memória dela volta para o
@@ -108,5 +146,5 @@ if(launchIndex>=0){
  }).catch(error=>{dialog.showErrorBox(T('start.failed'),error.code==='EADDRINUSE'?T('start.portInUse'):error.message);app.quit();});
  app.on('before-quit',()=>{quitting=true;});
  app.on('window-all-closed',()=>app.quit());
- app.on('will-quit',()=>{service?.server.close();service?.server.closeAllConnections();});
+ app.on('will-quit',()=>{service?.server.close();service?.server.closeAllConnections();stopHeadless();startHeadless();});
 }
