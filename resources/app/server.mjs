@@ -78,6 +78,7 @@ import {openSecrets,sealSecrets} from './lib/secret-box.mjs';
 import {PortLogWatcher,portOf,portLogFiles} from './lib/port-trophies.mjs';
 import {validXbox,xstsFromMsa} from './lib/xbox-auth.mjs';
 import {listShortcuts,epicFromUrl} from './lib/shortcut-folder.mjs';
+import {patchNgl} from './steam/ngl-patch.mjs';
 import {StoreAchievements,parseEpicAccount,gogProductId} from './lib/store-achievements.mjs';
 import {downloadable,downloadEmulator} from './lib/emulator-download.mjs';
 import {discoverGameFolders,sweepRoots,emulatorSearchRoots,emulatorGameFolders,collapseFolders,windowsDrives} from './lib/discover.mjs';
@@ -354,8 +355,8 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
  const nglCatalog=()=>{const links={},artLocked=[];for(const g of db.games){if(g.demo||g.hidden)continue;const sid=g.bindings?.[config.account];if(sid&&!steamAppIdFor(g))artLocked.push(String(Number(sid)>>>0));if(steamAppIdFor(g)||!g.uuid)continue;const list=[];if(g.raId)list.push({label:'RetroAchievements',url:'https://retroachievements.org/game/'+Number(g.raId)});const u=String(g.metadata?.url||'');if(/^https:\/\//.test(u))list.push({label:/igdb\.com/.test(u)?'IGDB':'Site',url:u});/* Jogo sem página na Steam: links úteis no lugar de Loja/Comunidade/Guias da Steam. */const q=encodeURIComponent(g.title||'');const wl=({'pt-BR':'pt',es:'es',fr:'fr',de:'de'})[config.language||sysLang]||'en';if(q)list.push({label:'Wikipedia',url:wl==='en'&&g.wikiEnTitle?'https://en.wikipedia.org/wiki/'+encodeURIComponent(String(g.wikiEnTitle).replace(/ /g,'_')):'https://'+wl+'.wikipedia.org/w/index.php?search='+encodeURIComponent(g.wikiEnTitle||g.title)});if(q){list.push({label:'YouTube',url:'https://www.youtube.com/results?search_query='+q+'%20gameplay'});list.push({label:'Twitch',url:'https://www.twitch.tv/search?term='+q});}if(g.sgdbId)list.push({label:'SteamGridDB',url:'https://www.steamgriddb.com/game/'+Number(g.sgdbId)});links[virtualAppIdFor(g.uuid)]=list;}return {links,artLocked,language:config.language||sysLang};};
  // Versão dos scripts injetados: muda quando o programa OU os arquivos da página mudam (ex.: atualização extraída com o
  // programa aberto). Assim a Steam sempre recebe a página nova, sem depender de reiniciar nada.
- let scriptStamp={at:0,v:''};const scriptVersion=()=>{if(Date.now()-scriptStamp.at<4000)return scriptStamp.v;let sig='';for(const f of ['steam/ngl.bundle.js','steam/ngl-boot.js','steam/ngl-host.js','steam/community.js','steam/shared.notify.js']){try{const st=fs.statSync(path.join(ROOT,f));sig+=st.size+'.'+Math.round(st.mtimeMs)+';';}catch{}}scriptStamp={at:Date.now(),v:VERSION+'-'+digest(sig).slice(0,10)};return scriptStamp.v;};
- const nglBundle=()=>{const f=path.join(ROOT,'steam/ngl.bundle.js');return isFile(f)?fs.readFileSync(f,'utf8'):'';};
+ let scriptStamp={at:0,v:''};const scriptVersion=()=>{if(Date.now()-scriptStamp.at<4000)return scriptStamp.v;let sig='';for(const f of ['steam/ngl.bundle.js','steam/ngl-patch.mjs','steam/ngl-boot.js','steam/ngl-host.js','steam/community.js','steam/shared.notify.js']){try{const st=fs.statSync(path.join(ROOT,f));sig+=st.size+'.'+Math.round(st.mtimeMs)+';';}catch{}}scriptStamp={at:Date.now(),v:VERSION+'-'+digest(sig).slice(0,10)};return scriptStamp.v;};
+ const nglBundle=()=>{const f=path.join(ROOT,'steam/ngl.bundle.js');return isFile(f)?patchNgl(fs.readFileSync(f,'utf8')):'';};
  const community=new SteamCommunity({request:(u,o)=>providers.request(u,o),requestText:(u,o)=>providers.requestText(u,o),language:()=>config.language||sysLang});
  // AppID da Steam vinculado: associação manual, ficha, detecção (steam_appid etc.) ou jogo nativo.
  // Páginas do perfil na Comunidade Steam (Jogos, Recém-jogados, Concluídos, Conquistas) com os jogos do Taiga Launcher.
