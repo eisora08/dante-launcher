@@ -618,13 +618,13 @@
  }
  new MutationObserver(records => { if (records.every(r => r.target.closest && r.target.closest('[data-taiga]'))) return; schedule(); }).observe(document, {childList: true, subtree: true});
  let lastHref = location.href;
- setInterval(() => { if (location.href !== lastHref) { lastHref = location.href; STATE.loader = null; STATE.lpMap = null; schedule(30); } }, 250);
+ setInterval(() => { if (location.href !== lastHref) { lastHref = location.href; STATE.loader = null; STATE.lpMap = null; STATE.achMisses = 0; schedule(30); } }, 250);
  // A Steam reordena os cartões só trocando a posição deles (sem criar elementos): confere a ordem a cada 300 ms.
  setInterval(() => {
   const r = route();
   // Página de conquistas: se outra navegação da Steam removeu a nossa vista, remonta
   // (com espera, para não ficar tentando em loop quando não há dados).
-  if (r === 'achpage') { if (!document.getElementById('taiga-ach-view') && Date.now() - (STATE.achTry || 0) > 3000) { STATE.achTry = Date.now(); schedule(0); } return; }
+  if (r === 'achpage') { if (document.getElementById('taiga-ach-view')) { STATE.achMisses = 0; return; } if ((STATE.achMisses || 0) >= 5) return; if (Date.now() - (STATE.achTry || 0) > 3000) { STATE.achTry = Date.now(); STATE.achMisses = (STATE.achMisses || 0) + 1; schedule(0); } return; }
   if (r !== 'games' || hashUuid()) return; const list = findList(); if (!list) return;
   const sig = [...list.children].filter(w => !w.hasAttribute('data-taiga-row')).map(w => w.style.top + '|' + ((w.querySelector('a[href*="/app/"]') || {}).href || '')).join(',') + '|' + list.style.height;
   if (sig !== STATE.orderSig) { STATE.orderSig = sig; schedule(0); }
