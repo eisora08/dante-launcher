@@ -426,6 +426,11 @@ export function createNglBackend(host) {
   taiga_install_pick_folder: async () => JSON.stringify({path: host.install?.pickFolder ? await host.install.pickFolder() : ''}),
   taiga_virtual_cards: async ({steam_app_id} = {}) => { if (!host.virtualCards || !isVirtualAppId(String(steam_app_id || ''))) return JSON.stringify({cards: [], badges: []}); try { return JSON.stringify(await host.virtualCards(Number(steam_app_id)) || {cards: [], badges: []}); } catch (e) { return JSON.stringify({cards: [], badges: [], error: String(e.message || e).slice(0, 200)}); } },
   taiga_install_ids: async () => JSON.stringify({items: host.install?.ids ? host.install.ids() : []}),
+  // Builds Recomp na página do jogo: histórico de releases do repositório e
+  // atualização da build instalada (a página da Steam usa o token de leitura).
+  dante_recomp_releases: async ({shortcut_app_id} = {}) => { const g = host.shortcutGame?.(shortcut_app_id); if (!g || !host.recompReleases) return JSON.stringify({releases: []}); try { return JSON.stringify(await host.recompReleases(g)); } catch (e) { return JSON.stringify({releases: [], error: String(e.message || e)}); } },
+  dante_recomp_update: async ({shortcut_app_id} = {}) => { const g = host.shortcutGame?.(shortcut_app_id); if (!g || !host.recompUpdate) return JSON.stringify({state: 'unknown'}); try { return JSON.stringify(await host.recompUpdate(g)); } catch (e) { return JSON.stringify({state: 'error', error: String(e.message || e)}); } },
+  dante_recomp_job: async ({shortcut_app_id} = {}) => { const g = host.shortcutGame?.(shortcut_app_id); if (!g || !host.recompJob) return JSON.stringify({}); return JSON.stringify(host.recompJob(g) || {}); },
   taiga_install_pause: async ({shortcut_app_id} = {}) => { const g = host.shortcutGame?.(shortcut_app_id); if (!g || !host.install?.pause) return JSON.stringify({state: 'unknown'}); return JSON.stringify(await host.install.pause(g)); },
   taiga_install_cancel: async ({shortcut_app_id} = {}) => { const g = host.shortcutGame?.(shortcut_app_id); if (!g || !host.install) return JSON.stringify({state: 'unknown'}); return JSON.stringify(await host.install.cancel(g)); },
   fe_log: async ({msg} = {}) => { log('[NGL] ' + String(msg).slice(0, 2000)); return 'ok'; },

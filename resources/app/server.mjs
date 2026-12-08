@@ -301,6 +301,8 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
   try{fs.mkdirSync(path.dirname(nglLogFile),{recursive:true});try{if(fs.statSync(nglLogFile).size>1048576)fs.renameSync(nglLogFile,nglLogFile+'.1');}catch{}fs.appendFileSync(nglLogFile,line+'\n');}catch{}};
  const artUrl=name=>name&&/^[a-f0-9]+\.(png|jpg|ico)$/.test(String(name))?`http://127.0.0.1:${port}/art/${name}`:'';
  const shortcutGame=id=>{const n=Number(id)>>>0;return n?db.games.find(g=>!g.demo&&!g.hidden&&(Number(g.bindings?.[config.account])>>>0)===n)||null:null;};
+ // Build Recomp instalada que corresponde a um jogo (mesmo exe ou mesma pasta).
+ const recompRecordOf=g=>g?recompDownloads.installed().find(item=>item.appId&&(String(item.exe||'').toLowerCase()===String(g.path||'').toLowerCase()||String(item.dir||'').toLowerCase()===String(g.gameRoot||'').toLowerCase())):null;
  // Cartas colecionáveis dos jogos sem página na Steam (jogos de emulador e outros): personagens do IGDB ou, sem eles,
  // conquistas do jogo. Guardadas no jogo; refeitas depois de 30 dias (ou 1 dia, se não achou nada).
  const cardCache=new Map(),cardJobs=new Map();
@@ -324,6 +326,10 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
   achievements:(g,o)=>achievementManager.get(g,o),cachedAchievements:g=>achievementManager.cached(g)||providers.cachedAchievements(g),playtime:g=>sessions.forGame(g.uuid,config.account),steamPlaytime:appid=>{try{return localPlaytime(config.steamDir,config.account).get(Number(appid))||null;}catch{return null;}},artUrl,
   searchStore:term=>steamLink.search(term),executableTitle:f=>{try{return executableTitle(f);}catch{return '';}},steamAppIdEvidence,log:nglNote,
   setConfig:patch=>{Object.assign(config,patch);saveConfig();},setGameAchievementRoot:(g,root)=>{g.achievementSettings={...(g.achievementSettings||{}),root:root||undefined};persist();},
+  // Build Recomp instalada deste jogo (mesma resolução usada nas rotas HTTP).
+  recompReleases:async g=>{const record=recompRecordOf(g),app=record&&recomp.find(record.appId);if(!app||!app.repo)return {releases:[]};return {appId:record.appId,repo:app.repo,installedTag:record.tag||record.version||'',title:g.title,releases:await recompDownloads.history(app,5)};},
+  recompUpdate:g=>{const record=recompRecordOf(g),app=record&&recomp.find(record.appId);if(!app)throw Error('Build Recomp não instalada.');return recompDownloads.start(app);},
+  recompJob:g=>{const record=recompRecordOf(g);return record?recompDownloads.job(record.appId):null;},
   onSteamGridDbKey:key=>{if(!config.sgdbKey){config.sgdbKey=key;saveConfig();}},adoptShortcut:info=>adoptShortcut(info),virtualCards:vid=>virtualCards(vid),install:{ids:()=>db.games.filter(g=>g.notInstalled&&!g.hidden&&!g.demo&&g.bindings?.[config.account]).map(g=>({id:Number(g.bindings[config.account])>>>0,...installState(g)})),state:g=>installState(g),start:(g,o)=>startInstall(g,o),pause:g=>pauseInstall(g),info:(g,o)=>installInfo(g,o),pickFolder:async()=>{try{const r=await picker('folder');return Array.isArray(r)&&r[0]?String(r[0]):'';}catch{return '';}},cancel:g=>cancelInstall(g)}});
  // Jogo de emulador adicionado pela própria Steam ("Adicionar um jogo não Steam"): quando o atalho abre um emulador
  // conhecido com um arquivo de jogo que o conteúdo identifica, entra na coleção já ligado a esse atalho.
@@ -890,7 +896,20 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
     const unlocks=json(path.join(dataDir,'activity.json'),[]).filter(a=>a.gameId===g.id&&a.account===config.account).slice(-60).map(({id,title,description,icon,source,at})=>({id,title,description,icon,source,at}));
     return send({sessions:sessionRows.sort((a,b)=>String(b.startedAt).localeCompare(String(a.startedAt))).slice(0,30),unlocks,addedAt:g.addedAt||null});}
    if(req.method==='GET'&&(route==='/api/steam-news'||route==='/api/steam-community')){const g=getGame(url.searchParams.get('id'));if(!g.bindings?.[config.account]&&!admin)return send({error:'Jogo não aplicado nesta conta.'},403);const appId=steamAppIdFor(g);if(!appId)return send({items:[],appId:null});try{return send({appId,items:route==='/api/steam-news'?await community.news(appId):await community.community(appId)});}catch(e){return send({appId,items:[],error:e.message});}}
-   if(!admin)return send({error:'Operação permitida somente no gerenciador.'},403);
+   // Histórico de releases de uma build Recomp instalada (página do jogo na
+   // Steam): mesma permissão do feed do jogo (conta aplicada ou gerenciador).
+   if(req.method==='GET'&&route==='/api/recomp-releases'){
+    const g=getGame(url.searchParams.get('id')||'');
+    if(!g||(!g.bindings?.[config.account]&&!admin))return send({releases:[]});
+    const record=recompDownloads.installed().find(item=>item.appId&&(String(item.exe||'').toLowerCase()===String(g.path||'').toLowerCase()||String(item.dir||'').toLowerCase()===String(g.gameRoot||'').toLowerCase()));
+    const app=record&&recomp.find(record.appId);
+    if(!app||!app.repo)return send({releases:[]});
+    try{const releases=await recompDownloads.history(app,5);return send({appId:record.appId,repo:app.repo,installedTag:record.tag||record.version||'',title:g.title,releases});}
+    catch(e){return send({error:e.message,releases:[]},502);}
+   }
+   // A página da Steam usa o token de leitura: ela só pode ATUALIZAR uma build
+   // Recomp já instalada, nunca instalar uma nova (checado na rota abaixo).
+   if(!admin&&!(req.method==='POST'&&route==='/api/dante-recomp-download'))return send({error:'Operação permitida somente no gerenciador.'},403);
    if(req.method==='GET'&&route==='/api/steam-library'){
     const local=installedGames(config.steamDir),shorts=libraryShortcuts(config.steamDir,config.account);let owned=[],complete=false,message='';
     try{owned=await ownedGames(providers,config);complete=true;save(path.join(dataDir,'cache','steam-owned-'+config.account+'.json'),{at:Date.now(),games:owned});}catch(e){message=e.message;const old=json(path.join(dataDir,'cache','steam-owned-'+config.account+'.json'),null);if(old){owned=old.games;message+=' Mostrando a última lista salva.';}}
@@ -971,7 +990,7 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
     // Builds Recomp: release do GitHub, download em segundo plano e estado instalado.
     if(route==='/api/dante-recomp-root')return send({root:recompDownloads.setRoot(body.dir)});
     if(route==='/api/dante-recomp-release'){const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');try{return send(await recompDownloads.resolve(app));}catch(e){return send({error:e.message},502);}}
-    if(route==='/api/dante-recomp-download'){const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');return send(recompDownloads.start(app));}
+    if(route==='/api/dante-recomp-download'){const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');if(!admin&&!recompDownloads.installed().some(r=>r.appId===app.id))return send({error:'Build Recomp não instalada.'},403);return send(recompDownloads.start(app));}
     if(route==='/api/dante-recomp-cancel')return send(recompDownloads.cancel(String(body.id||'')));
     if(route==='/api/dante-recomp-uninstall')return send(recompDownloads.uninstall(String(body.id||'')));
     if(route==='/api/dante-recomp-open'){const id=String(body.id||''),record=recompDownloads.installed().find(x=>x.appId===id),dir=record?.dir||recompDownloads.root();if(process.platform==='win32')try{spawn(explorer(),[dir],{detached:true,stdio:'ignore'}).unref();}catch{}return send({dir});}

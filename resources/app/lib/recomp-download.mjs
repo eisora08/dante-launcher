@@ -57,6 +57,61 @@ function pruneRelease(raw) {
   };
 }
 
+// Tiny, safe Markdown subset for GitHub release notes: paragraphs, lists,
+// bold, inline code and https links. Everything is escaped first, so the
+// result can be injected into the Steam page as trusted local HTML.
+export function releaseNotesHtml(md, limit = 6000) {
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const inline = (s) =>
+    esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
+      .replace(/(^|[\s(])(https:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>');
+  const out = [];
+  let list = false;
+  const closeList = () => {
+    if (list) {
+      out.push('</ul>');
+      list = false;
+    }
+  };
+  for (const raw of String(md || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) {
+      closeList();
+      continue;
+    }
+    // HTML comments and image/badge lines carry no text worth showing.
+    if (/^<!--/.test(line) || /^\[?!\[/.test(line)) continue;
+    // Raw HTML and markdown images are common in release notes: keep the text
+    // around them, drop the markup itself.
+    const clean = line
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/g, ' ')
+      .trim();
+    if (!clean) continue;
+    if (/^#{1,6}\s+/.test(clean)) {
+      closeList();
+      out.push('<div class="rel-h">' + inline(clean.replace(/^#{1,6}\s+/, '')) + '</div>');
+      continue;
+    }
+    if (/^[-*+]\s+/.test(clean)) {
+      if (!list) {
+        out.push('<ul>');
+        list = true;
+      }
+      out.push('<li>' + inline(clean.replace(/^[-*+]\s+/, '')) + '</li>');
+      continue;
+    }
+    closeList();
+    out.push('<p>' + inline(clean) + '</p>');
+  }
+  closeList();
+  return out.join('').slice(0, limit);
+}
+
 export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
   const stateFile = path.join(dataDir, 'recomp.json');
   const cacheFile = path.join(dataDir, 'cache', 'recomp', 'releases.json');
@@ -131,6 +186,64 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
       if (cached) {
         log('recomp: release em cache para ' + repo + ' (' + e.message + ')');
         return cached.release;
+      }
+      throw e;
+    }
+  }
+
+  // Last N GitHub releases for the "What's New" history shown inside Steam.
+  // Same ETag cache pattern as release(), stored under a "<repo>#history" key
+  // so both lookups share the cache file without overwriting each other.
+  async function history(app, limit = 5) {
+    const repo = String(app?.repo || '').trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('Repositório Recomp inválido.');
+    const count = Math.max(1, Math.min(10, Number(limit) || 5));
+    const key = repo + '#history';
+    // The cached entries keep the raw body only: the HTML is derived on every
+    // read, so tweaks to the converter apply without waiting for the TTL.
+    const decorate = (list) => (list || []).map((r) => ({ ...r, html: releaseNotesHtml(r.body || '') }));
+    const cached = releases[key];
+    if (cached && Date.now() - cached.at < RELEASE_TTL) return decorate(cached.releases);
+    if (cached && Date.now() - cached.at < RELEASE_FLOOR) return decorate(cached.releases);
+    try {
+      let res = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          res = await fetch('https://api.github.com/repos/' + repo + '/releases?per_page=' + count, {
+            headers: {
+              'User-Agent': UA,
+              Accept: 'application/vnd.github+json',
+              ...(cached?.etag ? { 'If-None-Match': cached.etag } : {}),
+            },
+            signal: AbortSignal.timeout(20000),
+          });
+          break;
+        } catch (e) {
+          if (attempt === 2) throw new Error('GitHub unreachable (' + (e.cause?.code || e.message) + ')');
+          await new Promise((r) => setTimeout(r, 900 * (attempt + 1)));
+        }
+      }
+      if (res.status === 304 && cached) {
+        cached.at = Date.now();
+        atomic(cacheFile, JSON.stringify(releases));
+        return decorate(cached.releases);
+      }
+      if (!res.ok) throw new Error(explain(res.status));
+      const list = (await res.json())
+        .filter((r) => r && !r.draft)
+        .slice(0, count)
+        .map((r) => ({
+          ...pruneRelease(r),
+          url: r.html_url || '',
+          prerelease: !!r.prerelease,
+        }));
+      releases[key] = { at: Date.now(), etag: res.headers.get('etag') || '', releases: list };
+      atomic(cacheFile, JSON.stringify(releases));
+      return decorate(list);
+    } catch (e) {
+      if (cached) {
+        log('recomp: histórico em cache para ' + repo + ' (' + e.message + ')');
+        return decorate(cached.releases);
       }
       throw e;
     }
@@ -429,6 +542,7 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
     setRoot,
     resolve,
     latest,
+    history,
     start,
     cancel,
     uninstall,

@@ -22,6 +22,114 @@ const achSummary = fs.readFileSync(new URL('./ngl-ach-summary.js', import.meta.u
 const achTemplate = JSON.parse(fs.readFileSync(new URL('./ach-page-template.json', import.meta.url), 'utf8'));
 const achModal = fs.readFileSync(new URL('./ngl-ach-modal.js', import.meta.url), 'utf8');
 
+// Patch 7 - Recomp release history in the library activity column. The GDL
+// layout already owns #taiga-extras (images, similar games, end of activity);
+// this appends a "What's New" section fed by Taiga's own release cache, with
+// an Update action for the newest release when it is newer than the build.
+const RECOMP_NEWS = `
+function __taigaRecompSection(doc,ctx){
+ try{
+  if(!ctx||!ctx.shortcutAppId)return;
+  var feed=doc.querySelector("#gdl-activity-feed");
+  if(!feed)return;
+  var cache=window.__taigaRecompNews=window.__taigaRecompNews||{};
+  var paint=function(data){
+   if(!feed.isConnected)return;
+   var old=feed.querySelectorAll("[data-taiga-recomp-news]");
+   for(var k=0;k<old.length;k++)old[k].remove();
+   var p=oi();
+   var cls=function(){return Array.prototype.filter.call(arguments,Boolean).join(" ");};
+   var tag=function(v){return String(v||"").replace(/^v/i,"").toLowerCase();};
+   var frag=doc.createDocumentFragment();
+   var makeDay=function(label){
+    var day=Ft(doc,"div",cls(p.AppActivityDay,"gdl-feed-day"));
+    day.setAttribute("data-taiga-recomp-news","");
+    var h=Ft(doc,"h4",cls(p.AppActivityDate,"gdl-feed-date"));
+    if(label)h.appendChild(doc.createTextNode(label));
+    h.appendChild(Ft(doc,"div",cls(p.Rule,"gdl-feed-rule")));
+    day.appendChild(h);
+    return day;
+   };
+   var list=data.releases.slice(0,5);
+   for(var i=0;i<list.length;i++){
+    var rel=list[i];
+    var ts=Date.parse(rel.published||"");
+    var label=(Number.isFinite(ts)?new Date(ts).toLocaleDateString(void 0,{month:"long",day:"numeric",year:"numeric"}):"").toUpperCase()+(rel.prerelease?" · BETA":"");
+    var day=makeDay(label);
+    var card=Ft(doc,"div",cls(p.Event,p.PartnerEvent,"gdl-news-card","gdl-patch-note"));
+    if(rel.url)card.setAttribute("data-gdl-open-url",rel.url);
+    var layout=Ft(doc,"div","gdl-patch-layout");
+    var icon=Ft(doc,"div","gdl-patch-icon");
+    icon.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M39.7 7.2a16 16 0 0 0-18.9 20.5L5.9 42.6a5.2 5.2 0 0 0 0 7.4l8.1 8.1a5.2 5.2 0 0 0 7.4 0l14.9-14.9A16 16 0 0 0 56.8 24l-9.4 9.4-8.8-2-2-8.8 9.4-9.4a16 16 0 0 0-6.3-6zM19.2 50.8a4.2 4.2 0 1 1-6-6 4.2 4.2 0 0 1 6 6z"/></svg>';
+    var copy=Ft(doc,"div","gdl-patch-copy");
+    copy.appendChild(Ft(doc,"div","gdl-news-type",v("feed_patch_notes","Minor Update / Patch Notes").toUpperCase()));
+    var title=Ft(doc,"div","gdl-news-title",rel.name||rel.tag||"");
+    if(rel.tag)title.appendChild(Ft(doc,"span","gdl-news-type"," "+rel.tag));
+    copy.appendChild(title);
+    layout.appendChild(icon);layout.appendChild(copy);
+    card.appendChild(layout);
+    var body=Ft(doc,"div","");
+    body.style.cssText="display:none;padding:0 14px 12px 70px;max-height:240px;overflow:auto";
+    var text=Ft(doc,"div",p.EventBody||"");
+    if(rel.html)text.innerHTML=rel.html;
+    body.appendChild(text);
+    var hasUpdate=i===0&&data.installedTag&&rel.tag&&tag(rel.tag)!==tag(data.installedTag);
+    if(hasUpdate){
+     var up=Ft(doc,"button","gdl-load-more-activity");
+     up.type="button";up.textContent="Update";
+     up.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();__taigaRecompUpdate(up,ctx);});
+     body.appendChild(up);
+    }
+    card.appendChild(body);
+    card.addEventListener("click",function(ev){
+     if(ev.target&&ev.target.closest&&ev.target.closest("button"))return;
+     ev.preventDefault();ev.stopPropagation();
+     var open=body.style.display==="none";
+     body.style.display=open?"block":"none";
+     card.style.height=open?"auto":"";
+     card.style.maxHeight=open?"none":"";
+    });
+    day.appendChild(card);
+    frag.appendChild(day);
+   }
+   if(data.repo){
+    var row=Ft(doc,"div","gdl-load-more-row");
+    row.setAttribute("data-taiga-recomp-news","");
+    var more=Ft(doc,"button","gdl-load-more-activity");
+    more.type="button";more.textContent="View all releases";
+    more.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();location.href="steam://openurl/https://github.com/"+data.repo+"/releases";});
+    row.appendChild(more);
+    frag.appendChild(row);
+   }
+   feed.insertBefore(frag,feed.firstChild);
+  };
+  var hit=cache[ctx.shortcutAppId];
+  if(hit&&Date.now()-hit.at<300000){paint(hit.data);return;}
+  (0,ve.callable)("dante_recomp_releases")({shortcut_app_id:ctx.shortcutAppId}).then(function(res){
+   var data=null;
+   try{data=JSON.parse(res||"{}");}catch(_){return;}
+   if(!data||!data.releases||!data.releases.length)return;
+   cache[ctx.shortcutAppId]={at:Date.now(),data:data};
+   paint(data);
+  }).catch(function(){});
+ }catch(_){}
+}
+async function __taigaRecompUpdate(btn,ctx){
+ if(!ctx||btn.disabled)return;
+ btn.disabled=true;var label=btn.textContent;btn.textContent="…";
+ try{
+  await (0,ve.callable)("dante_recomp_update")({shortcut_app_id:ctx.shortcutAppId});
+  var poll=async function(){
+   var job=null;
+   try{job=JSON.parse(await (0,ve.callable)("dante_recomp_job")({shortcut_app_id:ctx.shortcutAppId})||"{}");}catch(_){}
+   if(job&&["resolving","downloading","extracting"].includes(job.status)){btn.textContent=job.percent?job.percent+"%":"…";setTimeout(poll,1500);return;}
+   btn.textContent="Updated";
+  };
+  setTimeout(poll,1200);
+ }catch(_){btn.disabled=false;btn.textContent=label;}
+}
+`;;
+
 const PATCHES = [
   {
     name: 'native install button look',
@@ -66,6 +174,13 @@ const PATCHES = [
     name: 'native achievements page',
     pattern: /async function wa\(e,t\)\{[\s\S]*?(?=var U_=new WeakMap;)/,
     replace: 'const __TAIGA_ACH_T__=' + JSON.stringify(achTemplate) + ';\n' + achModal.trim(),
+  },
+  {
+    // Recomp release history: runs after the extras sections are painted, so
+    // the new section lands right before "End of activity".
+    name: 'recomp release history',
+    find: 'let d=rx(c.shortcutAppId);dx(c,d),d&&ux(c)}',
+    replace: 'let d=rx(c.shortcutAppId);dx(c,d),d&&ux(c);__taigaRecompSection(e,c)}' + RECOMP_NEWS,
   },
 ];
 
