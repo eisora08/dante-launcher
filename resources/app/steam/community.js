@@ -60,7 +60,7 @@
   if (!refreshing) refreshing = call('community_games').then(d => {
    // A assinatura vem pronta do Taiga Launcher: sem comparar a lista inteira a cada atualização.
    const changed = !DATA || !d.sig || d.sig !== DATA.sig || DATA.slim; DATA = d; dataAt = Date.now(); setLang(d.language);
-   if (changed) { try { localStorage.setItem(CACHE, JSON.stringify({...slim(d), slim: true})); } catch (e) {} schedule(0); }
+   if (changed) { STATE.lpMap = null; try { localStorage.setItem(CACHE, JSON.stringify({...slim(d), slim: true})); } catch (e) {} schedule(0); }
    if (d && d.pendingIcons && !STATE.iconRetry) { STATE.iconRetry = setTimeout(() => { STATE.iconRetry = null; refresh().catch(() => {}); }, 2500); }
    return d;
   }).finally(() => { refreshing = null; });
@@ -97,6 +97,7 @@
   const rest = (m[2] || '').toLowerCase();
   if (!rest || rest === '/home') return 'profile';
   if (rest === '/games') return 'games';
+  if (/^\/achievements\/\d+/.test(rest)) return 'achpage';
   return null;
  }
  const hashUuid = () => { const h = decodeURIComponent(location.hash.slice(1)); return h.startsWith(HASH) ? h.slice(HASH.length) : ''; };
@@ -121,7 +122,29 @@
  function bump(el, add, re) {
   const text = el.textContent; if (!el.isConnected) return;
   const m = text.match(re); if (!m) return;
-  const current = Number(m[1].replace(/[^\d]/g, '')); const shown = Number(el.dataset.taigaShown || NaN);
+  const val = s => Number(String(s).replace(/[^\d]/g, '') || 0);
+  const current = val(m[1]);
+  // O steam-store-helper corrige o mesmo contador (data-luma-base-text / data-luma-ours).
+  // Quando ele está presente, os dois deltas somam sobre a MESMA base nativa:
+  //   texto = base nativa + delta extensão + delta Taiga
+  // e deixamos os atributos dele já com o delta do Taiga embutido na base, para o
+  // próximo cálculo dele dar exatamente este texto (sem re-somar nem crescer).
+  const lb = el.getAttribute('data-luma-base-text'), lo = el.getAttribute('data-luma-ours');
+  if (lb !== null && lo !== null) {
+   const vlb = val(lb), vlo = val(lo), t = add;
+   const synced = el.dataset.taigaSynced;
+   const native = synced !== undefined && synced === lo ? Number(el.dataset.taigaNativeBase) : vlb - t;
+   const ext = vlo - vlb;
+   const wantBase = native + t, want = native + ext + t;
+   if (current === want && el.dataset.taigaShown === String(want) && val(lo) === want) return;
+   el.dataset.taigaNativeBase = String(native); el.dataset.taigaBase = String(native + ext);
+   el.dataset.taigaShown = String(want); el.dataset.taigaSynced = String(want);
+   el.textContent = text.replace(m[1], num(want));
+   el.setAttribute('data-luma-base-text', text.replace(m[1], num(wantBase)));
+   el.setAttribute('data-luma-ours', text.replace(m[1], num(want)));
+   return;
+  }
+  const shown = Number(el.dataset.taigaShown || NaN);
   const baseValue = current === shown && el.dataset.taigaBase !== undefined ? Number(el.dataset.taigaBase) : current;
   const next = baseValue + add; if (current === next && el.dataset.taigaShown === String(next)) return;
   el.dataset.taigaBase = String(baseValue); el.dataset.taigaShown = String(next);
@@ -205,9 +228,18 @@
   if (stats) {
    const spans = [...stats.children].filter(e => e.tagName === 'SPAN' && e.firstElementChild && e.firstElementChild.tagName === 'SPAN');
    const play = spans[0]; let last = spans[1];
-   if (play) setValue(play, fmtPlay(g.minutes));
-   if (mode === 'recent' || !g.lastPlayed) { if (last) last.remove(); }
-   else { if (!last && play) { last = play.cloneNode(true); last.firstElementChild.textContent = L.last; play.after(last); } if (last) setValue(last, fmtDay(g.lastPlayed)); }
+   // Na aba Recém-jogados as colunas são "últimas 2 semanas" e "tempo total"; nas demais,
+   // "tempo total" e "última sessão". Preenche pelo papel da coluna (como a extensão faz),
+   // sem apagar a segunda coluna em Recém-jogados.
+   const recentTab = mode === 'recent';
+   if (play) setValue(play, fmtPlay(recentTab ? g.minutesTwoWeeks : g.minutes));
+   if (last) {
+    if (recentTab) setValue(last, fmtPlay(g.minutes));
+    else if (g.lastPlayed) setValue(last, fmtDay(g.lastPlayed));
+    else last.remove();
+   } else if (!recentTab && g.lastPlayed && play) {
+    last = play.cloneNode(true); last.firstElementChild.textContent = L.last; play.after(last); setValue(last, fmtDay(g.lastPlayed));
+   }
    const block = achBlockOf(row), ach = g.achievements;
    if (block) {
     if (!ach.total) block.remove();
@@ -269,7 +301,7 @@
  }
  // Última sessão dos jogos da Steam (dados que a própria página já trouxe), para a aba Recém-jogados.
  function lastPlayedMap() {
-  if (STATE.lpMap) return STATE.lpMap; const map = new Map(), seen = new Set();
+  if (STATE.lpMap && STATE.lpMap.size) return STATE.lpMap; const map = new Map(), seen = new Set();
   const walk = (o, depth) => {
    if (!o || typeof o !== 'object' || depth > 9 || seen.has(o)) return; seen.add(o);
    if (Array.isArray(o)) { o.forEach(x => walk(x, depth + 1)); return; }
@@ -278,7 +310,12 @@
    for (const k in o) walk(o[k], depth + 1);
   };
   try { walk(window.SSR && window.SSR.loaderData, 0); } catch (e) {}
-  return STATE.lpMap = map;
+  // A página nova do perfil nem sempre traz as datas no SSR: usa o último jogo real que a
+  // Steam gravou (localconfig.vdf), enviado junto com os dados do Taiga Launcher.
+  if (!map.size && DATA && DATA.steamLastPlayed) for (const [id, ts] of Object.entries(DATA.steamLastPlayed)) if (Number(ts) > 0) map.set(String(id), Number(ts));
+  // Não guarda vazio: os dados do Taiga Launcher podem chegar depois da primeira consulta.
+  if (map.size) STATE.lpMap = map;
+  return map;
  }
  function comparators(mode) {
   const sort = sortMode().i, lp = lastPlayedMap(), pct = x => x.t ? x.u / x.t : -1;
@@ -362,8 +399,11 @@
   let saved = []; try { saved = JSON.parse(localStorage.getItem('taiga-ach-templates') || '[]'); } catch (e) {}
   for (const s of saved) if (!seen.has(s.id)) seen.set(s.id, s);
   const list = [...seen.values()].sort((a, b) => ((b.u > 0 && b.u < b.t) - (a.u > 0 && a.u < a.t)) || ((b.u > 0) - (a.u > 0)));
+  // Na página de conquistas de um jogo sem linhas nativas, usa jogos do Taiga
+  // que a Steam conhece (têm página de conquistas com marcação de verdade).
+  const fb = (STATE.achFallback || []).filter(id => !seen.has(String(id))).map(id => ({id: String(id), u: 0, t: 0}));
   try { localStorage.setItem('taiga-ach-templates', JSON.stringify(list.slice(0, 12))); } catch (e) {}
-  return list;
+  return [...list, ...fb];
  }
  // Página real de conquistas carregada num quadro invisível (mesmo site): dá a marcação e o estilo atuais da Steam.
  function loadFrame(url) {
@@ -408,7 +448,7 @@
    }
    try {
     const html = await (await fetch(url, {credentials: 'include'})).text(); const doc = new DOMParser().parseFromString(html, 'text/html');
-    const root = doc.querySelector('[data-react-nav-root]'); if (root && root.querySelector('h1')) { STATE.achTpl = {appId: c.id, sw: null, root: document.importNode(root, true), links: [...doc.querySelectorAll('link[rel="stylesheet"]')].map(l => l.getAttribute('href')), bodyClass: doc.body.className, bodyStyle: doc.body.getAttribute('style') || ''}; return STATE.achTpl; }
+    const root = doc.querySelector('[data-react-nav-root]'); if (root && root.querySelector('[data-index] h1')) { STATE.achTpl = {appId: c.id, sw: null, root: document.importNode(root, true), links: [...doc.querySelectorAll('link[rel="stylesheet"]')].map(l => l.getAttribute('href')), bodyClass: doc.body.className, bodyStyle: doc.body.getAttribute('style') || ''}; return STATE.achTpl; }
    } catch (e) {}
   }
   return null;
@@ -435,18 +475,20 @@
   view.remove(); document.querySelectorAll('[data-taiga-hidden]').forEach(el => { el.style.display = el.dataset.taigaHidden === '-' ? '' : el.dataset.taigaHidden; el.removeAttribute('data-taiga-hidden'); });
   if (STATE.bodyBackup) { document.body.className = STATE.bodyBackup.cls; if (STATE.bodyBackup.style === null) document.body.removeAttribute('style'); else document.body.setAttribute('style', STATE.bodyBackup.style); STATE.bodyBackup = null; }
  }
- async function showAchievements(uuid) {
+ async function showAchievements(uuid, force) {
   const existing = document.getElementById('taiga-ach-view'); if (existing && existing.dataset.uuid === uuid) return;
   const friendGame = STATE.friend && STATE.friend.games.find(x => x.uuid === uuid);
   const load = friendGame ? Promise.resolve({...friendGame, achievements: friendGame.achievementList || [], hero: friendGame.images.hero || friendGame.images.cover || '', cover: friendGame.images.cover || friendGame.images.header || ''}) : call('community_achievements', {uuid});
   const [tpl, d] = await Promise.all([achievementTemplate(), load]);
-  if (hashUuid() !== uuid) return;
+  if (!force && hashUuid() !== uuid) return;
   closeAchievements();
   if (!tpl) { location.hash = ''; return; }
+  const list = d.achievements || [];
+  if (!list.length) return;
   for (const href of tpl.links) if (href && !document.querySelector('link[rel="stylesheet"][href="' + CSS.escape(href) + '"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); }
   const view = tpl.root.cloneNode(true); view.id = 'taiga-ach-view'; view.dataset.uuid = uuid; view.setAttribute('data-taiga', 'achievements'); view.removeAttribute('data-react-nav-root');
   const h1 = view.querySelector('h1'), tplTitle = h1 ? h1.textContent.trim() : '';
-  const list = d.achievements, unlocked = list.filter(a => a.unlocked).sort((a, b) => (Date.parse(b.date || '') || 0) - (Date.parse(a.date || '') || 0)), locked = list.filter(a => !a.unlocked).sort((a, b) => (b.globalPercent ?? -1) - (a.globalPercent ?? -1));
+  const unlocked = list.filter(a => a.unlocked).sort((a, b) => (Date.parse(b.date || '') || 0) - (Date.parse(a.date || '') || 0)), locked = list.filter(a => !a.unlocked).sort((a, b) => (b.globalPercent ?? -1) - (a.globalPercent ?? -1));
   const total = list.length, u = unlocked.length, perfect = total > 0 && u === total, pctAll = total ? Math.floor(u * 100 / total) : 0;
   // Modelos das linhas (antes de mexer no texto).
   const rows = [...view.querySelectorAll('[data-index]')];
@@ -550,14 +592,27 @@
    const early = r === 'profile' && !ssr && document.body && document.querySelector('.profile_count_link_total');
    if (!early && (!document.body || document.readyState === 'loading' || ssr)) { schedule(40); return; }
    const sid = await profileSteamId(); if (!sid) return;
-   const mine = await data(); let d;
-   if (mine.steamId && sid === mine.steamId) { d = mine; STATE.friend = null; }
+   const mine = await data(); let d, own = false;
+   if (mine.steamId && sid === mine.steamId) { d = mine; own = true; STATE.friend = null; }
    else { d = await friendData(sid); if (!d || !d.games || !d.games.length) return; STATE.friend = d; }
-   if (r === 'profile') profileCount(d);
+   // Página de conquistas de um jogo (do próprio perfil): mostra a nossa vista no
+   // lugar da página nativa, que não conhece os jogos do Taiga Launcher.
+   if (r === 'achpage') {
+    STATE.achTry = Date.now();
+    if (!own) { closeAchievements(); return; }
+    const m = location.pathname.match(/\/achievements\/(\d+)/), appid = m ? m[1] : '';
+    STATE.achFallback = (d.games || []).filter(g => g.steamAppId).map(g => String(g.steamAppId));
+    const g = (d.games || []).find(x => [x.appId, x.steamAppId, x.shortcutAppId].filter(Boolean).some(v => String(v) === appid));
+    if (g) await showAchievements(g.uuid, true); else closeAchievements();
+   }
+   // O número de jogos da portada também é da extensão (um único dono por superfície).
    if (r === 'games') {
-    tabCounts(d);
+    // A lista de jogos e os contadores do perfil têm um único dono: o
+    // steam-store-helper (alimentado pelo proxy do LumaForge, que já inclui os
+    // jogos do Taiga Launcher). Aqui fica só a página de conquistas por jogo.
     const uuid = hashUuid();
-    if (uuid) await showAchievements(uuid); else { closeAchievements(); renderList(d); }
+    if (uuid) await showAchievements(uuid);
+    else { closeAchievements(); clearOurs(); const box = document.getElementById('taiga-community-games'); if (box) box.remove(); }
    }
   } catch (e) {} finally { busy = false; if (again) { again = false; schedule(150); } }
  }
@@ -566,7 +621,11 @@
  setInterval(() => { if (location.href !== lastHref) { lastHref = location.href; STATE.loader = null; STATE.lpMap = null; schedule(30); } }, 250);
  // A Steam reordena os cartões só trocando a posição deles (sem criar elementos): confere a ordem a cada 300 ms.
  setInterval(() => {
-  if (route() !== 'games' || hashUuid()) return; const list = findList(); if (!list) return;
+  const r = route();
+  // Página de conquistas: se outra navegação da Steam removeu a nossa vista, remonta
+  // (com espera, para não ficar tentando em loop quando não há dados).
+  if (r === 'achpage') { if (!document.getElementById('taiga-ach-view') && Date.now() - (STATE.achTry || 0) > 3000) { STATE.achTry = Date.now(); schedule(0); } return; }
+  if (r !== 'games' || hashUuid()) return; const list = findList(); if (!list) return;
   const sig = [...list.children].filter(w => !w.hasAttribute('data-taiga-row')).map(w => w.style.top + '|' + ((w.querySelector('a[href*="/app/"]') || {}).href || '')).join(',') + '|' + list.style.height;
   if (sig !== STATE.orderSig) { STATE.orderSig = sig; schedule(0); }
  }, 300);
