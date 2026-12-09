@@ -12,7 +12,7 @@ import {platformByKey,platformByName} from './platforms.mjs';
 import {editionBase} from './title-match.mjs';
 import {portProfile} from './port-profiles.mjs';
 import {psnTrophies} from './psn.mjs';
-import {achievementRoots,findLocalDefinitions,findLocalProgress,schemaRows,progressEntries} from './local-achievements.mjs';
+import {achievementRoots,findLocalDefinitions,findLocalProgress,findCustomAchievements,schemaRows,progressEntries} from './local-achievements.mjs';
 import {translateText,translateMany} from './translation.mjs';
 import {steamAppIdEvidence} from './identify.mjs';
 import {epicManifests,epicGameInfo,epicAccountIdFromLauncher,parseEpicAccount,gogProductId} from './store-achievements.mjs';
@@ -135,14 +135,17 @@ export class AchievementProviderManager{
    const list=normalizeLocal(schema,state,language,schema.language||language);return {status:'ok',provider:'steam',source:'Steam',sourceLanguage:language,progressKnown:!!state,progressFile,achievements:list};}
 
   const roots=this.roots(game),definitions=findLocalDefinitions(roots);let schema=definitions?.schema,base=definitions?.base;
-  if(appid){try{const official=await this.schema(appid,language);if(official)schema=official;}catch(error){if(!schema)throw error;}}
-  if(!schema)return empty('unmapped');const chosen=findLocalProgress(roots,schema,{historicalRoot:c.achievementRoot});let state=chosen?.state,progressFile=chosen?.file||null,fromSteam=false;base||=chosen?.base;
+  // Custom/Meritline: definiciones TSV/JSON + pack de iconos con progreso progress.txt (carpeta del juego o victory).
+  const custom=!schema?findCustomAchievements(roots,{env:this.env,language}):null;
+  if(custom){schema=custom.schema;base=custom.base;}
+  if(appid&&!custom){try{const official=await this.schema(appid,language);if(official)schema=official;}catch(error){if(!schema)throw error;}}
+  if(!schema)return empty('unmapped');const chosen=custom?null:findLocalProgress(roots,schema,{historicalRoot:c.achievementRoot});let state=custom?custom.state:chosen?.state,progressFile=(custom?custom.file:chosen?.file)||null,fromSteam=false;base||=chosen?.base;
   // Sem arquivo local: se o mesmo jogo também tem progresso gravado pela Steam neste PC, usa esse progresso.
   if(!state&&appid){const native=nativeUserProgress(c.steamDir,c.account,appid);if(native){state=native.state;progressFile=native.file;fromSteam=true;}}const list=normalizeLocal(schema,state,language,schema.language||schema.locale||'en');if(!list.length)return empty('unmapped');
 
   // Expose only validated image files through opaque local asset names.
   for(const a of list)for(const field of ['icon','lockedIcon']){const value=a[field];if(!value)continue;try{const u=new URL(value);if(u.protocol==='https:'&&['shared.fastly.steamstatic.com','shared.steamstatic.com','media.steampowered.com','cdn.akamai.steamstatic.com'].includes(u.hostname))continue;a[field]='';}catch{const root=base||this.roots(game)[0];if(!root){a[field]='';continue;}const f=path.resolve(root,value),rel=path.relative(fs.realpathSync(root),exists(f)?fs.realpathSync(f):f);if(rel.startsWith('..')||path.isAbsolute(rel)||!exists(f)||fs.statSync(f).size>4*1024*1024){a[field]='';continue;}const bytes=fs.readFileSync(f);let ext;if(bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))ext='png';else if(bytes[0]===255&&bytes[1]===216)ext='jpg';else{a[field]='';continue;}const name=digest(bytes)+'.'+ext;saveImage(path.join(this.dir,'art',name),bytes);a[field]='/art/'+name;}}
-  return {status:'ok',provider:'local',source:fromSteam?'Steam':appid?'Local · Steam':'Local',sourceLanguage:schema.language||schema.locale||'en',progressKnown:!!state,progressFile,metadataAppId:appid||null,achievements:list};
+  return {status:'ok',provider:'local',source:fromSteam?'Steam':custom?custom.label:appid?'Local · Steam':'Local',sourceLanguage:schema.language||schema.locale||'en',progressKnown:!!state,progressFile,metadataAppId:appid||null,achievements:list};
  }
  finish(game,input,key,{quiet=false}={}){const old=this.cached(game),data={...input,at:new Date().toISOString()};autoPlatinum(data.achievements);data.total=data.achievements.length;data.unlocked=data.achievements.filter(a=>a.unlocked).length;
   if(['ok','offline'].includes(data.status)){if(!quiet&&old?.progressKnown!==false&&old?.achievements?.length&&data.progressKnown!==false){const known=new Map(old.achievements.map(a=>[String(a.id),a]));for(const a of data.achievements)if(a.unlocked&&known.has(String(a.id))&&!known.get(String(a.id)).unlocked&&!data.silentIds?.includes(String(a.id)))this.onUnlock?.(game,{...a,title:known.get(String(a.id)).title||a.title,description:known.get(String(a.id)).description||a.description},data.source);}

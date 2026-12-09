@@ -36,6 +36,70 @@ export function emulatorSaveDirs(appId,env=process.env){const id=String(appId),p
  add(env.APPDATA,'Goldberg SteamEmu Saves',id);add(env.APPDATA,'GSE Saves',id);add(env.APPDATA,'EMPRESS',id,'remote',id);add(env.APPDATA,'EMPRESS',id);add(pub,'Documents','Steam','CODEX',id);add(pub,'Documents','Steam','RUNE',id);add(pub,'Documents','EMPRESS',id,'remote',id);add(pub,'Documents','OnlineFix',id,'Stats');add(env.APPDATA,'CreamAPI',id,'stats');add(docs,'SKIDROW',id,'SteamEmu','UserStats');add(env.LOCALAPPDATA,'SKIDROW',id,'Stats');add(env.PROGRAMDATA,'Steam','RLD!',id,'stats');add(env.APPDATA,'Steam','CODEX',id);add(env.LOCALAPPDATA,'anadius','LSX emu',id);
  add(pub,'Documents','OnlineFix',id);add(env.PROGRAMDATA,'RLD!',id);add(env.PROGRAMDATA,'Steam','Player',id,'stats');add(env.PROGRAMDATA,'Steam','dodi',id,'stats');add(docs,'Player',id,'SteamEmu','UserStats');add(env.LOCALAPPDATA,'SKIDROW',id,'SteamEmu','UserStats');add(env.APPDATA,'SmartSteamEmu',id,'User');add(env.APPDATA,'RLE',id);add(env.APPDATA,'.1911',id);
  return out;}
+// Meritline/custom: definiciones en TSV (id<TAB>titulo<TAB>descripcion) o JSON + pack de iconos,
+// con progreso en progress.txt ("id percent unlocked_unix") junto al juego (LARP data/<titleId>/)
+// o en %LOCALAPPDATA%\victory\Achievements. Mismo pipeline que el local: normalizeLocal + iconos locales.
+export function parseMeritlineProgress(text){
+ const state={};let playtime=0;
+ for(const line of String(text||'').split(/\r?\n/)){
+  const t=line.trim();if(!t)continue;
+  if(t.startsWith('#')){const m=t.match(/^#\s*playtime\s+(\d+)/i);if(m)playtime=Number(m[1])||0;continue;}
+  const parts=t.split(/\s+/);if(parts.length<2||!/^\d+$/.test(parts[0]))continue;
+  const at=Number(parts[2])||0;
+  state[parts[0]]={progress:Math.max(0,Math.min(100,Number(parts[1])||0)),earned:at>0?1:0,earned_time:at||0};
+ }
+ return Object.keys(state).length?{state,playtime}:null;
+}
+function meritlineDirs(roots,env){
+ const out=[],add=x=>{if(x){const r=path.resolve(x);if(!out.includes(r))out.push(r);}};
+ for(const root of roots){
+  if(!root||isFile(root))continue;
+  add(root);add(path.join(root,'achievements'));
+  try{for(const e of fs.readdirSync(path.join(root,'larp','data'),{withFileTypes:true}))if(e.isDirectory())add(path.join(root,'larp','data',e.name,'achievements'));}catch{}
+ }
+ if(env?.VICTORY_ACH_DIR)add(env.VICTORY_ACH_DIR);
+ if(env?.LOCALAPPDATA)add(path.join(env.LOCALAPPDATA,'victory','Achievements'));
+ return out;
+}
+function customSchemaFromDir(dir,language){
+ if(!dir||isFile(dir))return null;
+ for(const base of [dir,path.dirname(dir)]){
+  for(const name of ['achievements.json','achievement_definitions.json','schema.json','definitions/achievements.json','custom_achievements.json']){
+   const file=path.join(base,name);if(!isFile(file))continue;
+   try{const schema=readProgress(file);if(schemaRows(schema).length)return {schema,base,label:'Custom'};}catch{}
+  }
+ }
+ const langFile=language?`catalog_${language}.tsv`:null;
+ for(const base of [dir,path.dirname(dir)]){
+  let names=[];
+  try{names=fs.readdirSync(base).filter(n=>/^catalog(_[a-z]{2}(-[A-Z]{2})?)?\.tsv$/i.test(n)||/^achievements\.tsv$/i.test(n));}catch{continue;}
+  names.sort((a,b)=>{const rank=n=>n===langFile?0:n.toLowerCase()==='catalog.tsv'?1:n.toLowerCase()==='catalog_en.tsv'?2:3;return rank(a)-rank(b);});
+  for(const name of names){
+   try{
+    const rows=[];
+    for(const line of fs.readFileSync(path.join(base,name),'utf8').replace(/^\uFEFF/,'').split(/\r?\n/)){
+     if(!line.trim())continue;
+     const cols=line.split('\t');if(cols.length<2||!/^\d+$/.test(cols[0].trim()))continue;
+     const id=cols[0].trim();
+     const icon=isFile(path.join(base,'icons',id+'.png'))?'icons/'+id+'.png':isFile(path.join(base,id+'.png'))?id+'.png':'';
+     rows.push({id,title:cols[1].trim(),description:(cols[2]||'').trim(),icon,lockedIcon:''});
+    }
+    if(rows.length)return {schema:rows,base,label:'Custom · Meritline'};
+   }catch{}
+  }
+ }
+ return null;
+}
+export function findCustomAchievements(roots,{env=process.env,language='en'}={}){
+ for(const dir of meritlineDirs(roots,env)){
+  const file=path.join(dir,'progress.txt');if(!isFile(file))continue;
+  let parsed=null;try{parsed=parseMeritlineProgress(fs.readFileSync(file,'utf8'));}catch{continue;}
+  if(!parsed)continue;
+  const defs=customSchemaFromDir(dir,language)||roots.map(r=>customSchemaFromDir(r,language)).find(Boolean);
+  if(defs)return {...defs,state:parsed.state,playtime:parsed.playtime,file};
+ }
+ return null;
+}
 export function findLocalDefinitions(roots){for(const root of roots){if(isFile(root))continue;for(const name of ['achievement_definitions.json','schema.json','steam_settings/achievements.json','definitions/achievements.json']){const file=path.join(root,name);if(!isFile(file))continue;try{const schema=readProgress(file);if(schemaRows(schema).length)return {schema,base:root};}catch{}}}return null;}
 export function findLocalProgress(roots,schema,{historicalRoot=null}={}){const candidates=[],add=(file,rank,exact=false)=>{if(!isFile(file)||candidates.some(c=>c.file===file))return;try{const state=readProgress(file);if(compatibleProgress(state,schema,{exact}))candidates.push({state,file,base:path.dirname(file),rank,mtime:fs.statSync(file).mtimeMs});}catch{}};
  for(let rank=0;rank<roots.length;rank++){const root=roots[rank];if(isFile(root)){add(root,rank);continue;}for(const name of ['achievements.json','stats/achievements.json','steam_settings/achievements.json','achievements.ini','Achievements.ini','stats/achievements.ini','Stats/Achievements.ini','CreamAPI.Achievements.cfg','achiev.ini','user_stats.ini','SteamData/user_stats.ini','achievement'])add(path.join(root,name),rank);
