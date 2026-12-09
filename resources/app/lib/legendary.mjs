@@ -111,6 +111,34 @@ export class Legendary {
   return {diskBytes: disk, downloadBytes: dl};
  }
  state(appName) { const j = this.jobs.get(appName); return j ? {...j.state} : null; }
+ // Registro do jogo em installed.json (fonte da verdade do Legendary): install_path, executable.
+ record(appName) {
+  const key = String(appName || '');
+  if (!key) return null;
+  const data = (() => { try { return JSON.parse(fs.readFileSync(path.join(legendaryConfigDir(this.env), 'installed.json'), 'utf8')); } catch { return null; } })();
+  const v = data?.[key];
+  return v && typeof v === 'object' ? v : null;
+ }
+ // Desinstala: remove o registro do Legendary e devolve o caminho instalado (para apagar os arquivos).
+ async uninstall(appName) {
+  const key = String(appName || '');
+  if (!/^[\w.-]{1,120}$/.test(key)) throw Error('Jogo da Epic inválido.');
+  const record = this.record(key);
+  if (!record) return {removed: false, root: null};
+  if (this.installed()) {
+   try { await this.run(['uninstall', key, '-y'], {timeout: 60000}); } catch (e) { this.log('Legendary uninstall (' + key + '): ' + e.message); }
+  }
+  // O CLI pode não ter rodado (sem binário, flag recusada): o registro sai direto do installed.json.
+  if (this.record(key)) {
+   const file = path.join(legendaryConfigDir(this.env), 'installed.json');
+   try {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    delete data[key];
+    fs.writeFileSync(file, JSON.stringify(data, null, 2));
+   } catch (e) { this.log('installed.json update (' + key + '): ' + e.message); }
+  }
+  return {removed: true, root: String(record.install_path || '')};
+ }
  // Inicia a instalação; o estado é acompanhado por state(appName). onDone(estado) ao terminar (ok, erro ou cancelado).
  async install(appName, {auth, baseDir, onDone = () => {}} = {}) {
   if (!/^[\w.-]{1,120}$/.test(String(appName))) throw Error('Jogo da Epic inválido.');

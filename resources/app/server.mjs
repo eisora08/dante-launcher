@@ -155,6 +155,75 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
   if(s.needsLauncher&&s.url){g.profile='store';g.launch={exe:s.launcherExe||explorer(),args:s.url};}else{g.profile='pc';delete g.launch;}
   nglNote('Jogo instalado: '+g.title+' ('+s.storeName+')');
  }
+ // Inverso de convertInstalled: o jogo volta à entrada "não instalada" da loja (botão Instalar),
+ // mantendo o cadastro, a arte e o atalho na Steam.
+ function revertToStore(g){
+  g.notInstalled=true;installWatch.delete(g.id);
+  const key=gameStoreKey(g);
+  g.path=key?path.join(dataDir,'not-installed',digest(key).slice(0,16)+'.exe'):path.join(dataDir,'not-installed',(g.id||'game')+'.exe');
+  delete g.gameRoot;delete g.installedAt;delete g.installedBytes;
+  g.bytes=0;g.mtime=0;
+  g.store={...g.store,url:'',needsLauncher:false,launcherExe:null};
+  if(g.profile==='pc'||!g.profile){g.profile='store';g.profileLocked=true;}
+  delete g.launch;
+  nglNote('Jogo revertido para não instalado: '+g.title+' ('+(g.store?.label||g.store?.name||'loja')+')');
+ }
+ // Desinstala um jogo da Epic instalado pelo Legendary: apaga o registro e os arquivos baixados.
+ // O jogo continua na Steam e na coleção — volta ao estado "não instalado", com botão Instalar.
+ // Desinstalação em job: apagar a pasta de um jogo pode levar mais do que o
+ // tempo que o bridge do proxy tolera por requisição, então o POST só valida,
+ // inicia e responde; a extensão consulta o status até terminar.
+ const uninstallJobs=new Map(); // appName → {status,error,removed,at}
+ function startUninstall(g){
+  if(!g||g.native||g.demo)throw Error('Este jogo não é da coleção de lojas.');
+  if(g.store?.name!=='epic'||!g.store?.appName)throw Error('A desinstalação só está disponível para jogos da Epic.');
+  if(g.notInstalled)throw Error('Este jogo já está como não instalado.');
+  const appName=g.store.appName;
+  if(legendary.state(appName)?.phase?.match(/^(tool|preparing|downloading|finishing|paused)$/))throw Error('Espere terminar ou cancele a instalação em andamento.');
+  const prev=uninstallJobs.get(appName);
+  if(prev&&prev.status==='running')return {started:true,appId:appName,already:true};
+  const job={status:'running',error:'',removed:'',at:Date.now()};
+  uninstallJobs.set(appName,job);
+  for(const [k,v] of uninstallJobs)if(k!==appName&&v.status!=='running'&&Date.now()-v.at>300000)uninstallJobs.delete(k);
+  runUninstall(g,job).catch(()=>{});
+  return {started:true,appId:appName};
+ }
+ async function runUninstall(g,job){
+  try{
+   const res=await legendary.uninstall(g.store.appName).catch(e=>{throw Error('Legendary falhou: '+e.message);});
+   let removed='skip';
+   const root=res.root||g.gameRoot||'';
+   if(root){
+    const full=path.resolve(root),parsed=path.parse(full);
+    if(parsed.root&&full!==parsed.root&&full.length>=4){
+     // Só apaga quando o exe conhecido mora dentro da pasta (proteção contra path errado).
+     const exeOk=!g.path||(()=>{try{const rel=path.relative(full,path.resolve(g.path));return !rel.startsWith('..');}catch{return false;}})();
+     if(exeOk){try{await fs.promises.rm(full,{recursive:true,force:true});removed=fs.existsSync(full)?'error: pasta ainda existe':'verified';}catch(e){removed='error: '+e.message;}}
+     else removed='guard';
+    }
+   }
+   revertToStore(g);persist();
+   injector?.reload().catch(()=>{});
+   refreshSteamLive?.().catch?.(()=>{});
+   job.removed=removed;
+   nglNote('Desinstalação Epic: '+g.title+' (arquivos: '+removed+')');
+   job.status='done';
+  }catch(e){job.status='error';job.error=String(e?.message||e);}
+ }
+ // Epic desinstalado por fora (Epic Games Launcher, pasta apagada à mão): se o Legendary não tem mais
+ // o registro e o exe sumiu, a entrada volta a ser "não instalada" sem pedir o exe de novo.
+ function revertRemovedEpic(){
+  let n=0;
+  for(const g of db.games){
+   if(g.demo||g.hidden||g.native||g.notInstalled||g.store?.name!=='epic'||!g.store?.appName)continue;
+   if(isFile(g.path))continue;
+   if(legendary.state(g.store.appName)?.phase?.match(/^(tool|preparing|downloading|finishing|paused)$/))continue;
+   if(legendary.record(g.store.appName))continue;
+   revertToStore(g);n++;
+  }
+  if(n){persist();injector?.reload().catch(()=>{});refreshSteamLive?.().catch?.(()=>{});nglNote('Epic: '+n+' jogo(s) desinstalado(s) por fora voltaram a "não instalado".');}
+  return n;
+ }
  const notInstalledGames=()=>db.games.filter(g=>g.notInstalled&&!g.demo);
  let libraryBusy=null;
  function syncStoreLibrary(){if(libraryBusy)return libraryBusy;libraryBusy=syncStoreLibraryNow().finally(()=>{libraryBusy=null;});return libraryBusy;}
@@ -203,15 +272,22 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
  }
  // Estado da instalação de um jogo (página da Steam e janela do jogo).
  function installState(g){
-  if(!g)return {state:'unknown'};if(!g.notInstalled)return {state:'installed'};
+  if(!g)return {state:'unknown'};
   const store=g.store?.name||'';
+  if(!g.notInstalled){
+   // Instalado de verdade: o exe está no disco. Sem exe, um jogo da Epic sem job ativo
+   // (desinstalado por fora ou arquivos apagados) volta a oferecer Instalar.
+   if(isFile(g.path))return {state:'installed'};
+   if(store==='epic'&&!legendary.state(g.store.appName)?.phase?.match(/^(tool|preparing|downloading|finishing|paused)$/))return {state:'none',store,method:config.preferences.epicInstaller==='launcher'?'launcher':'legendary',sizeBytes:g.store?.diskBytes||0};
+   return {state:'installed'};
+  }
   if(store==='epic'){const j=legendary.state(g.store.appName);if(j&&!['done','cancelled'].includes(j.phase)&&!(j.phase==='error'&&installWatch.has(g.id))){if(j.phase==='error'&&!installWatch.has(g.id))return {state:'error',store,error:j.error||'',errorCode:j.errorCode||'',errorValues:j.errorValues||{}};if(j.phase==='paused')return {state:'paused',store,phase:'paused',percent:Math.round((j.percent||0)*10)/10,downloadedMiB:j.downloadedMiB||0,totalMiB:j.totalMiB||0};return {state:'installing',store,phase:j.phase,percent:Math.round((j.percent||0)*10)/10,eta:j.eta||'',downloadedMiB:j.downloadedMiB||0,totalMiB:j.totalMiB||0,speedMiB:j.speedMiB||0};}}
   if(installWatch.has(g.id))return {state:'external',store};
   return {state:'none',store,method:store==='epic'?(config.preferences.epicInstaller==='launcher'?'launcher':'legendary'):'app',sizeBytes:g.store?.diskBytes||0};
  }
  let installTimer=null;
  function watchExternalInstalls(){if(installTimer)return;installTimer=setInterval(async()=>{if(closed||!installWatch.size){clearInterval(installTimer);installTimer=null;return;}for(const [id,w] of installWatch)if(Date.now()-w.since>6*3600000)installWatch.delete(id);try{await refreshInstalledStores();}catch{}},20000);}
- async function refreshInstalledStores(){let scanned=[];try{scanned=(await scanStores()).items||[];}catch{return 0;}const byKey=new Map(scanned.map(s=>[itemStoreKey(s),s]));let n=0;
+ async function refreshInstalledStores(){revertRemovedEpic();let scanned=[];try{scanned=(await scanStores()).items||[];}catch{return 0;}const byKey=new Map(scanned.map(s=>[itemStoreKey(s),s]));let n=0;
   for(const g of notInstalledGames()){const s=byKey.get(gameStoreKey(g));if(s&&!db.games.some(o=>o!==g&&!o.notInstalled&&o.path.toLowerCase()===s.path.toLowerCase())){convertInstalled(g,s);n++;}}
   if(n){persist();injector?.reload().catch(()=>{});refreshSteamLive?.().catch?.(()=>{});}return n;}
  // ── Janela "Instalar" (igual à da Steam): tamanho do jogo, discos e atalhos ──
@@ -255,7 +331,7 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
   if(desktop){desktopDir??=await shellFolder('Desktop');if(desktopDir)try{fs.writeFileSync(path.join(desktopDir,name+'.url'),body);}catch{}}
   if(startMenu){const dir=await shellFolder('Programs');if(dir)try{fs.writeFileSync(path.join(dir,name+'.url'),body);}catch{}}}
  async function startInstall(g,{via='',dir='',shortcuts=null}={}){
-  if(!g?.notInstalled)return installState(g);
+  if(!g?.notInstalled){const st=installState(g);if(st.state!=='none')return st;}
   const store=g.store?.name;
   if(store==='xbox'){openLink(xboxStoreLink(g.store));installWatch.set(g.id,{since:Date.now()});watchExternalInstalls();return installState(g);}
   if(store!=='epic')throw Error('Instalação não disponível para esta loja.');
@@ -330,7 +406,7 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
   recompReleases:async g=>{const record=recompRecordOf(g),app=record&&recomp.find(record.appId);if(!app||!app.repo)return {releases:[]};return {appId:record.appId,repo:app.repo,installedTag:record.tag||record.version||'',title:g.title,releases:await recompDownloads.history(app,5)};},
   recompUpdate:g=>{const record=recompRecordOf(g),app=record&&recomp.find(record.appId);if(!app)throw Error('Build Recomp não instalada.');return recompDownloads.start(app);},
   recompJob:g=>{const record=recompRecordOf(g);return record?recompDownloads.job(record.appId):null;},
-  onSteamGridDbKey:key=>{if(!config.sgdbKey){config.sgdbKey=key;saveConfig();}},adoptShortcut:info=>adoptShortcut(info),virtualCards:vid=>virtualCards(vid),install:{ids:()=>db.games.filter(g=>g.notInstalled&&!g.hidden&&!g.demo&&g.bindings?.[config.account]).map(g=>({id:Number(g.bindings[config.account])>>>0,...installState(g)})),state:g=>installState(g),start:(g,o)=>startInstall(g,o),pause:g=>pauseInstall(g),info:(g,o)=>installInfo(g,o),pickFolder:async()=>{try{const r=await picker('folder');return Array.isArray(r)&&r[0]?String(r[0]):'';}catch{return '';}},cancel:g=>cancelInstall(g)}});
+  onSteamGridDbKey:key=>{if(!config.sgdbKey){config.sgdbKey=key;saveConfig();}},adoptShortcut:info=>adoptShortcut(info),virtualCards:vid=>virtualCards(vid),install:{ids:()=>db.games.filter(g=>!g.hidden&&!g.demo&&g.bindings?.[config.account]&&(g.notInstalled||(g.store?.name==='epic'&&!g.native&&!isFile(g.path)))).map(g=>({id:Number(g.bindings[config.account])>>>0,...installState(g)})),state:g=>installState(g),start:(g,o)=>startInstall(g,o),pause:g=>pauseInstall(g),info:(g,o)=>installInfo(g,o),pickFolder:async()=>{try{const r=await picker('folder');return Array.isArray(r)&&r[0]?String(r[0]):'';}catch{return '';}},cancel:g=>cancelInstall(g)}});
  // Jogo de emulador adicionado pela própria Steam ("Adicionar um jogo não Steam"): quando o atalho abre um emulador
  // conhecido com um arquivo de jogo que o conteúdo identifica, entra na coleção já ligado a esse atalho.
  const emulatorExeNames=new Map(Object.entries(REGISTRY_PROFILES).flatMap(([key,p])=>(p.files||[]).map(f=>[f.toLowerCase(),key])));
@@ -859,7 +935,8 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
        playtime2wks:Math.round((Number(p.seconds_last_two_weeks)||0)/60),
        lastPlayed:Math.max(Number(p.last_played_at)||0,Number(lp?.lastPlayed)||0),
        achUnlocked:list.filter(a=>a.unlocked).length,achTotal:list.length,
-       achIcons:list.filter(a=>a.unlocked&&a.icon).slice(-4).map(a=>({icon:a.icon,name:a.title||'',desc:a.description||'',unlocked:Math.floor(Date.parse(a.date||'')/1000)||0,pct:Number.isFinite(Number(a.globalPercent))?Number(a.globalPercent):null}))});
+       achIcons:list.filter(a=>a.unlocked&&a.icon).slice(-4).map(a=>({icon:a.icon,name:a.title||'',desc:a.description||'',unlocked:Math.floor(Date.parse(a.date||'')/1000)||0,pct:Number.isFinite(Number(a.globalPercent))?Number(a.globalPercent):null})),
+       store:g.store?.name||'',installedReal:!g.notInstalled&&isFile(g.path)});
      }
      const sid=win.accounts(config.steamDir).find(a=>a.id===config.account)?.steamId||'';
      return send({ok:true,steamId64:sid,games:out});
@@ -909,6 +986,19 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
    }
    // A página da Steam usa o token de leitura: ela só pode ATUALIZAR uma build
    // Recomp já instalada, nunca instalar uma nova (checado na rota abaixo).
+   // Estado da loja de um jogo (página da Steam, via proxy do LumaForge): se está instalado
+   // de verdade e qual loja controla a instalação. Leitura local, sem efeito.
+   if(req.method==='GET'&&route==='/api/store-state'){
+    const n=Number(url.searchParams.get('appId'))>>>0;
+    const g=url.searchParams.get('id')?getGame(url.searchParams.get('id')):db.games.find(x=>!x.demo&&(Object.values(x.bindings||{}).some(v=>Number(v)>>>0===n)||(x.uuid&&virtualAppIdFor(x.uuid)===n)));
+    if(!g)return send({error:'Jogo não encontrado.'},404);
+    return send({ok:true,appId:n||null,id:g.id,title:g.title,store:g.store?.name||'',appName:g.store?.appName||'',notInstalled:!!g.notInstalled,installed:!g.notInstalled&&isFile(g.path),install:installState(g)});
+   }
+   // Status do job de desinstalação (a extensão consulta até terminar).
+   if(req.method==='GET'&&route==='/api/store-uninstall-status'){
+    const j=uninstallJobs.get(String(url.searchParams.get('appName')||''));
+    return send(j?{...j}:{status:'idle'});
+   }
    if(!admin&&!(req.method==='POST'&&route==='/api/dante-recomp-download'))return send({error:'Operação permitida somente no gerenciador.'},403);
    if(req.method==='GET'&&route==='/api/steam-library'){
     const local=installedGames(config.steamDir),shorts=libraryShortcuts(config.steamDir,config.account);let owned=[],complete=false,message='';
@@ -1093,9 +1183,17 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
     if(route==='/api/store-install-info'){const g=getGame(body.id);return send(await installInfo(g,{wait:!!body.wait}));}
     if(route==='/api/store-install-pause'){const g=getGame(body.id);return send(await pauseInstall(g));}
     if(route==='/api/store-install-cancel'){const g=getGame(body.id);return send(await cancelInstall(g));}
+    if(route==='/api/store-uninstall'){
+     // Desinstala um jogo da Epic (via steam-store-helper): aceita id interno ou o appId da Steam
+     // (o atalho/atalho virtual que a extensão conhece). Inicia o job e responde na hora.
+     const n=Number(body.appId)>>>0;
+     const g=body.id?getGame(body.id):db.games.find(x=>!x.demo&&x.store?.name==='epic'&&x.store?.appName===String(body.appName||''))||db.games.find(x=>!x.demo&&(Object.values(x.bindings||{}).some(v=>Number(v)>>>0===n)||(x.uuid&&virtualAppIdFor(x.uuid)===n)));
+     if(!g)throw Error('Jogo não encontrado.');
+     return send(startUninstall(g));
+    }
     if(route==='/api/store-install-state'){const g=getGame(body.id);return send(installState(g));}
     if(route==='/api/play'){
-     const g=getGame(body.id);if(!launcherExecutable||g.native||g.demo)throw Error('Abra o aplicativo desktop para iniciar um jogo local.');if(g.notInstalled)return send(await startInstall(g));if(!isFile(g.path))throw Error('Arquivo do jogo não encontrado.');launchFor(g,config,demoExecutable);
+     const g=getGame(body.id);if(!launcherExecutable||g.native||g.demo)throw Error('Abra o aplicativo desktop para iniciar um jogo local.');if(g.notInstalled||installState(g).state==='none')return send(await startInstall(g));if(!isFile(g.path))throw Error('Arquivo do jogo não encontrado.');launchFor(g,config,demoExecutable);
      const child=spawn(launcherExecutable,['--taiga-launch',g.uuid],{detached:true,stdio:'ignore',windowsHide:true});await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});child.unref();return send({message:'Iniciando jogo.'});
     }
     if(route==='/api/job-retry'){queue.retry(body.id);return send({message:'Tarefa agendada novamente.'});}
