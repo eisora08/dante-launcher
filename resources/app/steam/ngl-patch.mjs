@@ -218,7 +218,7 @@ const PATCHES = [
   {
     name: 'native install button look',
     find: 'o&&(o.style.cssText="display:flex;align-items:stretch;height:52px;"),t.style.cssText="display:flex;align-items:center;gap:12px;padding:0 28px 0 22px;background:linear-gradient(to right,#47bfff 5%,#1a44c2 60%);color:#fff;font-size:22px;font-weight:500;letter-spacing:.03em;text-transform:uppercase;cursor:pointer;border-radius:2px 0 0 2px;";for(let s of Array.from(t.querySelectorAll(":scope > svg")))s.style.width="26px",s.style.height="26px",s.style.fill="currentColor";if(r){r.style.cssText="display:flex;align-items:center;justify-content:center;width:36px;background:#1a44c2;border-left:1px solid rgba(255,255,255,.25);cursor:pointer;border-radius:0 2px 2px 0;";let s=r.querySelector("svg");s&&(s.style.width="12px",s.style.height="12px")}',
-    replace: 'o&&(o.style.cssText="display:flex;align-items:stretch;height:46px;overflow:hidden;"),t.style.cssText="display:flex;align-items:center;gap:0;cursor:pointer;";(()=>{const nat=e.previousElementSibling;if(!nat)return;const nc=nat.matches(\'[class*="PlayButtonContainer"]\')?nat:(nat.querySelector(\'[class*="PlayButtonContainer"]\')||nat),nb=nc.querySelector(\'[class*="PlayButton"]:not([class*="Container"])\')||nc.querySelector(\'[class*="PlayButton"]\');if(o){o.classList.remove("_1hhB2Wf7iExA15zh_lDQ_y");for(const c of nc.classList)o.classList.add(c);}if(nb)for(const c of nb.classList)t.classList.add(c);t.classList.add("PlayButton","ButtonChild");})();for(let s of Array.from(t.querySelectorAll(":scope > svg")))s.style.width="20px",s.style.height="20px",s.style.fill="currentColor",s.style.marginRight="6px";let lb=t.querySelector("._33cnXIqTRgRr49_FNXIHj6");lb&&(lb.style.fontSize="16px");if(r){r.style.cssText="display:flex;align-items:center;justify-content:center;width:34px;border-left:1px solid rgba(255,255,255,.22);cursor:pointer;background:transparent;color:inherit;";let s=r.querySelector("svg");s&&(s.style.width="12px",s.style.height="12px")}',
+    replace: 'o&&(o.style.cssText="display:flex;align-items:stretch;height:52px;overflow:hidden;"),t.style.cssText="display:flex;align-items:center;gap:0;cursor:pointer;";(()=>{const nat=e.previousElementSibling;if(!nat)return;const nc=nat.matches(\'[class*="PlayButtonContainer"]\')?nat:(nat.querySelector(\'[class*="PlayButtonContainer"]\')||nat),nb=nc.querySelector(\'[class*="PlayButton"]:not([class*="Container"])\')||nc.querySelector(\'[class*="PlayButton"]\');if(o){o.classList.remove("_1hhB2Wf7iExA15zh_lDQ_y");for(const c of nc.classList)o.classList.add(c);}if(nb)for(const c of nb.classList)t.classList.add(c);t.classList.add("PlayButton","ButtonChild");})();for(let s of Array.from(t.querySelectorAll(":scope > svg")))s.style.width="20px",s.style.height="20px",s.style.fill="currentColor",s.style.marginRight="6px";let lb=t.querySelector("._33cnXIqTRgRr49_FNXIHj6");lb&&(lb.style.fontSize="20px");if(r){r.style.cssText="display:flex;align-items:center;justify-content:center;width:34px;border-left:1px solid rgba(255,255,255,.22);cursor:pointer;background:transparent;color:inherit;";let s=r.querySelector("svg");s&&(s.style.width="12px",s.style.height="12px")}',
   },
   {
     // The old code bails out as soon as the control already has any background,
@@ -271,6 +271,117 @@ const PATCHES = [
     // so the extension can flip the Play button into an "Uninstalling…" state while
     // the files are being removed, then drop the cached install state and force a
     // re-render — the server now answers "none" and the button becomes Install.
+    // Space-required stat: the bundle only renders it for Epic; recomp
+    // placeholders carry diskBytes from the catalog, so show it there too.
+    name: 'recomp space required label',
+    find: 'n.store==="epic"?x:y(Fe("notInstalled"))',
+    replace: '(n.store==="epic"||n.store==="recomp")?x:y(Fe("notInstalled"))',
+  },
+  {
+    name: 'recomp lazy size fetch',
+    find: '!w&&n.store==="epic"&&n.state==="none"',
+    replace: '!w&&(n.store==="epic"||n.store==="recomp")&&n.state==="none"',
+  },
+  {
+    // Install dialog: the bundle's DialogContent hash is from an older Steam
+    // build; use the live class so Steam/theme CSS applies instead of the
+    // hardcoded TN fallback forcing its own colors.
+    name: 'install modal live dialog class',
+    find: '_3wtPUBfilFITcl1s4u6A7T',
+    replace: '_3wtPUBfiFITcl4u6A7T InstallRequestModal',
+  },
+  {
+    name: 'install modal theme-aware fallback',
+    find: '[data-taiga-modal] .DialogContent{background:radial-gradient(circle at top left,rgba(74,81,92,.4) 0%,rgba(75,81,92,0) 60%),#25282e;color:#dcdedf;padding:28px 30px 24px;',
+    replace: '[data-taiga-modal] .DialogContent{background:var(--gd-glass,#25282e);color:#dcdedf;padding:24px;box-sizing:border-box;',
+  },
+  {
+    // Always inject the fallback sheet (now var()-based) instead of only when
+    // the live class misses every style — theme vars stay readable either way.
+    name: 'install modal always themed style',
+    find: '&&/rgba\\(0, 0, 0, 0\\)|transparent/.test(b.getComputedStyle(y).backgroundColor)&&b.getComputedStyle(y).backgroundImage==="none"',
+    replace: '',
+  },
+  {
+    // Install dialog gate: the bundle only opens the Steam-like install
+    // window for Epic; recomp entries use the same dialog (drives/size come
+    // from installInfo on the server).
+    name: 'recomp install dialog gate',
+    find: 'O==="start"&&n.store==="epic"&&n.method!=="launcher"',
+    replace: 'O==="start"&&(n.store==="epic"||n.store==="recomp")&&n.method!=="launcher"',
+  },
+  {
+    // Let the live DialogButton.Primary styles (and themes) win over TN's
+    // hardcoded gradient.
+    name: 'install modal native primary button',
+    find: '[data-taiga-modal] .DialogButton.Primary{background:linear-gradient(to right,#47bfff 5%,#1a44c2 60%)}',
+    replace: '',
+  },
+  {
+    // Native FolderOption row (measured in Steam's own install dialog):
+    // padding 12px 16px, margin 4px 0, ~46px tall — TN's 56px/20px font row
+    // looked oversized next to it.
+    name: 'install modal native drive row size',
+    find: '[data-taiga-modal] .Oo5JPcEk_erKEYAzYp2nY{display:flex;align-items:center;gap:14px;padding:0 20px;height:56px;margin-top:6px;background:#3d4450;cursor:pointer;font-size:20px}',
+    replace: '[data-taiga-modal] .Oo5JPcEk_erKEYAzYp2nY{display:flex;align-items:center;gap:14px;padding:12px 16px;margin:4px 0;background:#3d4450;cursor:pointer;font-size:16px}',
+  },
+  {
+    // Native DialogButton (measured): 200x32, 14px Motiva Sans,
+    // padding 0 12px, margin 2px 0 — TN's 250x40/16px was too big.
+    name: 'install modal native button size',
+    find: '[data-taiga-modal] .DialogButton{min-width:250px;height:40px;border:none;color:#fff;font-size:16px;background:#3d4450;cursor:pointer}',
+    replace: '[data-taiga-modal] .DialogButton{min-width:200px;height:32px;border:none;color:#fff;font-size:14px;padding:0 12px;margin:2px 0;background:#3d4450;cursor:pointer}',
+  },
+  {
+    name: 'install modal themed selected drive',
+    find: '[data-taiga-modal] .gkgG-dWgjpwS_aqlcMNTM{background:#1a9fff;color:#fff}',
+    replace: '[data-taiga-modal] .gkgG-dWgjpwS_aqlcMNTM{background:var(--color-blue-9,#1a9fff);color:#fff}',
+  },
+  {
+    // Stale "installed" cache deadlock: UL() short-circuits on ic's cached
+    // value and never refetches, so a game uninstalled outside the page
+    // (Manage menu on another surface, Recomp page, API) keeps showing the
+    // native Play button forever. Expire an old "installed" entry so Yf
+    // refetches the real state (gN has the same 2.5s TTL).
+    name: 'stale installed cache refetch',
+    find: 'let n=ic.get(t)?.value||ea.get(t);return n.state==="installed"?(Wf(e),0):(OL(e,t,n),t)',
+    replace: 'let icE=ic.get(t);if(icE?.value?.state==="installed"&&Date.now()-icE.at>2500)return t;let n=icE?.value||ea.get(t);return n.state==="installed"?(Wf(e),0):(OL(e,t,n),t)',
+  },
+  {
+    // The ids list (ea) that gates UL() only refreshed every 60s, so after
+    // an uninstall the page kept the native Play button for up to a minute
+    // (longer if a qL fetch failed). Refresh it every 5s instead: ids() is
+    // a cheap local computation on the server.
+    name: 'install ids refresh interval Yf',
+    find: 'Date.now()-Jf>6e4&&await qL()',
+    replace: 'Date.now()-Jf>5e3&&await qL()',
+  },
+  {
+    name: 'install ids refresh interval tick',
+    find: 'Date.now()-Jf>6e4)&&Yf()',
+    replace: 'Date.now()-Jf>5e3)&&Yf()',
+  },
+  {
+    // gc() formatted 0/undefined minutes as "1 min", so every never-played
+    // game (Epic/Recomp included) showed a phantom minute of playtime.
+    name: 'playtime zero formatter',
+    find: 'if(!Number.isFinite(e)||e<=0)return v("playtime_minutes","{count} min",{count:1})',
+    replace: 'if(!Number.isFinite(e)||e<=0)return v("playtime_minutes","{count} min",{count:0})',
+  },
+  {
+    // yD() overwrites the native playbar label with gc(minutes): at 0 it
+    // must show "-" like last-played, not a formatted minute count.
+    name: 'playtime zero native label',
+    find: 'o=gc(a),r=n.lastPlayedAt',
+    replace: 'o=a>0?gc(a):"-",r=n.lastPlayedAt',
+  },
+  {
+    // yD() own-stat creation: never create the playtime stat at 0 minutes.
+    name: 'playtime zero own stat',
+    find: 'f=!!r&&!m,S=!u;',
+    replace: 'f=!!r&&!m,S=!u&&a>0;',
+  },
+  {
     name: 'uninstall ui hook',
     find: 'ea.set(n,i),OL(t,n,i)}catch(t){k("Taiga instalar (página): "+t)}finally{j0=!1}}}',
     replace: 'ea.set(n,i),OL(t,n,i)}catch(t){k("Taiga instalar (página): "+t)}finally{j0=!1}}}\nwindow.__taigaUninstallUI=function(e,r,o){try{var i=Number(e)>>>0,a=Uf();if(!a)return;if(r==="uninstalling"){if(pe(a)!==i)return;ea.set(i,{state:"installing",phase:"uninstalling",percent:0,store:"epic",downloadedMiB:0,totalMiB:0,speedMiB:0,eta:""});OL(a,i,ea.get(i));var s=a.querySelector("[data-taiga-install]");if(s){s.style.pointerEvents="none";var lb=s.querySelector("[data-taiga-progress] > div");lb&&(lb.textContent=(o&&o.label)||"Uninstalling…")}}else{var f=a.querySelector(\'[data-luma-uninstalling]\');if(f){var h=f.getAttribute("data-luma-uninstalling-html");h!=null&&(f.innerHTML=h),f.removeAttribute("data-luma-uninstalling"),f.removeAttribute("data-luma-uninstalling-html"),f.style.opacity="",f.style.pointerEvents=""}Wf(a),ic.delete(i),ea.delete(i),qL().then(()=>Yf(!0))}}catch(_){}};',
