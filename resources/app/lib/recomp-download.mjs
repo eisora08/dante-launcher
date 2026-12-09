@@ -9,6 +9,7 @@ import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createInflateRaw } from 'node:zlib';
+import { execFile } from 'node:child_process';
 import { atomic, json } from './files.mjs';
 import { zipEntries } from './zip.mjs';
 
@@ -38,8 +39,12 @@ export function pickWindowsAsset(assets) {
   const winZip = zips.filter((a) => /windows|win64|win32|win-x64|x64-win|_win\b|-win\b/i.test(a.name));
   if (winZip.length) return { asset: winZip.sort((a, b) => b.size - a.size)[0], kind: 'zip' };
   if (zips.length) return { asset: zips.sort((a, b) => b.size - a.size)[0], kind: 'zip' };
-  const exes = list.filter((a) => /\.exe$/i.test(a.name) && /windows|win64|win32|_win\b|-win\b/i.test(a.name));
-  if (exes.length) return { asset: exes.sort((a, b) => b.size - a.size)[0], kind: 'exe' };
+  const exes = list.filter((a) => /\.exe$/i.test(a.name));
+  if (exes.length) {
+    const win = exes.filter((a) => /windows|win64|win32|win-x64|x64-win|_win\b|-win\b/i.test(a.name));
+    const asset = (win.length ? win : exes).sort((a, b) => b.size - a.size)[0];
+    return { asset, kind: /setup|install/i.test(asset.name) ? 'installer' : 'exe' };
+  }
   return { asset: null, kind: '' };
 }
 
@@ -110,6 +115,58 @@ export function releaseNotesHtml(md, limit = 6000) {
   }
   closeList();
   return out.join('').slice(0, limit);
+}
+
+// Some Recomp releases ship a Windows installer instead of a ZIP/portable exe
+// (e.g. WiiCompiled-Setup.exe). Detect the installer family from markers in
+// the binary and run it silently into the staging dir when a known silent
+// convention exists; otherwise report manual instead of guessing.
+async function runInstallerSilent(setupPath, destDir, signal) {
+  let latin = '', utf16 = '', headBuf = null;
+  try {
+    const fd = fs.openSync(setupPath, 'r');
+    const size = fs.fstatSync(fd).size;
+    headBuf = Buffer.alloc(Math.min(size, 16 * 1024 * 1024));
+    fs.readSync(fd, headBuf, 0, headBuf.length, 0);
+    fs.closeSync(fd);
+    latin = headBuf.toString('latin1');
+    utf16 = headBuf.toString('utf16le');
+  } catch {}
+  const has = (s) => latin.includes(s) || utf16.includes(s);
+  let args = null;
+  if (has('Nullsoft')) args = ['/S', '/D=' + destDir];
+  else if (has('Inno Setup')) args = ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/DIR=' + destDir];
+  else if (has('--install-dir') && has('--game')) args = ['--silent', '--progress-json', '--install-dir', destDir];
+  if (!args && headBuf && headBuf.length > 0x40) {
+    // No family markers (compressed bundles hide them): a console-subsystem
+    // installer is CLI-driven by design, so try the common silent convention
+    // and surface whatever it answers instead of guessing GUI flags.
+    try {
+      const peOff = headBuf.readUInt32LE(0x3c);
+      if (headBuf.readUInt16LE(peOff + 24 + 68) === 3) args = ['--silent', '--progress-json', '--install-dir', destDir];
+    } catch {}
+  }
+  if (!args) return { ok: false, manual: true, tail: '' };
+  try {
+    const { stdout, stderr } = await new Promise((resolve, reject) => {
+      execFile(setupPath, args, { windowsHide: true, signal, timeout: 20 * 60 * 1000, maxBuffer: 4 * 1024 * 1024 }, (e, stdout, stderr) => {
+        if (e) { e.stdout = stdout; e.stderr = stderr; reject(e); } else resolve({ stdout, stderr });
+      });
+    });
+    return { ok: true, manual: false, tail: String(stdout || stderr || '').trim().split(/\r?\n/).filter(Boolean).pop() || '' };
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    const fromOut = [String(e.stdout || ''), String(e.stderr || '')].join('\n').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    let tail = '';
+    for (const l of fromOut) { try { const j = JSON.parse(l); const mm = j.error || j.message; if (mm) tail = String(mm); } catch {} }
+    if (!tail) {
+      const clean = fromOut.filter((s) => !/^at\s/.test(s) && !/\.cs:\d+/.test(s));
+      const fromMsg = String(e.message || '').split(/\r?\n/).map((s) => s.trim()).filter((s) => s && !s.startsWith('Command failed'));
+      const lines = clean.length ? clean : fromMsg;
+      tail = (lines[lines.length - 1] || '').replace(/^error:\s*/i, '');
+    }
+    return { ok: false, manual: false, tail };
+  }
 }
 
 export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
@@ -287,17 +344,22 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
     job.updatedAt = Date.now();
   }
 
-  async function downloadFile(url, dest, job, signal) {
+  async function downloadFile(url, dest, job, signal, resume = false) {
     let last = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const res = await fetch(url, { headers: { 'User-Agent': UA }, redirect: 'follow', signal });
+        const existing = resume && fs.existsSync(dest) ? fs.statSync(dest).size : 0;
+        const headers = { 'User-Agent': UA };
+        if (existing > 0) headers.Range = 'bytes=' + existing + '-';
+        const res = await fetch(url, { headers, redirect: 'follow', signal });
+        if (res.status === 416 && existing > 0) return; // range already complete
         if (!res.ok) throw new Error('Download HTTP ' + res.status);
         if (!res.body) throw new Error('Download vazio.');
-        const total = Number(res.headers.get('content-length')) || job.total || 0;
+        const resumed = res.status === 206 && existing > 0;
+        const total = (resumed ? existing : 0) + (Number(res.headers.get('content-length')) || 0) || job.total || 0;
         job.total = total;
-        job.percent = 0;
-        job.received = 0;
+        job.received = resumed ? existing : 0;
+        job.percent = total ? Math.min(78, Math.round((job.received / total) * 78)) : 0;
         job.phase = 'downloading';
         touch(job);
         const counter = new Transform({
@@ -308,12 +370,14 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
             cb(null, chunk);
           },
         });
-        await pipeline(Readable.fromWeb(res.body), counter, fs.createWriteStream(dest));
+        await pipeline(Readable.fromWeb(res.body), counter, fs.createWriteStream(dest, { flags: resumed ? 'a' : 'w' }));
         return;
       } catch (e) {
-        if (signal.aborted) throw new Error('cancelled');
+        if (signal.aborted) {
+          try { job.received = fs.existsSync(dest) ? fs.statSync(dest).size : job.received; } catch {}
+          throw new Error('cancelled');
+        }
         last = e;
-        try { fs.rmSync(dest, { force: true }); } catch {}
         if (attempt < 2) await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
       }
     }
@@ -397,10 +461,11 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
     return (named || exes[0]).path;
   }
 
-  function start(app) {
+  function start(app, opts = {}) {
     if (!app?.id) throw new Error('Build Recomp inválida.');
     const running = jobs.get(app.id);
     if (running && ['resolving', 'downloading', 'extracting'].includes(running.status)) return publicJob(running);
+    const wasPaused = running && running.status === 'paused';
     const job = {
       appId: app.id,
       status: 'resolving',
@@ -414,13 +479,15 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
       exe: '',
       exes: [],
       asset: null,
+      paused: false,
       updatedAt: Date.now(),
     };
     jobs.set(app.id, job);
     const controller = new AbortController();
     controllers.set(app.id, controller);
     const signal = controller.signal;
-    const target = path.join(root(), String(app.id).replace(/[^\w.-]+/g, '_'));
+    const installRoot = opts.dir && path.isAbsolute(opts.dir) ? opts.dir : root();
+    const target = path.join(installRoot, String(app.id).replace(/[^\w.-]+/g, '_'));
 
     (async () => {
       const work = path.join(path.dirname(target), '.' + path.basename(target) + '.download');
@@ -434,19 +501,32 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
         job.message = info.tag ? 'Release ' + info.tag : '';
         job.status = 'downloading';
         touch(job);
-        fs.rmSync(work, { recursive: true, force: true });
-        fs.mkdirSync(work, { recursive: true });
         archive = path.join(work, info.asset.name.replace(/[^\w.-]+/g, '_'));
+        const resumable = wasPaused && fs.existsSync(archive) && fs.statSync(archive).size > 0 && (!info.asset.size || fs.statSync(archive).size < info.asset.size);
+        if (!resumable) fs.rmSync(work, { recursive: true, force: true });
+        fs.mkdirSync(work, { recursive: true });
+        if (resumable) { job.received = fs.statSync(archive).size; job.percent = job.total ? Math.min(78, Math.round((job.received / job.total) * 78)) : 0; }
 
         if (!info.asset.url) throw new Error('Download URL missing.');
-        await downloadFile(info.asset.url, archive, job, signal);
+        await downloadFile(info.asset.url, archive, job, signal, resumable);
         if (signal.aborted) throw new Error('cancelled');
 
         // Extract next to the old build and only swap once the new files are
         // complete: a failed update keeps the previous installation usable.
         const staging = path.join(work, 'extracted');
         fs.mkdirSync(staging, { recursive: true });
-        if (info.asset.kind === 'exe') {
+        if (info.asset.kind === 'installer') {
+          const setupName = info.asset.name.replace(/[^\w.-]+/g, '_');
+          const setupInStaging = path.join(staging, setupName);
+          fs.copyFileSync(archive, setupInStaging);
+          const run = await runInstallerSilent(setupInStaging, staging, signal);
+          if (!run.ok) {
+            try { fs.mkdirSync(target, { recursive: true }); fs.copyFileSync(setupInStaging, path.join(target, setupName)); } catch {}
+            throw new Error(run.manual
+              ? 'This release ships an installer (' + info.asset.name + ') with no known silent mode. It was left in ' + target + ' to run manually.'
+              : 'The installer (' + info.asset.name + ') could not finish silently' + (run.tail ? ': ' + run.tail : '') + '. It was left in ' + target + ' to run manually.');
+          }
+        } else if (info.asset.kind === 'exe') {
           const out = path.join(staging, info.asset.name.replace(/[^\w.-]+/g, '_'));
           fs.copyFileSync(archive, out);
         } else {
@@ -483,7 +563,11 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
         persist();
         log('recomp: ' + app.id + ' instalado em ' + job.dir);
       } catch (e) {
-        if (signal.aborted || e.message === 'cancelled') {
+        if (signal.aborted && job.paused) {
+          job.status = 'paused';
+          job.phase = 'paused';
+          job.message = 'Paused.';
+        } else if (signal.aborted || e.message === 'cancelled') {
           job.status = 'cancelled';
           job.phase = 'cancelled';
           job.message = 'Cancelled.';
@@ -496,9 +580,12 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
         controllers.delete(app.id);
         // The new build is staged inside `work` until it is complete, so a
         // cancel or error never removes the currently installed files.
-        try {
-          fs.rmSync(work, { recursive: true, force: true });
-        } catch {}
+        // A paused download keeps `work` so the next start can resume it.
+        if (job.status !== 'paused') {
+          try {
+            fs.rmSync(work, { recursive: true, force: true });
+          } catch {}
+        }
         touch(job);
       }
     })();
@@ -507,15 +594,26 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
   }
 
   function cancel(appId) {
+    const job = jobs.get(appId);
+    if (job) job.paused = false;
     const controller = controllers.get(appId);
     if (controller) controller.abort();
     return { cancelled: !!controller };
   }
 
+  function pause(appId) {
+    const job = jobs.get(appId);
+    if (!job || !['resolving', 'downloading', 'extracting'].includes(job.status)) return job ? publicJob(job) : { paused: false };
+    job.paused = true;
+    const controller = controllers.get(appId);
+    if (controller) controller.abort();
+    return publicJob(job);
+  }
+
   function uninstall(appId) {
     const record = state.installed[appId];
     if (!record) return { removed: false };
-    const bases = [path.resolve(root()), path.resolve(defaultRoot())];
+    const bases = [path.resolve(root()), path.resolve(defaultRoot()), ...(record.dir ? [path.dirname(path.resolve(record.dir))] : [])];
     const dirs = [record.dir, path.dirname(record.exe || '')].filter(Boolean).map((d) => path.resolve(d));
     for (const dir of dirs) {
       if (!bases.some((base) => dir !== base && dir.startsWith(base + path.sep))) continue;
@@ -545,6 +643,7 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
     history,
     start,
     cancel,
+    pause,
     uninstall,
     installed,
     job: (appId) => (jobs.has(appId) ? publicJob(jobs.get(appId)) : null),

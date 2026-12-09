@@ -126,6 +126,96 @@ export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,l
 const recomp=createRecomp({dataDir,log:m=>nglNote('[recomp] '+m)});
 // Builds Recomp: release do GitHub, download streaming e extração ZIP.
 const recompDownloads=createRecompDownloads({dataDir,recomp,log:m=>nglNote('[recomp] '+m)});
+// Add-to-library job for installed recomp builds (Store page Install flow):
+// imports the exe into the collection, applies the catalog identity/art and
+// syncs the Steam shortcut. Runs in background like the download job.
+const recompAddJobs=new Map();
+async function runRecompAdd(appId){
+ const job={appId,status:'running',phase:'import',gameId:'',title:'',steam:null,error:'',updatedAt:Date.now()};
+ recompAddJobs.set(appId,job);
+ const touch=()=>{job.updatedAt=Date.now();};
+ try{
+  const app=recomp.find(appId);if(!app)throw Error('Build Recomp nao encontrada.');
+  const record=recompDownloads.installed().find(r=>r.appId===appId);
+  if(!record?.exe||!isFile(record.exe))throw Error('Build Recomp não instalada.');
+  let g=db.games.find(x=>!x.demo&&String(x.path||'').toLowerCase()===String(record.exe).toLowerCase());
+  if(!g){
+   const r=await addFiles([record.exe]);
+   g=(r.addedIds[0]?getGame(r.addedIds[0]):null)||db.games.find(x=>!x.demo&&String(x.path||'').toLowerCase()===String(record.exe).toLowerCase());
+   if(!g)throw Error(r.errors?.[0]?.message||'Falha ao importar o executável.');
+  }
+  g.title=String(app.name||app.game||g.title).slice(0,200);g.profile='pc';g.needsReview=false;
+  g.platformName=PROFILES.pc?.platform||g.platformName;g.platformKey='pc';
+  if(record.dir)g.gameRoot=record.dir;
+  if(app.cover&&!g.art?.cover){try{g.art={...(g.art||{}),cover:await providers.image(app.cover)};}catch{}}
+  g.metadata=g.metadata||{};if(!g.metadata.summary&&app.blurb)g.metadata.summary=app.blurb;if(!g.metadata.genre&&app.genre)g.metadata.genre=app.genre;
+  try{await providers.completeMissing?.(g);}catch{}
+  persist();touch();
+  job.phase='link';touch();
+  try{await autoSteamLink(g);}catch{}
+  persist();touch();
+  job.phase='steam';touch();
+  try{job.steam=await autoAddToSteam([g.id]);}catch(e){job.steam={error:e.message};}
+  persist();
+  try{achievementManager.get(g,{quiet:true}).catch(()=>{});}catch{}
+  job.status='done';job.phase='done';job.gameId=g.id;job.title=g.title;
+  nglNote('[recomp] '+g.title+' adicionado à biblioteca (Steam: '+(job.steam?.message||'ok')+')');
+ }catch(e){job.status='error';job.phase='error';job.error=e.message;}
+ touch();
+ return job;
+}
+function startRecompAdd(appId){
+ const running=recompAddJobs.get(appId);
+ if(running&&running.status==='running')return running;
+ const job={appId,status:'running',phase:'import',gameId:'',title:'',steam:null,error:'',updatedAt:Date.now()};
+ recompAddJobs.set(appId,job);
+ runRecompAdd(appId).catch(()=>{});
+ return job;
+}
+// Recomp como loja (fluxo Epic): "Adicionar à biblioteca" cria a entrada não instalada
+// com botão Instalar na página do jogo; instalar baixa a build e converte a entrada.
+const recompWatch=new Set();
+function convertRecompGame(g,appId){
+ const record=recompDownloads.installed().find(r=>r.appId===appId);
+ if(!record?.exe||!isFile(record.exe))return false;
+ convertInstalled(g,{store:'recomp',storeName:'Recomp',id:appId,path:record.exe,root:record.dir||null});
+ persist();try{injector?.reload().catch(()=>{});}catch{}try{refreshSteamLive?.().catch?.(()=>{});}catch{}
+ return true;
+}
+function finishRecompInstall(g,appId){
+ if(!convertRecompGame(g,appId))return false;
+ if(g.installShortcuts){createGameShortcuts(g,g.installShortcuts).catch(()=>{});delete g.installShortcuts;persist();}
+ try{achievementManager.get(g,{quiet:true}).catch(()=>{});}catch{}
+ return true;
+}
+function watchRecompInstall(g,appId){
+ if(recompWatch.has(g.id))return;recompWatch.add(g.id);
+ const timer=setInterval(()=>{
+  const job=recompDownloads.job(appId);
+  if(!job||['done','cancelled','error'].includes(job.status)){
+   clearInterval(timer);recompWatch.delete(g.id);
+   if(job?.status==='done'){finishRecompInstall(g,appId);}
+  }
+ },2000);timer.unref?.();
+}
+function parseSizeBytes(s){
+ const m=String(s||'').match(/([\d.]+)\s*(TB|GB|MB|KB|B)\b/i);if(!m)return 0;
+ const mult={TB:1e12,GB:1e9,MB:1e6,KB:1e3,B:1}[m[2].toUpperCase()]||1;
+ return Math.round(Number(m[1])*mult)||0;
+}
+async function addRecompToLibrary(appId){
+ const app=recomp.find(appId);if(!app)throw Error('Build Recomp nao encontrada.');
+ const record=recompDownloads.installed().find(r=>r.appId===appId);
+ if(record?.exe&&isFile(record.exe)){startRecompAdd(appId);return {mode:'import',gameId:'',title:app.game||app.name||''};}
+ let g=db.games.find(x=>!x.demo&&x.store?.name==='recomp'&&String(x.store?.id)===appId);
+ if(g){let changed=false;if(g.hidden){g.hidden=false;changed=true;}const want=String(app.name||app.game||g.title).slice(0,200);if(want&&g.title!==want){g.title=want;changed=true;}if(!g.storeImages?.cover)g.storeImages={cover:app.cover||'',wide:app.hero||'',hero:app.hero||'',logo:app.logo||''};g.metadata=g.metadata||{};if(!g.metadata.summary&&app.blurb){g.metadata.summary=app.blurb;changed=true;}if(!g.metadata.genre&&app.genre){g.metadata.genre=app.genre;changed=true;}const needArt=!g.art?.cover;if(needArt||changed){persist();(async()=>{try{await quickStoreArt(g);}catch{}try{await providers.completeMissing?.(g);}catch{}persist();try{await sync([g.id],{});}catch{}try{injector?.reload().catch(()=>{});}catch{}})().catch(()=>{});}return {mode:'store',gameId:g.id,title:g.title,already:true};}
+ const key='recomp:'+appId,title=String(app.name||app.game||appId).slice(0,200);
+ g={id:digest('store-'+key).slice(0,20),path:path.join(dataDir,'not-installed',digest(key).slice(0,16)+'.exe'),title,fileTitle:title,internalTitle:title,identitySource:'Recomp',bytes:0,mtime:0,sizeBasis:null,profile:'store',profileLocked:true,platformName:PROFILES.store.platform,platformKey:'pc',platformSource:'store',discId:'',serial:'',revision:null,region:[],languages:[],discNumber:null,needsReview:false,art:{},bindings:{},metadata:{summary:app.blurb||'',...(app.genre?{genre:app.genre}:{})},addedAt:new Date().toISOString(),notInstalled:true,store:{name:'recomp',label:'Recomp',id:appId,diskBytes:parseSizeBytes(app.size)},storeImages:{cover:app.cover||'',wide:app.hero||'',hero:app.hero||'',logo:app.logo||''}};
+ db.games.push(g);persist();
+ (async()=>{try{await quickStoreArt(g);}catch{}persist();try{await autoAddToSteam([g.id]);}catch{}try{await autoSteamLink(g);}catch{}try{await providers.completeMissing?.(g);}catch{}persist();try{await sync([g.id],{});}catch{}try{injector?.reload().catch(()=>{});}catch{}try{achievementManager.get(g,{quiet:true}).catch(()=>{});}catch{}})().catch(()=>{});
+ nglNote('[recomp] '+g.title+' adicionado à biblioteca (não instalado)');
+ return {mode:'store',gameId:g.id,title:g.title};
+}
 // AppIds dos manifests .lua da Steam entram no tab Steam Library como "Tu cuenta".
 const luaGames=createLuaGames({dataDir,log:m=>nglNote('[lua] '+m)});
 try{setTimeout(()=>luaGames.warm(config.steamDir),8000).unref?.();}catch{}
@@ -138,7 +228,7 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
  const installWatch=new Map();
  const pfnFromUrl=u=>String(u||'').match(/AppsFolder\\([^!\\]+)!/i)?.[1]||'';
  const itemStoreKey=it=>it.store==='epic'?(it.appName?'epic:'+String(it.appName).toLowerCase():''):it.store==='xbox'?((it.pfn||pfnFromUrl(it.url))?'xbox:'+String(it.pfn||pfnFromUrl(it.url)).toLowerCase():''):'';
- const gameStoreKey=g=>{const s=g.store||{};if(s.name==='epic')return s.appName?'epic:'+String(s.appName).toLowerCase():'';if(s.name==='xbox'){const p=s.pfn||pfnFromUrl(s.url)||pfnFromUrl(g.launch?.args);return p?'xbox:'+p.toLowerCase():'';}return '';};
+ const gameStoreKey=g=>{const s=g.store||{};if(s.name==='epic')return s.appName?'epic:'+String(s.appName).toLowerCase():'';if(s.name==='xbox'){const p=s.pfn||pfnFromUrl(s.url)||pfnFromUrl(g.launch?.args);return p?'xbox:'+p.toLowerCase():'';}if(s.name==='recomp')return s.id?'recomp:'+String(s.id).toLowerCase():'';return '';};
  const epicAuthNow=()=>validSession(config.epicAuth,{save:next=>{config.epicAuth=next;saveConfig();}}).catch(()=>null);
  const xboxAuthNow=()=>validXbox(config.xboxAuth,{save:next=>{config.xboxAuth=next;saveConfig();}}).catch(()=>null);
  const defaultEpicDir=()=>path.join(process.env.SystemDrive?process.env.SystemDrive+'\\':os.homedir(),'Games','Epic Games');
@@ -173,11 +263,28 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
  // Desinstalação em job: apagar a pasta de um jogo pode levar mais do que o
  // tempo que o bridge do proxy tolera por requisição, então o POST só valida,
  // inicia e responde; a extensão consulta o status até terminar.
- const uninstallJobs=new Map(); // appName → {status,error,removed,at}
+ const uninstallJobs=new Map(); // chave da loja (appName Epic / id Recomp) → {status,error,removed,at}
  function startUninstall(g){
   if(!g||g.native||g.demo)throw Error('Este jogo não é da coleção de lojas.');
-  if(g.store?.name!=='epic'||!g.store?.appName)throw Error('A desinstalação só está disponível para jogos da Epic.');
+  const store=g.store?.name;
   if(g.notInstalled)throw Error('Este jogo já está como não instalado.');
+  // Builds importadas como jogo PC (sem marca de loja) também são Recomp:
+  // o registro em recomp.json aponta para o exe atual do cadastro.
+  const recByPath=store!=='recomp'&&g.path?recompDownloads.installed().find(r=>r.exe===g.path):null;
+  if(store!=='epic'&&store!=='recomp'&&!recByPath)throw Error('A desinstalação só está disponível para jogos da Epic e Recomp.');
+  if(store==='recomp'||recByPath){
+   const id=String(g.store?.id||recByPath?.appId||'');
+   if(!id)throw Error('Build Recomp não identificada.');
+   if(['resolving','downloading','extracting'].includes(recompDownloads.job(id)?.status||''))throw Error('Espere terminar ou cancele a instalação em andamento.');
+   const prevR=uninstallJobs.get(id);
+   if(prevR&&prevR.status==='running')return {started:true,appId:id,store:'recomp',already:true};
+   const jobR={status:'running',error:'',removed:'',at:Date.now()};
+   uninstallJobs.set(id,jobR);
+   for(const [k,v] of uninstallJobs)if(k!==id&&v.status!=='running'&&Date.now()-v.at>300000)uninstallJobs.delete(k);
+   runRecompUninstall(g,jobR,id).catch(()=>{});
+   return {started:true,appId:id,store:'recomp'};
+  }
+  if(!g.store?.appName)throw Error('A desinstalação só está disponível para jogos da Epic.');
   const appName=g.store.appName;
   if(legendary.state(appName)?.phase?.match(/^(tool|preparing|downloading|finishing|paused)$/))throw Error('Espere terminar ou cancele a instalação em andamento.');
   const prev=uninstallJobs.get(appName);
@@ -187,6 +294,32 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
   for(const [k,v] of uninstallJobs)if(k!==appName&&v.status!=='running'&&Date.now()-v.at>300000)uninstallJobs.delete(k);
   runUninstall(g,job).catch(()=>{});
   return {started:true,appId:appName};
+ }
+ // Recomp: o registro em recomp.json manda — apaga a pasta do exe conhecido
+ // (mesma guarda da Epic), remove o registro e volta a entrada ao estado
+ // "não instalado" (botão Instalar), mantendo cadastro, arte e atalho.
+ async function runRecompUninstall(g,job,id){
+  try{
+   const record=recompDownloads.installed().find(r=>r.appId===String(id||g.store?.id));
+   let removed='skip';
+   const root=(record&&(record.dir||(record.exe?path.dirname(record.exe):'')))||g.gameRoot||'';
+   if(root){
+    const full=path.resolve(root),parsed=path.parse(full);
+    if(parsed.root&&full!==parsed.root&&full.length>=4){
+     const exeOk=!g.path||(()=>{try{const rel=path.relative(full,path.resolve(g.path));return !rel.startsWith('..');}catch{return false;}})();
+     if(exeOk){try{await fs.promises.rm(full,{recursive:true,force:true});removed=fs.existsSync(full)?'error: pasta ainda existe':'verified';}catch(e){removed='error: '+e.message;}}
+     else removed='guard';
+    }
+   }
+   if(record)recompDownloads.uninstall(String(id||record.appId));
+   if(g.store?.name!=='recomp')g.store={...(g.store||{}),name:'recomp',label:'Recomp',id:String(id||record?.appId||'')};
+   revertToStore(g);persist();
+   injector?.reload().catch(()=>{});
+   refreshSteamLive?.().catch?.(()=>{});
+   job.removed=removed;
+   nglNote('Desinstalação Recomp: '+g.title+' (arquivos: '+removed+')');
+   job.status='done';
+  }catch(e){job.status='error';job.error=String(e?.message||e);}
  }
  async function runUninstall(g,job){
   try{
@@ -279,10 +412,12 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
    // (desinstalado por fora ou arquivos apagados) volta a oferecer Instalar.
    if(isFile(g.path))return {state:'installed'};
    if(store==='epic'&&!legendary.state(g.store.appName)?.phase?.match(/^(tool|preparing|downloading|finishing|paused)$/))return {state:'none',store,method:config.preferences.epicInstaller==='launcher'?'launcher':'legendary',sizeBytes:g.store?.diskBytes||0};
+   if(store==='recomp'&&!['resolving','downloading','extracting'].includes(recompDownloads.job(g.store.id)?.status||''))return {state:'none',store,method:'recomp',sizeBytes:g.store?.diskBytes||0};
    return {state:'installed'};
   }
   if(store==='epic'){const j=legendary.state(g.store.appName);if(j&&!['done','cancelled'].includes(j.phase)&&!(j.phase==='error'&&installWatch.has(g.id))){if(j.phase==='error'&&!installWatch.has(g.id))return {state:'error',store,error:j.error||'',errorCode:j.errorCode||'',errorValues:j.errorValues||{}};if(j.phase==='paused')return {state:'paused',store,phase:'paused',percent:Math.round((j.percent||0)*10)/10,downloadedMiB:j.downloadedMiB||0,totalMiB:j.totalMiB||0};return {state:'installing',store,phase:j.phase,percent:Math.round((j.percent||0)*10)/10,eta:j.eta||'',downloadedMiB:j.downloadedMiB||0,totalMiB:j.totalMiB||0,speedMiB:j.speedMiB||0};}}
-  if(installWatch.has(g.id))return {state:'external',store};
+  if(store==='recomp'){const j=recompDownloads.job(g.store.id);if(j&&['resolving','downloading','extracting'].includes(j.status))return {state:'installing',store,phase:j.phase||j.status,percent:Math.round((Number(j.percent)||0)*10)/10,eta:'',downloadedMiB:Math.round(((Number(j.received)||0)/1048576)*10)/10,totalMiB:Math.round(((Number(j.total)||0)/1048576)*10)/10,speedMiB:0};if(j?.status==='paused')return {state:'paused',store,phase:'paused',percent:Math.round((Number(j.percent)||0)*10)/10,downloadedMiB:Math.round(((Number(j.received)||0)/1048576)*10)/10,totalMiB:Math.round(((Number(j.total)||0)/1048576)*10)/10,speedMiB:0,eta:''};if(j?.status==='error')return {state:'error',store,error:j.error||''};if(j?.status==='done'&&finishRecompInstall(g,g.store.id))return {state:'installed'};}
+   if(installWatch.has(g.id))return {state:'external',store};
   return {state:'none',store,method:store==='epic'?(config.preferences.epicInstaller==='launcher'?'launcher':'legendary'):'app',sizeBytes:g.store?.diskBytes||0};
  }
  let installTimer=null;
@@ -296,11 +431,11 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
   try{const {stdout}=await new Promise((ok,no)=>execFile('powershell.exe',['-NoProfile','-Command','[Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false);Get-CimInstance Win32_LogicalDisk | Select-Object DeviceID,VolumeName,DriveType | ConvertTo-Json -Compress'],{windowsHide:true,timeout:15000},(e,so)=>e?no(e):ok({stdout:String(so)})));
    const rows=[].concat(JSON.parse(stdout.trim()||'[]')),map={};for(const r of rows)if(r?.DeviceID)map[String(r.DeviceID).toUpperCase()]={label:String(r.VolumeName||''),type:Number(r.DriveType)};driveLabels={at:Date.now(),map};}catch{}
   return driveLabels.map;}
- async function installDrives(needBytes){
-  const labels=await volumeLabels(),cfgDir=epicInstallDir(),defLetter=(path.parse(cfgDir).root||'C:\\').slice(0,2).toUpperCase(),out=[];
+ async function installDrives(needBytes,store='epic'){
+  const labels=await volumeLabels(),cfgDir=store==='recomp'?recompDownloads.root():epicInstallDir(),defLetter=(path.parse(cfgDir).root||'C:\\').slice(0,2).toUpperCase(),out=[];
   for(let c=67;c<=90;c++){const letter=String.fromCharCode(c)+':',root=letter+'\\';if(process.platform==='win32'&&!fs.existsSync(root))continue;const info=labels[letter];if(info&&![2,3].includes(info.type))continue;
    let free=0,total=0;try{const st=fs.statfsSync(root);free=Number(st.bavail)*Number(st.bsize);total=Number(st.blocks)*Number(st.bsize);}catch{continue;}
-   const dir=letter===defLetter?cfgDir:path.join(root,'Games','Epic Games');out.push({letter,label:info?.label||'',free,total,dir,default:letter===defLetter,enough:!needBytes||free>needBytes});}
+   const dir=letter===defLetter?cfgDir:path.join(root,'Games',store==='recomp'?'Recomp':'Epic Games');out.push({letter,label:info?.label||'',free,total,dir,default:letter===defLetter,enough:!needBytes||free>needBytes});}
   if(process.platform!=='win32'&&!out.length){try{const st=fs.statfsSync(cfgDir.startsWith('/')?'/':os.homedir());out.push({letter:'/',label:'',free:Number(st.bavail)*Number(st.bsize),total:0,dir:cfgDir,default:true,enough:true});}catch{}}
   return out;}
  const sizeJobs=new Map();
@@ -319,8 +454,9 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
  async function installInfo(g,{wait=false}={}){
   if(!g?.notInstalled)return {state:'installed'};const st=installState(g);
   let size=g.store?.diskBytes||0;if(!size&&g.store?.name==='epic'&&process.platform==='win32'){const p=epicSize(g);if(wait)size=await Promise.race([p,new Promise(r=>setTimeout(()=>r(0),45000))]);}
+  if(!size&&g.store?.name==='recomp'){try{const app=recomp.find(g.store.id);if(app){const info=await recompDownloads.resolve(app);size=info?.asset?.size||0;if(size){g.store.diskBytes=size;persist();}}}catch{}}
   let header='';const art=g.art?.wide||g.art?.hero||g.art?.cover;if(art)try{const f=path.join(dataDir,'art',path.basename(art)),b=fs.readFileSync(f);if(b.length<4000000)header='data:image/'+(imageType(b)==='png'?'png':'jpeg')+';base64,'+b.toString('base64');}catch{}
-  return {...st,title:g.title,sizeBytes:size,header,drives:g.store?.name==='epic'?await installDrives(size):[]};}
+  return {...st,title:g.title,sizeBytes:size,header,drives:(g.store?.name==='epic'||g.store?.name==='recomp')?await installDrives(size,g.store.name):[]};}
  // Atalhos como os da Steam: abrem o jogo pela Steam (steam://rungameid), com o ícone do jogo.
  let desktopDir=null;
  async function shellFolder(name){if(process.platform!=='win32')return '';try{const {stdout}=await new Promise((ok,no)=>execFile('powershell.exe',['-NoProfile','-Command','[Environment]::GetFolderPath("'+name+'")'],{windowsHide:true,timeout:10000},(e,so)=>e?no(e):ok({stdout:String(so)})));return stdout.trim();}catch{return '';}}
@@ -334,7 +470,8 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
   if(!g?.notInstalled){const st=installState(g);if(st.state!=='none')return st;}
   const store=g.store?.name;
   if(store==='xbox'){openLink(xboxStoreLink(g.store));installWatch.set(g.id,{since:Date.now()});watchExternalInstalls();return installState(g);}
-  if(store!=='epic')throw Error('Instalação não disponível para esta loja.');
+  if(store==='recomp'){const app=recomp.find(g.store.id);if(!app)throw Error('Build Recomp nao encontrada no catálogo.');let rootDir='';const want=String(dir||'').trim();if(want){if(!path.isAbsolute(want)||/[<>"]/.test(want.slice(2)))throw Error('Escolha uma pasta válida para instalar.');rootDir=want;}if(shortcuts&&typeof shortcuts==='object')g.installShortcuts={desktop:!!shortcuts.desktop,startMenu:!!shortcuts.startMenu};const job=recompDownloads.start(app,{dir:rootDir});if(job?.status==='done')finishRecompInstall(g,app.id);else watchRecompInstall(g,app.id);return installState(g);}
+   if(store!=='epic')throw Error('Instalação não disponível para esta loja.');
   if((config.preferences.epicInstaller==='launcher'&&via!=='legendary')||via==='launcher'){openLink(epicInstallLink(g.store));installWatch.set(g.id,{since:Date.now()});watchExternalInstalls();return installState(g);}
   const auth=await epicAuthNow();if(!auth)throw Error('Entre com a sua conta Epic em Contas para instalar jogos da Epic.');
   let baseDir=epicInstallDir();const want=String(dir||'').trim();if(want){if(!path.isAbsolute(want)||/[<>"|?*]/.test(want.slice(2)))throw Error('Escolha uma pasta válida para instalar os jogos da Epic.');baseDir=want;}
@@ -346,8 +483,8 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
   }});
   return installState(g);
  }
- async function pauseInstall(g){if(g?.store?.name==='epic')await legendary.pause(g.store.appName);return installState(g);}
- async function cancelInstall(g){if(!g)return {state:'unknown'};if(g.store?.name==='epic'&&legendary.state(g.store.appName))await legendary.cancel(g.store.appName);installWatch.delete(g.id);return installState(g);}
+ async function pauseInstall(g){if(g?.store?.name==='epic')await legendary.pause(g.store.appName);else if(g?.store?.name==='recomp')recompDownloads.pause(g.store.id);return installState(g);}
+ async function cancelInstall(g){if(!g)return {state:'unknown'};if(g.store?.name==='epic'&&legendary.state(g.store.appName))await legendary.cancel(g.store.appName);if(g.store?.name==='recomp')recompDownloads.cancel(g.store.id);installWatch.delete(g.id);return installState(g);}
  // Arquivos escolhidos à mão: atalhos (.lnk/.url) viram o jogo de destino. Atalho do Xbox (shell:AppsFolder, sem
  // arquivo de destino) é ligado ao jogo do Xbox pela família do pacote ou pelo nome do atalho.
  async function resolvePicked(paths){let stores=null;const getStores=async()=>stores??=(await scanStores().catch(()=>({items:[]}))).items||[];const norm=t=>String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,'');const out=[];
@@ -992,7 +1129,8 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
     const n=Number(url.searchParams.get('appId'))>>>0;
     const g=url.searchParams.get('id')?getGame(url.searchParams.get('id')):db.games.find(x=>!x.demo&&(Object.values(x.bindings||{}).some(v=>Number(v)>>>0===n)||(x.uuid&&virtualAppIdFor(x.uuid)===n)));
     if(!g)return send({error:'Jogo não encontrado.'},404);
-    return send({ok:true,appId:n||null,id:g.id,title:g.title,store:g.store?.name||'',appName:g.store?.appName||'',notInstalled:!!g.notInstalled,installed:!g.notInstalled&&isFile(g.path),install:installState(g)});
+    const recByPath=!g.store?.name&&g.path?recompDownloads.installed().find(r=>r.exe===g.path):null;
+    return send({ok:true,appId:n||null,id:g.id,title:g.title,store:g.store?.name||(recByPath?'recomp':''),appName:g.store?.appName||'',notInstalled:!!g.notInstalled,installed:!g.notInstalled&&isFile(g.path),install:installState(g)});
    }
    // Status do job de desinstalação (a extensão consulta até terminar).
    if(req.method==='GET'&&route==='/api/store-uninstall-status'){
@@ -1034,9 +1172,12 @@ if(req.method==='GET'&&route==='/api/dante-recomp-state'){
   const app=recomp.find(item.appId);
   if(app){item.game=item.game||app.game||'';item.origin=app.origin||'';item.cover=app.cover||'';item.hero=app.hero||'';item.repo=app.repo||'';}
  }
- return send(st);
+ st.library={};
+  for(const g of db.games){if(g.store?.name==='recomp'&&g.store.id)st.library[g.store.id]={gameId:g.id,title:g.title,notInstalled:!!g.notInstalled};}
+  return send(st);
 }
 if(req.method==='GET'&&route==='/api/dante-recomp-job')return send(recompDownloads.job(String(url.searchParams.get('id')||''))||{});
+if(req.method==='GET'&&route==='/api/dante-recomp-addstatus')return send(recompAddJobs.get(String(url.searchParams.get('id')||''))||{status:'idle'});
 // Update das builds instaladas: compara a tag gravada com a última release do
 // GitHub (cache de 6 h + ETag). Não bloqueia /api/state e tolera falhas.
 if(req.method==='POST'&&route==='/api/dante-recomp-updates'){
@@ -1072,7 +1213,7 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
    // 2.2.3: uma tarefa em segundo plano (artes, busca na Steam, conquistas) ou outro pedido em andamento não recusa
    // mais o clique: o pedido espera a vez (a fila não começa outra tarefa enquanto houver pedido esperando).
    // Login de contas e escolha de arquivo/pasta não mexem na coleção: abrem na hora, sem esperar outra tarefa.
-   const free=/^\/api\/((epic|xbox|psn|ra)-(login|logout)|pick|bug-report)$/.test(route)||/^\/api\/dante-recomp-(root|release|download|cancel|uninstall|open)$/.test(route);
+   const free=/^\/api\/((epic|xbox|psn|ra)-(login|logout)|pick|bug-report)$/.test(route)||/^\/api\/dante-recomp-(root|release|download|cancel|uninstall|open|addlibrary|addstore)$/.test(route);
    if(!free&&(busy||queue.running)){waiting++;try{const until=Date.now()+180000;while((busy||queue.running)&&Date.now()<until&&!closed)await new Promise(r=>setTimeout(r,120));}finally{waiting--;}}
    if(!free&&(busy||queue.running))return send({error:'Uma operação já está em andamento. Aguarde.'},409);if(!free)busy=true;
    try{
@@ -1081,6 +1222,8 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
     if(route==='/api/dante-recomp-root')return send({root:recompDownloads.setRoot(body.dir)});
     if(route==='/api/dante-recomp-release'){const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');try{return send(await recompDownloads.resolve(app));}catch(e){return send({error:e.message},502);}}
     if(route==='/api/dante-recomp-download'){const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');if(!admin&&!recompDownloads.installed().some(r=>r.appId===app.id))return send({error:'Build Recomp não instalada.'},403);return send(recompDownloads.start(app));}
+    if(route==='/api/dante-recomp-addlibrary'){const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');return send(startRecompAdd(app.id));}
+    if(route==='/api/dante-recomp-addstore'){const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');return send(await addRecompToLibrary(app.id));}
     if(route==='/api/dante-recomp-cancel')return send(recompDownloads.cancel(String(body.id||'')));
     if(route==='/api/dante-recomp-uninstall')return send(recompDownloads.uninstall(String(body.id||'')));
     if(route==='/api/dante-recomp-open'){const id=String(body.id||''),record=recompDownloads.installed().find(x=>x.appId===id),dir=record?.dir||recompDownloads.root();if(process.platform==='win32')try{spawn(explorer(),[dir],{detached:true,stdio:'ignore'}).unref();}catch{}return send({dir});}

@@ -11,15 +11,45 @@ export function zipEntries(file) {
   fs.readSync(fd, tail, 0, tailSize, size - tailSize);
   const eocd = tail.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   if (eocd < 0) throw Error('ZIP inválido.');
-  const count = tail.readUInt16LE(eocd + 10), dirSize = tail.readUInt32LE(eocd + 12), dirOffset = tail.readUInt32LE(eocd + 16);
-  if (count > 4096 || dirSize > 8 * 1024 * 1024 || dirOffset + dirSize > size) throw Error('ZIP muito grande ou ZIP64 não suportado.');
+  let count = tail.readUInt16LE(eocd + 10), dirSize = tail.readUInt32LE(eocd + 12), dirOffset = tail.readUInt32LE(eocd + 16);
+  if (count === 0xffff || dirSize === 0xffffffff || dirOffset === 0xffffffff) {
+   // ZIP64: locator (20 B) sits right before the EOCD and points at the
+   // ZIP64 end-of-central-directory record with the real 64-bit values.
+   const loc = Buffer.alloc(20);
+   fs.readSync(fd, loc, 0, 20, size - tailSize + eocd - 20);
+   if (loc.readUInt32LE(0) !== 0x07064b50) throw Error('ZIP inválido.');
+   const rec = Buffer.alloc(56);
+   fs.readSync(fd, rec, 0, 56, Number(loc.readBigUInt64LE(8)));
+   if (rec.readUInt32LE(0) !== 0x06064b50) throw Error('ZIP inválido.');
+   count = Number(rec.readBigUInt64LE(32)); dirSize = Number(rec.readBigUInt64LE(40)); dirOffset = Number(rec.readBigUInt64LE(48));
+  }
+  if (count > 262144 || dirSize > 64 * 1024 * 1024 || dirOffset + dirSize > size) throw Error('ZIP inválido.');
   const dir = Buffer.alloc(dirSize);
   fs.readSync(fd, dir, 0, dirSize, dirOffset);
   const out = [];
   for (let i = 0, n = 0; n < count && i + 46 <= dir.length; n++) {
    if (dir.readUInt32LE(i) !== 0x02014b50) break;
-   const method = dir.readUInt16LE(i + 10), crc = dir.readUInt32LE(i + 16), packed = dir.readUInt32LE(i + 20), unpacked = dir.readUInt32LE(i + 24);
-   const nameLen = dir.readUInt16LE(i + 28), extraLen = dir.readUInt16LE(i + 30), commentLen = dir.readUInt16LE(i + 32), local = dir.readUInt32LE(i + 42);
+   const method = dir.readUInt16LE(i + 10), crc = dir.readUInt32LE(i + 16);
+   let packed = dir.readUInt32LE(i + 20), unpacked = dir.readUInt32LE(i + 24);
+   const nameLen = dir.readUInt16LE(i + 28), extraLen = dir.readUInt16LE(i + 30), commentLen = dir.readUInt16LE(i + 32);
+   const disk = dir.readUInt16LE(i + 34);
+   let local = dir.readUInt32LE(i + 42);
+   if (packed === 0xffffffff || unpacked === 0xffffffff || local === 0xffffffff || disk === 0xffff) {
+    // ZIP64 extra (0x0001): 64-bit values in fixed order, only for the
+    // fields that carry the 0xFFFF.. sentinel in the fixed header.
+    const exStart = i + 46 + nameLen, exEnd = Math.min(exStart + extraLen, dir.length);
+    for (let p = exStart; p + 4 <= exEnd;) {
+     const id = dir.readUInt16LE(p), len = dir.readUInt16LE(p + 2);
+     if (id === 0x0001) {
+      let q = p + 4;
+      if (unpacked === 0xffffffff) { unpacked = Number(dir.readBigUInt64LE(q)); q += 8; }
+      if (packed === 0xffffffff) { packed = Number(dir.readBigUInt64LE(q)); q += 8; }
+      if (local === 0xffffffff) { local = Number(dir.readBigUInt64LE(q)); q += 8; }
+      break;
+     }
+     p += 4 + len;
+    }
+   }
    const name = dir.toString('utf8', i + 46, i + 46 + nameLen);
    if (!name.endsWith('/')) out.push({name, method, crc: crc.toString(16).padStart(8, '0').toUpperCase(), packed, unpacked, local});
    i += 46 + nameLen + extraLen + commentLen;
