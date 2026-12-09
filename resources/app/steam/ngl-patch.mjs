@@ -130,6 +130,90 @@ async function __taigaRecompUpdate(btn,ctx){
 }
 `;;
 
+// Native achievement hover for the summary icons (port of the steam-store-helper
+// profile tooltip): Steam's own popover classes and layout, metadata from the
+// data-taiga-ach-* attributes the summary renderer stamps on each icon.
+const ACH_HOVER_JS = `
+function __taigaAchDate(sec){var d=new Date(sec*1000);if(isNaN(d.getTime()))return"";try{var f=new Intl.DateTimeFormat(void 0,{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}).format(d);return f.replace(/\s*(AM|PM|a\.m\.|p\.m\.)$/i,"")}catch(_){return""}}
+function __taigaAchTip(doc,slot){var tip=doc.getElementById("taiga-ach-tip");if(tip){if(!String(tip.className).includes("AchievementTooltip")){tip.className="_3vg1vYU7iTWqONciv9cuJN HoverPosition _1Ye_0niF2UqB8uQTbm8B6B Ready _3gaFkyJJveAf0h3zzI-l0C AchievementTooltip";tip.removeAttribute("popover");tip.setAttribute("popover","manual");tip.style.cssText="position:fixed;left:0;top:0;right:auto;bottom:auto;margin:0;outline:none;z-index:2147483647;display:none;";}}else{tip=doc.createElement("div");tip.id="taiga-ach-tip";tip.setAttribute("popover","manual");tip.className="_3vg1vYU7iTWqONciv9cuJN HoverPosition _1Ye_0niF2UqB8uQTbm8B6B Ready _3gaFkyJJveAf0h3zzI-l0C AchievementTooltip";tip.style.cssText="position:fixed;left:0;top:0;right:auto;bottom:auto;margin:0;outline:none;z-index:2147483647;display:none;";doc.body.appendChild(tip);}
+// Native HoverPosition portal scope vars (measured: 384px card, 96px icon, tinted background).
+tip.setAttribute("popover","manual");tip.style.width="384px";tip.style.boxSizing="border-box";tip.style.border="none";tip.style.padding="0";tip.style.background="transparent";tip.style.opacity="0";tip.style.setProperty("--icon-size","96px");
+var bg="rgb(61, 68, 80)",el=slot;for(var i=0;el&&i<10;i++){var v="";try{v=doc.defaultView.getComputedStyle(el).getPropertyValue("--background")}catch(_){}if(v&&v.trim()){bg=v.trim();break}el=el.parentElement}
+tip.style.setProperty("--background",bg);return tip}
+function __taigaAchFill(doc,tip,slot){
+ var img=slot.querySelector("img"),src=img?(img.getAttribute("src")||""):"";
+ var name=slot.getAttribute("data-taiga-ach-name")||"",desc=slot.getAttribute("data-taiga-ach-desc")||"";
+ var unlock=Number(slot.getAttribute("data-taiga-ach-unlock"))||0,pctRaw=slot.getAttribute("data-taiga-ach-pct"),pct=pctRaw===""||pctRaw==null?null:Number(pctRaw);
+ tip.textContent="";
+ var mk=function(tag,cls){var e=doc.createElement(tag);if(cls)e.className=cls;return e};
+ var rare=pct!=null&&isFinite(pct)&&pct<10;
+ var glowHtml='<div class="_1R1QQtfmrxNkfIGlKSdDqG RareAchievementIconGlowContainerRoot"><div class="kt0NXHlg2kFjVkiN_2eEL RareAchievementIconGlowContainer"><div class="_3vFmYitX2pXuOenxR0blk8 RareAchievementIconGlow"></div></div></div>';
+ var iconWrap=function(withGlow,big){
+  var w=mk("div","_1DmdUWkRKPlUYGtbBrrRtx AchievementIconWrapper"),im=mk("img","M5YgSyrfvCXXY_XYhYzcl Icon");im.setAttribute("loading","lazy");if(src)im.setAttribute("src",src);
+  if(big){w.style.cssText="width:96px;height:96px;flex:0 0 auto;";im.style.cssText="width:100%;height:100%;object-fit:cover;display:block";}
+  if(rare&&withGlow){var gh=doc.createElement("div");gh.innerHTML=glowHtml;var gc=gh.firstChild;if(gc)w.appendChild(gc);im.classList.add("_2BCoqu4wd4ehkJkelVhjb3","IconGlow");}
+  w.appendChild(im);return w;
+ };
+ var body=mk("div","_1i6AhxSEgz1FAUyiEt1Xsk Background _3JCkAyd9cnB90tRcDLPp4W Direction qKGAkzRGZQ9oo5pqwWwPX AchievementTooltipBody _3nHL7awgK1Qei1XivGvHMK Flex");body.style.flexDirection="column";
+ var leftBg=mk("div","_3KRFp3gRBC8QdMGGNoQKHx AchievementIconBackground");
+ var blur=mk("div","kfmKQktUu9e4S7kOjdnxu BlurContainer");
+ blur.appendChild(iconWrap(true));leftBg.appendChild(blur);body.appendChild(leftBg);
+ var right=mk("div","_2Cp-F0qCW7cAQbmpJCHIuk p-3 _3AocqvUfA7f6sPEQVWiDCC MinWidth _3IiNa2WD-MUmLrad0-RzSC MaxWidth _3JCkAyd9cnB90tRcDLPp4W Direction ja5o2GZTopxfGJArsZgFh Gap _3nHL7awgK1Qei1XivGvHMK Flex");right.style.alignItems="flex-start";
+ right.appendChild(iconWrap(true,true));
+ var txt=mk("div","_1jkRBcprAG-KoLJ4aRxwVr FlexGrow _3JCkAyd9cnB90tRcDLPp4W Direction _12ampOcrpRamy1y301kEaK Justify ja5o2GZTopxfGJArsZgFh Gap _3nHL7awgK1Qei1XivGvHMK Flex");txt.style.flexDirection="column";
+ var nm=mk("span","mGlMCg85s0ULA8kYCZzMB TextSize-4 f6hU22EA7Z8peFWZVBJU Text");nm.textContent=name;
+ var ds=mk("span","f6hU22EA7Z8peFWZVBJU Text");ds.textContent=desc;
+ txt.appendChild(nm);txt.appendChild(ds);right.appendChild(txt);body.appendChild(right);
+ if(unlock>0||pct!=null&&isFinite(pct)){
+  var foot=mk("div","_2Cp-F0qCW7cAQbmpJCHIuk p-3 _3JCkAyd9cnB90tRcDLPp4W Direction ja5o2GZTopxfGJArsZgFh Gap _2qChhX-1VNjV6TirqRTAT6 UnlockInfo _3nHL7awgK1Qei1XivGvHMK Flex");foot.style.flexDirection="column";
+  if(unlock>0){var s1=mk("span","f6hU22EA7Z8peFWZVBJU Text");s1.textContent=v("unlocked","Unlocked")+" "+__taigaAchDate(unlock);foot.appendChild(s1);}
+  if(pct!=null&&isFinite(pct)){var s2=mk("span","f6hU22EA7Z8peFWZVBJU Text");if(rare)s2.style.color="var(--color-amber-10,#ffd60a)";s2.textContent=pct.toFixed(1)+"% "+v("of_players_have_this_achievement","of players have this achievement");foot.appendChild(s2);}
+  body.appendChild(foot);
+ }
+ tip.appendChild(body);
+}
+function __taigaAchShow(doc,tip,slot){var wasHidden=tip.style.display!=="block";tip.style.display="block";try{if(!tip.matches(":popover-open"))tip.showPopover()}catch(_){}var r=slot.getBoundingClientRect(),h=tip.getBoundingClientRect().height||160,w=tip.getBoundingClientRect().width||384,x=Math.round(r.left+r.width/2-w/2),y=Math.round(r.bottom+8);if(y+h>doc.documentElement.clientHeight-8)y=Math.round(r.top-h-8);if(y<8)y=8;if(x<8)x=8;var mx=doc.documentElement.clientWidth-w-8;if(x>mx)x=Math.max(8,mx);tip.style.transform="translate("+x+"px, "+y+"px)";if(wasHidden){tip.style.opacity="0";void tip.offsetWidth;tip.style.opacity="1"}else{tip.style.opacity="1"}}
+function __taigaAchHide(tip){tip.style.opacity="0";try{tip.hidePopover()}catch(_){}tip.style.display="none"}
+function __taigaAchHover(doc){
+ try{
+  if(!doc||!doc.body||doc.__taigaAchHoverWired)return;doc.__taigaAchHoverWired=true;
+  var tip=null,active=null,pending=null,showTimer=null,hideTimer=null,lastX=0,lastY=0;
+  var cancelShow=function(){if(showTimer){clearTimeout(showTimer);showTimer=null}pending=null};
+  var cancelHide=function(){if(hideTimer){clearTimeout(hideTimer);hideTimer=null}};
+  var doHide=function(){cancelShow();cancelHide();active=null;if(tip){var t=tip;__taigaAchHideFade(t);}};
+  var scheduleHide=function(){cancelShow();cancelHide();hideTimer=setTimeout(function(){hideTimer=null;var over=false;try{over=!!doc.querySelector("[data-taiga-ach-icon]:hover")||(tip&&tip.matches(":hover"))}catch(_){}if(!over)doHide()},120)};
+  var showNow=function(s){cancelHide();tip=__taigaAchTip(doc,s);active=s;__taigaAchFill(doc,tip,s);__taigaAchShow(doc,tip,s)};
+  var onHover=function(ev){
+   var t=ev.target;if(!t||!t.closest)return;lastX=ev.clientX||lastX;lastY=ev.clientY||lastY;
+   if(tip&&tip.contains(t)){cancelShow();cancelHide();if(tip.style.display==="block")tip.style.opacity="1";return;}
+   var s=t.closest("[data-taiga-ach-icon]");
+   if(s&&doc.contains(s)){
+    if(s===active&&tip&&tip.style.display==="block"){cancelShow();cancelHide();tip.style.opacity="1";return;}
+    if(s===pending)return;
+    cancelShow();cancelHide();pending=s;
+    var visible=tip&&tip.style.display==="block"&&s!==active;
+    if(visible)tip.style.opacity="0";
+    var delay=visible?240:420;
+    showTimer=setTimeout(function(){showTimer=null;var ps=pending;pending=null;if(ps&&!doc.contains(ps)){try{var el=doc.elementFromPoint(lastX,lastY);ps=el&&el.closest?el.closest("[data-taiga-ach-icon]"):null}catch(_){}}if(ps&&doc.contains(ps))showNow(ps)},delay);
+    return;
+   }
+   scheduleHide();
+  };
+  doc.addEventListener("pointerover",onHover);
+  doc.addEventListener("pointermove",onHover);
+  doc.addEventListener("pointerout",function(ev){
+   var rel=ev.relatedTarget;
+   if(rel&&(tip&&tip.contains(rel)))return;
+   if(rel&&rel.closest&&rel.closest("[data-taiga-ach-icon]")){cancelHide();return;}
+   scheduleHide();
+  });
+  doc.addEventListener("pointerleave",function(){scheduleHide()});
+  doc.addEventListener("scroll",function(){doHide()},true);
+ }catch(_){}
+}
+function __taigaAchHideFade(tip){tip.style.opacity="0";setTimeout(function(){try{tip.hidePopover()}catch(_){}tip.style.display="none"},260)}
+`;
+
 const PATCHES = [
   {
     name: 'native install button look',
@@ -180,7 +264,7 @@ const PATCHES = [
     // the new section lands right before "End of activity".
     name: 'recomp release history',
     find: 'let d=rx(c.shortcutAppId);dx(c,d),d&&ux(c)}',
-    replace: 'let d=rx(c.shortcutAppId);dx(c,d),d&&ux(c);__taigaRecompSection(e,c)}' + RECOMP_NEWS,
+    replace: 'let d=rx(c.shortcutAppId);dx(c,d),d&&ux(c);__taigaRecompSection(e,c);__taigaAchHover(e)}' + RECOMP_NEWS + ACH_HOVER_JS,
   },
   {
     // Uninstall feedback for steam-store-helper: exposes window.__taigaUninstallUI

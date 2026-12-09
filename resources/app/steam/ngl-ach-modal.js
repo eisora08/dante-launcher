@@ -18,6 +18,7 @@ async function wa(e,t){
   const GLOW='<div class="_1R1QQtfmrxNkfIGlKSdDqG RareAchievementIconGlowContainerRoot"><div class="kt0NXHlg2kFjVkiN_2eEL RareAchievementIconGlowContainer"><div class="_3vFmYitX2pXuOenxR0blk8 RareAchievementIconGlow"></div></div></div>';
   const fill=(h,g,isL)=>{
     if(!rare(g))h=h.split(GLOW).join("").split(" _2BCoqu4wd4ehkJkelVhjb3 IconGlow").join("").split(" GlobalProgressBarRare").join("").split(" Rare").join("");
+    else if(!h.includes("_1R1QQtfmrxNkfIGlKSdDqG")){h=h.replace('AchievementIconWrapper" style="flex-shrink: 0;"><img','AchievementIconWrapper" style="flex-shrink: 0;">'+GLOW+'<img');h=h.replace('class="M5YgSyrfvCXXY_XYhYzcl Icon"','class="M5YgSyrfvCXXY_XYhYzcl Icon _2BCoqu4wd4ehkJkelVhjb3 IconGlow"');}
     h=h.split("__TITLE__").join(esc(g.display_name||g.name||""));
     h=h.split("__DESC__").join(esc(g.description||""));
     h=h.split(isL?"__ICON_L__":"__ICON__").join(esc((isL?(g.icon_gray||g.icon):g.icon)||""));
@@ -28,6 +29,8 @@ async function wa(e,t){
     const cur=Number(g.progress)||0,max=Number(g.max_progress)||0;
     if(max>0){const pr=Math.max(0,Math.min(cur,max));h=h.replace('<div data-taiga-global-section=',`<div style="display:flex;align-items:center;gap:8px;margin-right:10px;"><span style="font-size:11px;color:var(--color-text-body-description);white-space:nowrap;">${pr} / ${max}</span><div class="_1SYKvWwSL8VCFp-KXZyjXf ProgressRow" style="width:120px;"><div class="_2YzOLNBx6TonKU0Zmp20l4 Box _3A_c3YHYd4YIjA8Y-olnPl Reset _6MT2UJrz5bk1FX-saHB-i ProgressBar"><div class="_1u7tlq5OcUVR8p7-ic_ZVw Height _2RYinm9bxw0vanLueNM8f- Radius-lg _1i6AhxSEgz1FAUyiEt1Xsk Background _2TSlFWDDfIzDdGWNXFfeFV Overflow _16FZUyKiH6Z7trthKypJwf Columns _2IVd64AHN6R428cgcPqW7M Grid" style="--height: 8px; --background: var(--color-dull-1); --overflow: hidden; --grid-columns: ${pr}fr ${Math.max(0,max-pr)}fr;"><div class="_2YzOLNBx6TonKU0Zmp20l4 Box _3A_c3YHYd4YIjA8Y-olnPl Reset _3WOeX9PHv29FSw4EKlG77h Unlocked"></div><div class="_2YzOLNBx6TonKU0Zmp20l4 Box _3A_c3YHYd4YIjA8Y-olnPl Reset"></div></div></div></div></div><div data-taiga-global-section=`);}
     const q=esc(String((g.display_name||g.name||"")+" "+(g.description||"")).toLowerCase());
+    // Hover nativo (mismo formato que el resumen): el listener delegado del bundle lee estos attrs.
+    h=h.replace('AchievementIconWrapper" style="flex-shrink: 0;"','AchievementIconWrapper" style="flex-shrink: 0;" data-taiga-ach-icon="1" data-taiga-ach-name="'+esc(g.display_name||g.name||"")+'" data-taiga-ach-desc="'+esc(g.description||"")+'" data-taiga-ach-unlock="'+(g.earned?(g.earned_time||0):0)+'" data-taiga-ach-pct="'+(gpKnown(g)&&gpOf(g)!=null?gpOf(g):"")+'"');
     return h.replace("<div ","<div data-taiga-earned=\""+(g.earned?"1":"0")+"\" data-taiga-search=\""+q+"\" ");
   };
   const head=(txt,n)=>`<div style="padding:16px 4px 6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-body-subtitle);">${esc(txt)} (${n})</div>`;
