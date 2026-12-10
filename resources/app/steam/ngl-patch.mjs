@@ -97,7 +97,7 @@ function __taigaRecompSection(doc,ctx){
     row.setAttribute("data-taiga-recomp-news","");
     var more=Ft(doc,"button","gdl-load-more-activity");
     more.type="button";more.textContent="View all releases";
-    more.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();location.href="steam://openurl/https://github.com/"+data.repo+"/releases";});
+    more.setAttribute("data-gdl-open-url","https://github.com/"+data.repo+"/releases");
     row.appendChild(more);
     frag.appendChild(row);
    }
@@ -385,6 +385,97 @@ const PATCHES = [
     name: 'uninstall ui hook',
     find: 'ea.set(n,i),OL(t,n,i)}catch(t){k("Taiga instalar (página): "+t)}finally{j0=!1}}}',
     replace: 'ea.set(n,i),OL(t,n,i)}catch(t){k("Taiga instalar (página): "+t)}finally{j0=!1}}}\nwindow.__taigaUninstallUI=function(e,r,o){try{var i=Number(e)>>>0,a=Uf();if(!a)return;if(r==="uninstalling"){if(pe(a)!==i)return;ea.set(i,{state:"installing",phase:"uninstalling",percent:0,store:"epic",downloadedMiB:0,totalMiB:0,speedMiB:0,eta:""});OL(a,i,ea.get(i));var s=a.querySelector("[data-taiga-install]");if(s){s.style.pointerEvents="none";var lb=s.querySelector("[data-taiga-progress] > div");lb&&(lb.textContent=(o&&o.label)||"Uninstalling…")}}else{var f=a.querySelector(\'[data-luma-uninstalling]\');if(f){var h=f.getAttribute("data-luma-uninstalling-html");h!=null&&(f.innerHTML=h),f.removeAttribute("data-luma-uninstalling"),f.removeAttribute("data-luma-uninstalling-html"),f.style.opacity="",f.style.pointerEvents=""}Wf(a),ic.delete(i),ea.delete(i),qL().then(()=>Yf(!0))}}catch(_){}};',
+  },
+  {
+    // Install button colour/size (measured live, no theme): the copied
+    // neighbour is the hidden native PLAY section, whose container carries
+    // the Green variant — that made our INSTALL green like Play. Native
+    // INSTALL has no Green (blue gradient) and is 164x46 (container
+    // min-width 164px, label 20px). Drop Green + its hash class, drop the
+    // forced 52px height, and give the main button the native 164px width
+    // (the chevron menu segment stays after it).
+    name: 'install button drop green variant',
+    find: 'for(const c of nc.classList)o.classList.add(c);',
+    replace: 'for(const c of nc.classList)if(c!=="Green"&&c!=="_3cI5TXsFX3bvpR-7EBOtxq")o.classList.add(c);',
+  },
+  {
+    name: 'install button native height',
+    find: 'o.style.cssText="display:flex;align-items:stretch;height:52px;overflow:hidden;"',
+    replace: 'o.style.cssText="display:flex;align-items:stretch;overflow:hidden;"',
+  },
+  {
+    name: 'install button native width',
+    find: 't.style.cssText="display:flex;align-items:center;gap:0;cursor:pointer;"',
+    replace: 't.style.cssText="display:flex;align-items:center;gap:0;cursor:pointer;min-width:164px;"',
+  },
+  {
+    // Install modal wrapper: TN hardcoded 684px; Steam's own dialog is
+    // 548px wide (500px inner + 24px padding each side, measured live).
+    name: 'install modal native width',
+    find: 'width:684px;max-width:92vw',
+    replace: 'width:548px;max-width:92vw',
+  },
+  {
+    // TN fallback sheet sizes vs native (measured live in Steam's own
+    // InstallRequestModal): header 22px/no underline, app row padding
+    // 8px, cover 88x40, name 16px, size 12px.
+    name: 'install modal sheet header size',
+    find: '[data-taiga-modal] .DialogHeader{font-size:28px;font-weight:700;color:#fff;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.12)}',
+    replace: '[data-taiga-modal] .DialogHeader{font-size:22px;font-weight:700;color:#fff;padding-bottom:0;border-bottom:none}',
+  },
+  {
+    name: 'install modal sheet app row',
+    find: '[data-taiga-modal] ._3MJEANCb5PkduXTSJ6o3bq{display:flex;align-items:center;gap:20px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.12)}',
+    replace: '[data-taiga-modal] ._3MJEANCb5PkduXTSJ6o3bq{display:flex;align-items:center;gap:20px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.12)}',
+  },
+  {
+    name: 'install modal sheet cover size',
+    find: '[data-taiga-modal] ._3MJEANCb5PkduXTSJ6o3bq img{height:50px;display:block}',
+    replace: '[data-taiga-modal] ._3MJEANCb5PkduXTSJ6o3bq img{height:40px;display:block}',
+  },
+  {
+    name: 'install modal sheet app name size',
+    find: '[data-taiga-modal] ._1_JaK7j-59AgDKQOOOJVBA{flex:1;font-size:20px;color:#dcdedf}',
+    replace: '[data-taiga-modal] ._1_JaK7j-59AgDKQOOOJVBA{flex:1;font-size:16px;color:#dcdedf}',
+  },
+  {
+    name: 'install modal sheet app size font',
+    find: '[data-taiga-modal] .I_nktXyVJHrZEc6dPTTnU{font-weight:700;font-size:14px}',
+    replace: '[data-taiga-modal] .I_nktXyVJHrZEc6dPTTnU{font-weight:700;font-size:12px}',
+  },
+  {
+    // Shortcuts row: native is a tight flex row (gap 12, margin-top 12,
+    // no vertical padding); TN padded it 18/26 and gapped 26.
+    name: 'install modal sheet shortcuts row',
+    find: '[data-taiga-modal] ._27EB_QZeH3i0zloLWPdw84{display:flex;gap:26px;padding:18px 0 26px}',
+    replace: '[data-taiga-modal] ._27EB_QZeH3i0zloLWPdw84{display:flex;gap:12px;padding:0;margin-top:12px}',
+  },
+  {
+    name: 'install modal sheet checkbox label size',
+    find: '[data-taiga-modal] .DialogCheckbox_Container{display:flex;align-items:center;gap:12px;cursor:pointer;font-size:16px}',
+    replace: '[data-taiga-modal] .DialogCheckbox_Container{display:flex;align-items:center;gap:12px;cursor:pointer;font-size:13px}',
+  },
+  {
+    name: 'install modal sheet checkbox size',
+    find: '[data-taiga-modal] .DialogCheckbox{width:26px;height:26px;background:#1d2128;border-radius:2px;display:flex;align-items:center;justify-content:center}[data-taiga-modal] .DialogCheckbox svg{width:22px;height:22px}',
+    replace: '[data-taiga-modal] .DialogCheckbox{width:22px;height:22px;background:#1d2128;border-radius:2px;display:flex;align-items:center;justify-content:center}[data-taiga-modal] .DialogCheckbox svg{width:18px;height:18px}',
+  },
+  {
+    name: 'install modal sheet folder header font',
+    find: '[data-taiga-modal] .NtxG7ioEuQKxrtXEy57H5{display:flex;align-items:center;justify-content:space-between;text-transform:uppercase;font-weight:700;font-size:14px;margin-bottom:8px}',
+    replace: '[data-taiga-modal] .NtxG7ioEuQKxrtXEy57H5{display:flex;align-items:center;justify-content:space-between;text-transform:uppercase;font-weight:700;font-size:12px;margin-bottom:8px}',
+  },
+  {
+    name: 'install modal sheet gear button size',
+    find: '[data-taiga-modal] .DialogButton._2pnPQKKjSPKgzPwlaXMqu_{min-width:0;width:38px;height:38px;padding:0;border:none;background:#3d4450;color:#fff;cursor:pointer}[data-taiga-modal] ._2pnPQKKjSPKgzPwlaXMqu_ svg{width:22px;height:22px}',
+    replace: '[data-taiga-modal] .DialogButton._2pnPQKKjSPKgzPwlaXMqu_{min-width:0;width:30px;height:30px;padding:0;border:none;background:#3d4450;color:#fff;cursor:pointer}[data-taiga-modal] ._2pnPQKKjSPKgzPwlaXMqu_ svg{width:20px;height:24px}',
+  },
+  {
+    // Footer: native buttons sit 6px below the body (DialogFooter
+    // margin-top) with a 14px gap; TN pushed them down 40px.
+    name: 'install modal sheet footer spacing',
+    find: '[data-taiga-modal] .DialogTwoColLayout{display:flex;gap:18px;justify-content:flex-end;margin-top:40px}',
+    replace: '[data-taiga-modal] .DialogFooter{margin-top:6px}[data-taiga-modal] .DialogTwoColLayout{display:flex;gap:14px;justify-content:flex-end;margin-top:0}',
   },
 ];
 

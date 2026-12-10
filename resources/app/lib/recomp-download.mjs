@@ -625,6 +625,7 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
           game: app.game || '',
           version: (info.tag || '').replace(/^v/i, '') || app.version || '',
           dir: job.dir,
+          root: target,
           exe: job.exe,
           exes: job.exes.map((e) => e.path),
           asset: info.asset.name,
@@ -681,15 +682,67 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
     return publicJob(job);
   }
 
+  // The folder uninstall must delete: the install target
+  // (<installRoot>/<appId>), NOT dirname(exe). Many ZIPs carry the exe in an
+  // inner subfolder (e.g. <inner>\bin\game.exe), and deleting only that
+  // subfolder left the rest of the build on disk while reporting success.
+  // New records store the target as `root`; legacy records derive it by
+  // walking up from the exe/dir to the ancestor named after the appId
+  // (the same sanitized name the target folder was created with).
+  function targetRootFor(record) {
+    if (!record) return '';
+    if (record.root) return path.resolve(record.root);
+    const appId = String(record.appId || '').replace(/[^\w.-]+/g, '_');
+    const starts = [record.exe ? path.dirname(record.exe) : '', record.dir || ''].filter(Boolean);
+    for (const start of starts) {
+      let cur = path.resolve(start);
+      for (let i = 0; i < 8; i++) {
+        if (appId && path.basename(cur) === appId) return cur;
+        const parent = path.dirname(cur);
+        if (parent === cur) break;
+        cur = parent;
+      }
+    }
+    return record.dir ? path.resolve(record.dir) : '';
+  }
+
+  // The user repointed the game's exe (Dante edit) to another executable
+  // inside the same install folder: keep the record (repo/build identity,
+  // tag, target root) and only move exe/dir to the new entry point.
+  function repoint(appId, exe) {
+    const record = state.installed[appId];
+    if (!record || !exe) return false;
+    const full = path.resolve(String(exe));
+    const target = targetRootFor(record);
+    try {
+      const rel = path.relative(target, full);
+      if (!rel || path.isAbsolute(rel) || rel.startsWith('..')) return false;
+    } catch { return false; }
+    if (String(record.exe || '').toLowerCase() === full.toLowerCase()) return true;
+    record.exe = full;
+    record.dir = path.dirname(full);
+    record.exes = [full, ...(record.exes || []).filter((e) => String(e).toLowerCase() !== full.toLowerCase())];
+    persist();
+    log('recomp: ' + appId + ' exe recadastrado em ' + full);
+    return true;
+  }
+
   function uninstall(appId) {
     const record = state.installed[appId];
     if (!record) return { removed: false };
-    const bases = [path.resolve(root()), path.resolve(defaultRoot()), ...(record.dir ? [path.dirname(path.resolve(record.dir))] : [])];
-    const dirs = [record.dir, path.dirname(record.exe || '')].filter(Boolean).map((d) => path.resolve(d));
+    const target = targetRootFor(record);
+    const dirs = [...new Set([target, record.dir, record.exe ? path.dirname(record.exe) : ''].filter(Boolean).map((d) => path.resolve(d)))];
+    const bases = [path.resolve(root()), path.resolve(defaultRoot()), ...dirs.map((d) => path.dirname(d))];
+    let lastErr = '';
     for (const dir of dirs) {
+      if (dir === path.resolve(root()) || dir === path.resolve(defaultRoot())) continue;
+      if (path.parse(dir).root === dir) continue;
       if (!bases.some((base) => dir !== base && dir.startsWith(base + path.sep))) continue;
-      fs.rmSync(dir, { recursive: true, force: true });
+      try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 300 }); } catch (e) { lastErr = String(e?.message || e); }
     }
+    // Locked files (game still running): keep the record so the uninstall
+    // option stays available and the user can retry after closing the game.
+    if (target && fs.existsSync(target)) return { removed: false, error: 'Arquivos em uso: ' + target + (lastErr ? ' (' + lastErr + ')' : '') };
     delete state.installed[appId];
     persist();
     return { removed: true };
@@ -716,6 +769,8 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
     cancel,
     pause,
     uninstall,
+    repoint,
+    targetRootFor,
     installed,
     job: (appId) => (jobs.has(appId) ? publicJob(jobs.get(appId)) : null),
     state() {
