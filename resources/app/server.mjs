@@ -1159,7 +1159,7 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
 if(req.method==='GET'&&route==='/api/recomp-catalog'){
  const force=url.searchParams.get('refresh')==='1';
  try{await recomp.ensure(force);}catch(e){return send({error:'Catálogo Recomp indisponível: '+e.message},502);}
- return send(recomp.browse({q:url.searchParams.get('q')||'',origin:url.searchParams.get('origin')||'',limit:Number(url.searchParams.get('limit'))||60,offset:Number(url.searchParams.get('offset'))||0})||{total:0,apps:[],origins:[]});
+ return send(recomp.browse({q:url.searchParams.get('q')||'',origin:url.searchParams.get('origin')||'',limit:Number(url.searchParams.get('limit'))||60,offset:Number(url.searchParams.get('offset'))||0,soon:url.searchParams.get('soon')==='1'})||{total:0,apps:[],origins:[]});
 }
 if(req.method==='GET'&&route==='/api/recomp-status')return send(recomp.status()||{apps:0});
 // Builds Recomp: release do GitHub sob demanda, download em segundo plano.

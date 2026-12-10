@@ -178,13 +178,14 @@ export function createRecomp({ dataDir, log = () => {} }) {
   }
 
   // Cards are games; each card keeps every known version of that game.
-  function browse({ q = '', origin = '', limit = 60, offset = 0 } = {}) {
+  function browse({ q = '', origin = '', limit = 60, offset = 0, soon = false } = {}) {
     const bundle = readDisk();
     if (!bundle) return null;
     const needle = normTitle(q);
     const scoped = origin ? bundle.apps.filter((a) => a.origin === origin) : bundle.apps;
     let groups = buildGroups(scoped);
     if (needle) groups = groups.filter((g) => g.versions.some((a) => searchable(a).includes(needle)));
+    if (soon) groups = groups.filter((g) => g.soon);
     groups.sort((a, b) => b.downloads - a.downloads || a.name.localeCompare(b.name));
     const from = Math.max(0, Number(offset) || 0);
     const size = Math.min(120, Math.max(1, Number(limit) || 60));
