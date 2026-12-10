@@ -74,15 +74,51 @@ export function releaseNotesHtml(md, limit = 6000) {
       .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
       .replace(/(^|[\s(])(https:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>');
   const out = [];
-  let list = false;
+  let list = '';
   const closeList = () => {
     if (list) {
-      out.push('</ul>');
-      list = false;
+      out.push(list === 'ol' ? '</ol>' : '</ul>');
+      list = '';
     }
+  };
+  let inCode = false, codeBuf = [], tableRows = null, quoteBuf = null;
+  const flushTable = () => {
+    if (!tableRows || !tableRows.length) return;
+    const cols = Math.max(...tableRows.map((r) => r.length));
+    const cell = (tag, txt) => '<' + tag + '>' + inline(txt || '') + '</' + tag + '>';
+    let html = '<table>';
+    tableRows.forEach((row, i) => {
+      html += '<tr>' + Array.from({ length: cols }, (_, c) => cell(i === 0 ? 'th' : 'td', row[c] || '')).join('') + '</tr>';
+    });
+    out.push(html + '</table>');
+    tableRows = null;
+  };
+  const flushQuote = () => {
+    if (quoteBuf && quoteBuf.length) out.push('<blockquote><p>' + inline(quoteBuf.join(' ')) + '</p></blockquote>');
+    quoteBuf = null;
   };
   for (const raw of String(md || '').split(/\r?\n/)) {
     const line = raw.trim();
+    if (/^```/.test(line)) {
+      if (inCode) { out.push('<pre><code>' + esc(codeBuf.join('\n')) + '</code></pre>'); codeBuf = []; inCode = false; }
+      else { closeList(); flushTable(); flushQuote(); inCode = true; }
+      continue;
+    }
+    if (inCode) { codeBuf.push(raw); continue; }
+    if (/^\|.*\|$/.test(line)) {
+      closeList(); flushQuote();
+      const cells = line.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+      if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue;
+      (tableRows || (tableRows = [])).push(cells);
+      continue;
+    }
+    flushTable();
+    if (/^>/.test(line)) {
+      closeList();
+      (quoteBuf || (quoteBuf = [])).push(line.replace(/^>\s?/, ''));
+      continue;
+    }
+    flushQuote();
     if (!line) {
       closeList();
       continue;
@@ -103,17 +139,29 @@ export function releaseNotesHtml(md, limit = 6000) {
       continue;
     }
     if (/^[-*+]\s+/.test(clean)) {
-      if (!list) {
+      if (list !== 'ul') {
+        closeList();
         out.push('<ul>');
-        list = true;
+        list = 'ul';
       }
       out.push('<li>' + inline(clean.replace(/^[-*+]\s+/, '')) + '</li>');
+      continue;
+    }
+    if (/^\d+[.)]\s+/.test(clean)) {
+      if (list !== 'ol') {
+        closeList();
+        out.push('<ol>');
+        list = 'ol';
+      }
+      out.push('<li>' + inline(clean.replace(/^\d+[.)]\s+/, '')) + '</li>');
       continue;
     }
     closeList();
     out.push('<p>' + inline(clean) + '</p>');
   }
   closeList();
+  flushTable();
+  flushQuote();
   return out.join('').slice(0, limit);
 }
 

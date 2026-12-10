@@ -87,7 +87,7 @@ export function buildGroups(apps) {
 }
 
 function searchable(app) {
-  return normTitle([app.name, app.game, app.author, (app.tags || []).join(' ')].join(' '));
+  return normTitle([app.name, app.game, app.author, app.genre || '', (app.tags || []).join(' '), (app.features || []).join(' ')].join(' '));
 }
 
 export function createRecomp({ dataDir, log = () => {} }) {

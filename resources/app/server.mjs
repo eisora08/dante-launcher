@@ -29,7 +29,7 @@ import {RALogWatcher,raLogCandidates} from './lib/ra-log.mjs';
 import {externalResults,externalPreview} from './lib/external.mjs';
 import {reconcile,inventoryCandidates,duplicateOf,portTwinOf} from './lib/reconcile.mjs';
 import {createRecomp} from './lib/recomp.mjs';
-import {createRecompDownloads} from './lib/recomp-download.mjs';
+import {createRecompDownloads,releaseNotesHtml} from './lib/recomp-download.mjs';
 import {createLuaGames} from './lib/lua-games.mjs';
 import {createPlugins} from './lib/plugins.mjs';
 import {createThemes} from './lib/themes.mjs';
@@ -126,6 +126,7 @@ export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,l
 const recomp=createRecomp({dataDir,log:m=>nglNote('[recomp] '+m)});
 // Builds Recomp: release do GitHub, download streaming e extração ZIP.
 const recompDownloads=createRecompDownloads({dataDir,recomp,log:m=>nglNote('[recomp] '+m)});
+const recompReadmeCache=new Map();
 // Add-to-library job for installed recomp builds (Store page Install flow):
 // imports the exe into the collection, applies the catalog identity/art and
 // syncs the Steam shortcut. Runs in background like the download job.
@@ -144,7 +145,7 @@ async function runRecompAdd(appId){
    g=(r.addedIds[0]?getGame(r.addedIds[0]):null)||db.games.find(x=>!x.demo&&String(x.path||'').toLowerCase()===String(record.exe).toLowerCase());
    if(!g)throw Error(r.errors?.[0]?.message||'Falha ao importar o executável.');
   }
-  g.title=String(app.name||app.game||g.title).slice(0,200);g.profile='pc';g.needsReview=false;
+  g.title=String(app.game||app.name||g.title).slice(0,200);g.profile='pc';g.needsReview=false;
   g.platformName=PROFILES.pc?.platform||g.platformName;g.platformKey='pc';
   if(record.dir)g.gameRoot=record.dir;
   if(app.cover&&!g.art?.cover){try{g.art={...(g.art||{}),cover:await providers.image(app.cover)};}catch{}}
@@ -208,8 +209,8 @@ async function addRecompToLibrary(appId){
  const record=recompDownloads.installed().find(r=>r.appId===appId);
  if(record?.exe&&isFile(record.exe)){startRecompAdd(appId);return {mode:'import',gameId:'',title:app.game||app.name||''};}
  let g=db.games.find(x=>!x.demo&&x.store?.name==='recomp'&&String(x.store?.id)===appId);
- if(g){let changed=false;if(g.hidden){g.hidden=false;changed=true;}const want=String(app.name||app.game||g.title).slice(0,200);if(want&&g.title!==want){g.title=want;changed=true;}if(!g.storeImages?.cover)g.storeImages={cover:app.cover||'',wide:app.hero||'',hero:app.hero||'',logo:app.logo||''};g.metadata=g.metadata||{};if(!g.metadata.summary&&app.blurb){g.metadata.summary=app.blurb;changed=true;}if(!g.metadata.genre&&app.genre){g.metadata.genre=app.genre;changed=true;}const needArt=!g.art?.cover;if(needArt||changed){persist();(async()=>{try{await quickStoreArt(g);}catch{}try{await providers.completeMissing?.(g);}catch{}persist();try{await sync([g.id],{});}catch{}try{injector?.reload().catch(()=>{});}catch{}})().catch(()=>{});}return {mode:'store',gameId:g.id,title:g.title,already:true};}
- const key='recomp:'+appId,title=String(app.name||app.game||appId).slice(0,200);
+ if(g){let changed=false;if(g.hidden){g.hidden=false;changed=true;}const want=String(app.game||app.name||g.title).slice(0,200);if(want&&g.title!==want){g.title=want;changed=true;}if(!g.storeImages?.cover)g.storeImages={cover:app.cover||'',wide:app.hero||'',hero:app.hero||'',logo:app.logo||''};g.metadata=g.metadata||{};if(!g.metadata.summary&&app.blurb){g.metadata.summary=app.blurb;changed=true;}if(!g.metadata.genre&&app.genre){g.metadata.genre=app.genre;changed=true;}const needArt=!g.art?.cover;if(needArt||changed){persist();(async()=>{try{await quickStoreArt(g);}catch{}try{await providers.completeMissing?.(g);}catch{}persist();try{await sync([g.id],{});}catch{}try{injector?.reload().catch(()=>{});}catch{}})().catch(()=>{});}return {mode:'store',gameId:g.id,title:g.title,already:true};}
+ const key='recomp:'+appId,title=String(app.game||app.name||appId).slice(0,200);
  g={id:digest('store-'+key).slice(0,20),path:path.join(dataDir,'not-installed',digest(key).slice(0,16)+'.exe'),title,fileTitle:title,internalTitle:title,identitySource:'Recomp',bytes:0,mtime:0,sizeBasis:null,profile:'store',profileLocked:true,platformName:PROFILES.store.platform,platformKey:'pc',platformSource:'store',discId:'',serial:'',revision:null,region:[],languages:[],discNumber:null,needsReview:false,art:{},bindings:{},metadata:{summary:app.blurb||'',...(app.genre?{genre:app.genre}:{})},addedAt:new Date().toISOString(),notInstalled:true,store:{name:'recomp',label:'Recomp',id:appId,diskBytes:parseSizeBytes(app.size)},storeImages:{cover:app.cover||'',wide:app.hero||'',hero:app.hero||'',logo:app.logo||''}};
  db.games.push(g);persist();
  (async()=>{try{await quickStoreArt(g);}catch{}persist();try{await autoAddToSteam([g.id]);}catch{}try{await autoSteamLink(g);}catch{}try{await providers.completeMissing?.(g);}catch{}persist();try{await sync([g.id],{});}catch{}try{injector?.reload().catch(()=>{});}catch{}try{achievementManager.get(g,{quiet:true}).catch(()=>{});}catch{}})().catch(()=>{});
@@ -1167,17 +1168,54 @@ if(req.method==='GET'&&route==='/api/dante-recomp-state'){
  for(const item of st.installed){
   item.missing=!item.exe||!isFile(item.exe);
   const g=db.games.find(x=>!x.demo&&(String(x.path||'').toLowerCase()===String(item.exe||'').toLowerCase()||String(x.gameRoot||'').toLowerCase()===String(item.dir||'').toLowerCase()));
-  if(g){item.gameId=g.id;item.title=g.title;item.inSteam=!!g.bindings?.[config.account];}
+  if(g){item.gameId=g.id;item.title=g.title;item.inSteam=!!g.bindings?.[config.account];item.steamAppId=Number(g.bindings?.[config.account])||0;}
   // Catalog fields (cover, origin, canonical name) for the installed cards.
   const app=recomp.find(item.appId);
   if(app){item.game=item.game||app.game||'';item.origin=app.origin||'';item.cover=app.cover||'';item.hero=app.hero||'';item.repo=app.repo||'';}
  }
  st.library={};
-  for(const g of db.games){if(g.store?.name==='recomp'&&g.store.id)st.library[g.store.id]={gameId:g.id,title:g.title,notInstalled:!!g.notInstalled};}
+  for(const g of db.games){if(g.store?.name==='recomp'&&g.store.id)st.library[g.store.id]={gameId:g.id,title:g.title,notInstalled:!!g.notInstalled,steamAppId:Number(g.bindings?.[config.account])||0};}
   return send(st);
 }
 if(req.method==='GET'&&route==='/api/dante-recomp-job')return send(recompDownloads.job(String(url.searchParams.get('id')||''))||{});
 if(req.method==='GET'&&route==='/api/dante-recomp-addstatus')return send(recompAddJobs.get(String(url.searchParams.get('id')||''))||{status:'idle'});
+if(req.method==='GET'&&route==='/api/dante-recomp-history'){
+ const app=recomp.find(String(url.searchParams.get('id')||''));if(!app||!app.repo)return send({error:'Build Recomp não encontrada.'},404);
+ try{return send({appId:app.id,repo:app.repo,releases:await recompDownloads.history(app,8)});}catch(e){return send({error:e.message},502);}
+}
+if(req.method==='GET'&&route==='/api/dante-recomp-readme'){
+ const app=recomp.find(String(url.searchParams.get('id')||''));if(!app||!app.repo)return send({error:'Build Recomp não encontrada.'},404);
+ const hit=recompReadmeCache.get(app.repo);
+ if(hit&&Date.now()-hit.at<3600000)return send({appId:app.id,repo:app.repo,branch:hit.branch,html:hit.html,text:hit.text});
+ try{
+  let branch='main';
+  try{const meta=await (await fetch('https://api.github.com/repos/'+app.repo,{headers:{'User-Agent':'DanteLauncher/1.0',Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(15000)})).json();if(meta.default_branch)branch=meta.default_branch;}catch{}
+  let text='';
+  for(const name of ['README.md','readme.md','Readme.md']){
+   const res=await fetch('https://raw.githubusercontent.com/'+app.repo+'/'+branch+'/'+name,{headers:{'User-Agent':'DanteLauncher/1.0'},signal:AbortSignal.timeout(20000)});
+   if(res.ok){text=await res.text();break;}
+  }
+  if(!text)return send({error:'README não encontrado.'},404);
+  if(text.length>300000)text=text.slice(0,300000);
+  const html=releaseNotesHtml(text,60000);
+  recompReadmeCache.set(app.repo,{at:Date.now(),branch,html,text});
+  return send({appId:app.id,repo:app.repo,branch,html,text});
+ }catch(e){return send({error:e.message},502);}
+}
+if(req.method==='GET'&&route==='/api/dante-recomp-media'){
+ const app=recomp.find(String(url.searchParams.get('id')||''));if(!app)return send({error:'Build Recomp não encontrada.'},404);
+ const title=String(app.game||app.name||'');
+ try{
+  const found=await providers.candidates(title,{onlyIGDB:true,allPlatforms:true});
+  const items=Array.isArray(found.igdb)?found.igdb:[];
+  const exact=items.filter(x=>titleKey(x.name)===titleKey(title)||(x.alternative_names||[]).some(a=>titleKey(a.name)===titleKey(title)));
+  const pool=exact.length?exact:items;
+  const pick=pool.find(x=>(x.screenshots||[]).length)||null;
+  const shots=pick?(pick.screenshots||[]):[];
+  const images=shots.filter(s=>s.url&&(!s.width||!s.height||s.width>s.height)).slice(0,8).map(s=>{const raw=s.url;return (raw.startsWith('//')?'https:'+raw:raw).replace('/t_thumb/','/t_screenshot_big/');});
+  return send({appId:app.id,title,igdbName:pick?pick.name:'',images});
+ }catch(e){return send({error:e.message,images:[]},502);}
+}
 // Update das builds instaladas: compara a tag gravada com a última release do
 // GitHub (cache de 6 h + ETag). Não bloqueia /api/state e tolera falhas.
 if(req.method==='POST'&&route==='/api/dante-recomp-updates'){
@@ -1780,6 +1818,22 @@ if(startInjector){setTimeout(()=>coverSweep().catch(()=>{}),15000).unref?.();con
  if(startInjector){setTimeout(()=>retranslate().catch(()=>{}),25000).unref?.();const rt2=setInterval(()=>retranslate().catch(()=>{}),2*3600000);rt2.unref?.();}
  if(startInjector&&config.shortcutFolder){watchShortcutFolder();setTimeout(()=>syncShortcutFolder().catch(()=>{}),8000).unref?.();}
  if(startInjector){const ppTimer=setInterval(()=>{if(!closed)publicProfile.refresh().catch(()=>{});},300000);ppTimer.unref?.();setTimeout(()=>publicProfile.refresh().catch(()=>{}),20000).unref?.();server.on('close',()=>clearInterval(ppTimer));}
+ // Títulos Recomp: o cadastro guarda o nome do jogo real (app.game), não o do
+ // build (app.name). Migra quem foi salvo com o nome do build.
+ try{
+  const renamed=[];
+  for(const g of db.games){
+   if(g.demo||g.store?.name!=='recomp'||!g.store.id)continue;
+   const app=recomp.find(String(g.store.id));
+   if(app?.game&&app.name&&g.title===app.name&&String(app.game)!==app.name){
+    const old=g.title;g.title=String(app.game).slice(0,200);
+    if(g.fileTitle===old)g.fileTitle=g.title;
+    if(g.internalTitle===old)g.internalTitle=g.title;
+    renamed.push(g);
+   }
+  }
+  if(renamed.length){persist();nglNote('Recomp: '+renamed.length+' jogo(s) renomeado(s) para o título real.');try{sync(renamed.map(g=>g.id),{});}catch{}try{injector?.reload().catch(()=>{});}catch{}}
+ }catch{}
  return {server,dataDir,injector,nglLog,nglBackend,getLanguage:()=>config.language||sysLang,startWithWindows:()=>config.preferences?.startWithWindows!==false,findPorts:()=>findPortsNearConsoleGames()};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
