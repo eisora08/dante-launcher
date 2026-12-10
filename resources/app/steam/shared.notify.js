@@ -1,7 +1,7 @@
-/* Taiga Launcher, notificação nativa de conquista no contexto principal da Steam (SharedJSContext).
+/* Dante Launcher, notificação nativa de conquista no contexto principal da Steam (SharedJSContext).
    Mesma técnica do NativeGameLink for Steam (MIT): monta a mensagem protobuf CClientNotificationAchievement
    encontrada no webpack da Steam e entrega ao NotificationStore como uma notificação de conquista (tipo 5),
-   com o som padrão. Se a Steam mudar e algo não for encontrado, devolve false e o Taiga Launcher usa a
+   com o som padrão. Se a Steam mudar e algo não for encontrado, devolve false e o Dante Launcher usa a
    notificação própria da página. */
 (()=>{
  'use strict';

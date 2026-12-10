@@ -1,8 +1,8 @@
-/* Taiga Launcher, host do NativeGameLink dentro da Steam (contexto SharedJSContext).
+/* Dante Launcher, host do NativeGameLink dentro da Steam (contexto SharedJSContext).
  * Faz o papel do Millennium para o frontend do NativeGameLink for Steam (MIT): oferece a mesma API
  * "@steambrew/client" (módulos webpack da Steam, findSP, ganchos de janela, callable) e liga as chamadas
- * ao backend do Taiga Launcher por um binding do DevTools (Runtime.addBinding), sem porta, CORS ou token.
- * Implementação própria do Taiga Launcher; a interface segue o que o NativeGameLink espera. */
+ * ao backend do Dante Launcher por um binding do DevTools (Runtime.addBinding), sem porta, CORS ou token.
+ * Implementação própria do Dante Launcher; a interface segue o que o NativeGameLink espera. */
 (function () {
  'use strict';
  if (window.__TAIGA_NGL_HOST__ && window.__TAIGA_NGL_HOST__.version >= 2) return;
@@ -11,17 +11,17 @@
  const bridgeReady = () => typeof window.__taiga_ffi__ === 'function';
  window.__taiga_ffi_resolve__ = function (id, ok, payload) {
   const p = pending.get(id); if (!p) return; pending.delete(id); clearTimeout(p.timer);
-  ok ? p.resolve(payload) : p.reject(new Error(String(payload || 'Taiga Launcher backend error')));
+  ok ? p.resolve(payload) : p.reject(new Error(String(payload || 'Dante Launcher backend error')));
  };
  function waitBridge(timeout) {
   if (bridgeReady()) return Promise.resolve();
-  return new Promise((resolve, reject) => { const start = Date.now(); const tick = () => { if (bridgeReady()) resolve(); else if (Date.now() - start > timeout) reject(new Error('Taiga Launcher bridge unavailable')); else setTimeout(tick, 100); }; tick(); });
+  return new Promise((resolve, reject) => { const start = Date.now(); const tick = () => { if (bridgeReady()) resolve(); else if (Date.now() - start > timeout) reject(new Error('Dante Launcher bridge unavailable')); else setTimeout(tick, 100); }; tick(); });
  }
  // Igual ao Millennium: a promessa resolve com o texto JSON da resposta do backend.
  function callServer(method, kwargs) {
   return waitBridge(15000).then(() => new Promise((resolve, reject) => {
    const id = nextId++;
-   const timer = setTimeout(() => { if (pending.delete(id)) reject(new Error('Taiga Launcher backend timeout: ' + method)); }, 90000);
+   const timer = setTimeout(() => { if (pending.delete(id)) reject(new Error('Dante Launcher backend timeout: ' + method)); }, 90000);
    pending.set(id, {resolve, reject, timer});
    try { window.__taiga_ffi__(JSON.stringify({id, method: String(method), args: kwargs && typeof kwargs === 'object' ? kwargs : {}})); }
    catch (e) { pending.delete(id); clearTimeout(timer); reject(e); }

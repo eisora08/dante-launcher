@@ -104,9 +104,9 @@
    bindOpen(activity);for(const b of activity.querySelectorAll('[data-recomp-update]'))b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();updateRecomp(b);});notice.before(activity);notice.style.display='none';
   }
  }
- // ===== Página do jogo no modelo do NativeGameLink for Steam (MIT), adaptada ao Taiga Launcher =====
+ // ===== Página do jogo no modelo do NativeGameLink for Steam (MIT), adaptada ao Dante Launcher =====
  // Barra lateral: resumo de conquistas (destaques, desbloqueadas, bloqueadas, ver todas).
- // Coluna principal: Atividade (notícias da Steam + sessões, conquistas e cadastro do Taiga Launcher),
+ // Coluna principal: Atividade (notícias da Steam + sessões, conquistas e cadastro do Dante Launcher),
  // Conteúdo da comunidade (só jogos vinculados a um AppID da Steam) ou Capturas e artes (emuladores).
  let newsData=null,newsFor='',newsLoading=false,recompData=null,recompFor='',recompLoading=false,communityData=null,communityFor='',communityLoading=false,communitySection=null;
  const steamAppId=g=>Number(g.steamAppId||g.steamLink?.appId||g.metadataSteamAppId||0)||null;

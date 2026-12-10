@@ -1,5 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';import {retroArchCoreFor} from './retroarch.mjs';
-// Profiles retain the identifiers used by existing Taiga Launcher installations.
+// Profiles retain the identifiers used by existing Dante Launcher installations.
 export const EMULATORS={
  psp:{name:'PPSSPP',platform:'PlayStation Portable',platforms:['PlayStation Portable'],files:['PPSSPPWindows64.exe','PPSSPPWindows.exe','PPSSPPWindowsARM64.exe'],extensions:['iso','cso','pbp','chd'],args:'"{game}"',fullscreenArgs:'"{game}" --pause-menu-exit --fullscreen',achievements:'retroachievements'},
  ps2:{name:'PCSX2',platform:'PlayStation 2',platforms:['PlayStation 2'],files:['pcsx2-qt.exe','pcsx2-qtx64-avx2.exe','pcsx2-qtx64.exe','pcsx2.exe','pcsx2x64.exe','pcsx2x64-avx2.exe'],extensions:['iso','chd','cue','bin','cso','m3u'],args:'-batch "{game}"',fullscreenArgs:'-batch -fullscreen -- "{game}"',achievements:'retroachievements'},

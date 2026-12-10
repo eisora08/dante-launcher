@@ -1,4 +1,4 @@
-/* Taiga Launcher, adiciona, atualiza ou remove um atalho com a Steam aberta (SharedJSContext), sem reiniciar.
+/* Dante Launcher, adiciona, atualiza ou remove um atalho com a Steam aberta (SharedJSContext), sem reiniciar.
    Mesmas funções do cliente da Steam usadas pela própria janela "Adicionar um jogo não Steam" e por plugins
    do Millennium/Decky: SteamClient.Apps.AddShortcut, SetShortcut*, SetCustomArtworkForApp e a coleção do usuário.
    Recebe um item por vez e devolve JSON {ok, appid} ou {ok:false, error}. */
@@ -8,15 +8,15 @@
  const overview = id => { try { return window.appStore && window.appStore.GetAppOverviewByAppID(Number(id) >>> 0) || null; } catch (e) { return null; } };
  const wait = ms => new Promise(r => setTimeout(r, ms));
  const call = async (fn, ...args) => { if (typeof apps[fn] !== 'function') return false; try { await Promise.resolve(apps[fn](...args)); return true; } catch (e) { return false; } };
- // collectionName: o nome da coleção principal ("Taiga Launcher") ou uma lista; os outros nomes são as coleções por
+ // collectionName: o nome da coleção principal ("Dante Launcher") ou uma lista; os outros nomes são as coleções por
  // loja ("Epic Games", "Xbox"...), criadas quando ainda não existem.
  const collectionNames = (Array.isArray(collectionName) ? collectionName : [collectionName]).filter(Boolean);
  async function collectionNamed(name) {
   const cs = window.collectionStore; if (!name || !cs) return null;
   try {
-   const main = name === 'Taiga Launcher';
+   const main = name === 'Dante Launcher';
    let col = main ? ((typeof cs.GetCollection === 'function' && (cs.GetCollection('taiga-steamtaiga') || cs.GetCollection('uc-taiga-steamtaiga'))) || null) : null;
-   // "SteamTaiga" era o nome antigo da coleção (antes de o programa virar Taiga Launcher).
+   // "SteamTaiga" era o nome antigo da coleção (antes de o programa virar Dante Launcher).
    const names = main ? [name, 'SteamTaiga'] : [name];
    if (!col) col = Array.from(cs.userCollections || []).find(c => c && !c.bIsDynamic && (names.includes(c.displayName) || names.includes(c.m_strName))) || null;
    if (!col && typeof cs.NewUnsavedCollection === 'function') { col = cs.NewUnsavedCollection(name, undefined, []); if (col && typeof col.Save === 'function') await col.Save(); }
@@ -38,7 +38,7 @@
   }
   let appid = item.appid && overview(item.appid) ? Number(item.appid) >>> 0 : 0, created = false;
   // Nunca cria um segundo atalho para o mesmo jogo: um atalho não Steam com o mesmo nome, que não pertence a
-  // outro jogo do Taiga Launcher, é reaproveitado (ex.: a chamada anterior criou o atalho mas a resposta se perdeu).
+  // outro jogo do Dante Launcher, é reaproveitado (ex.: a chamada anterior criou o atalho mas a resposta se perdeu).
   if (!appid) {
    try {
     const taken = new Set((item.taken || []).map(n => Number(n) >>> 0));

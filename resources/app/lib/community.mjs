@@ -1,4 +1,4 @@
-// Dados dos jogos do Taiga Launcher para as páginas do perfil na Comunidade Steam (Jogos, Recém-jogados, Concluídos e
+// Dados dos jogos do Dante Launcher para as páginas do perfil na Comunidade Steam (Jogos, Recém-jogados, Concluídos e
 // Conquistas). Só leitura: o que a página recebe são os mesmos dados que a Biblioteca já mostra.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,7 +41,7 @@ export function createCommunity({language = () => 'pt-BR', artOrigin = () => '',
   return '';
  }
  const artFile = name => name && /^[a-f0-9]+\.(png|jpg|jpeg|ico|webp)$/i.test(String(name)) ? path.join(artDir, String(name)) : '';
- // Imagens locais (servidas pelo Taiga Launcher em 127.0.0.1) viram data:, a página da Comunidade é https e não deve
+ // Imagens locais (servidas pelo Dante Launcher em 127.0.0.1) viram data:, a página da Comunidade é https e não deve
  // depender de acesso à rede local. Endereços https (RetroAchievements, Epic, Steam) seguem como estão.
  async function portable(url, width) {
   const u = String(url || ''); if (!u) return '';
@@ -66,7 +66,7 @@ export function createCommunity({language = () => 'pt-BR', artOrigin = () => '',
   const sid = Number(g.bindings?.[account()]) >>> 0, p = playtimeOf(g, sid) || {};
   let last = Number(p.last_played_at) || 0, minutes = Math.round((Number(p.seconds_forever) || 0) / 60);
   // Playtime e última sessão reais da Steam (localconfig.vdf) para o appid que ela rastreia;
-  // as sessões do Taiga Launcher ficam como reserva.
+  // as sessões do Dante Launcher ficam como reserva.
   try {
    const sp = steamPlaytimeOf(g.steamAppId) || steamPlaytimeOf(sid);
    if (sp) { minutes = Math.max(minutes, Number(sp.playtime) || 0); last = Math.max(last, Number(sp.lastPlayed) || 0); }
@@ -111,19 +111,31 @@ export function createCommunity({language = () => 'pt-BR', artOrigin = () => '',
   async image({uuid, kind} = {}) { const g = byUuid(uuid); if (!g || !['header', 'cover', 'hero', 'icon', 'logo'].includes(kind)) return {url: ''}; return {url: await image(g, kind)}; },
   async achievements({uuid} = {}) {
    const g = byUuid(uuid); if (!g) throw Error('Jogo não encontrado.');
-   let data = null; try { data = await achievementsOf(g); } catch { data = cachedAchievementsOf(g); }
-   // Textos ainda sendo traduzidos para o idioma do Taiga Launcher: espera um pouco pela tradução (até 10 s).
-   for (let i = 0; i < 20 && data?.translationStatus === 'pending'; i++) { await new Promise(r => setTimeout(r, 500)); data = cachedAchievementsOf(g) || data; }
+    let data = null; try { data = cachedAchievementsOf(g); } catch {}
+    if (data) { achievementsOf(g).catch(() => {}); }
+    else { try { data = await achievementsOf(g); } catch { data = null; } }
+    // Textos ainda sendo traduzidos para o idioma do Dante Launcher: espera pouco pela tradução
+    // (até 2 s); o que faltar entra traduzido na próxima abertura (já em cache).
+    for (let i = 0; i < 4 && data?.translationStatus === 'pending'; i++) { await new Promise(r => setTimeout(r, 500)); data = cachedAchievementsOf(g) || data; }
    // A data do desbloqueio vem como número (segundos) em algumas fontes: normaliza para ISO,
    // que é o que a página da Comunidade entende (senão aparecia "Jan 21, 1970").
    const iso = v => { if (v === null || v === undefined || v === '') return null; const n = Number(v); if (Number.isFinite(n) && n > 0) return new Date(n > 1e12 ? n : n * 1000).toISOString(); const p = Date.parse(v); return Number.isFinite(p) ? new Date(p).toISOString() : null; };
-   const items = [];
-   for (const a of data?.achievements || []) items.push({id: String(a.id), title: a.title || String(a.id), description: a.description || '', hidden: !!a.hidden, unlocked: !!a.unlocked, date: a.unlocked ? iso(a.date) : null,
-    icon: await portable(a.icon, 128), lockedIcon: await portable(a.lockedIcon || a.icon, 128), globalPercent: Number.isFinite(Number(a.globalPercent)) && a.globalPercent !== null ? Number(a.globalPercent) : null});
-   return {...base(g), source: data?.source || '', achievements: items, hero: await image(g, 'hero'), cover: await image(g, 'cover')};
+    const src = data?.achievements || [];
+    const heroP = image(g, 'hero'), coverP = image(g, 'cover');
+    const items = new Array(src.length);
+    let nextIdx = 0;
+    await Promise.all(Array.from({length: Math.min(8, src.length || 1)}, async () => {
+      while (nextIdx < src.length) {
+        const i = nextIdx++, a = src[i];
+        items[i] = {id: String(a.id), title: a.title || String(a.id), description: a.description || '', hidden: !!a.hidden, unlocked: !!a.unlocked, date: a.unlocked ? iso(a.date) : null,
+          icon: await portable(a.icon, 128), lockedIcon: await portable(a.lockedIcon || a.icon, 128),
+          globalPercent: Number.isFinite(Number(a.globalPercent)) && a.globalPercent !== null ? Number(a.globalPercent) : null};
+      }
+    }));
+    return {...base(g), source: data?.source || '', achievements: items, hero: await heroP, cover: await coverP};
   },
   ours,
-  // Perfil público (para amigos com o Taiga Launcher): só endereços https das artes e ícones, nada de arquivos locais.
+  // Perfil público (para amigos com o Dante Launcher): só endereços https das artes e ícones, nada de arquivos locais.
   async publicProfile() {
    const list = await this.games(), out = [];
    for (const item of list.games.slice(0, 300)) {

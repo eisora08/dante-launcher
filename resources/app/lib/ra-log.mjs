@@ -1,6 +1,6 @@
 // Desbloqueios do RetroAchievements no instante em que acontecem, lidos do arquivo de log do emulador
 // (técnica estudada no Steam Achievement Notifier; implementação própria). O emulador registra "Game N loaded",
-// "Awarding achievement N" e "Unloading game N"; o Taiga Launcher só lê o final do arquivo.
+// "Awarding achievement N" e "Unloading game N"; o Dante Launcher só lê o final do arquivo.
 // Requer o log em arquivo ligado no emulador; sem log, o progresso continua vindo da conta (a cada poucos segundos).
 import fs from 'node:fs';
 import path from 'node:path';

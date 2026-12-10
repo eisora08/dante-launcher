@@ -9,7 +9,7 @@ import {promisify} from 'node:util';
 const deflate = promisify(zlib.deflateRaw);
 const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 const crc32 = buf => { if (typeof zlib.crc32 === 'function') return zlib.crc32(buf) >>> 0; let c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
-const dosTime = d => { const t = (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2), day = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(); return {t, day}; };
+const dosTime = d => { const t = (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2), day = ((Math.max(1980, Math.min(2107, d.getFullYear())) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(); return {t, day}; };
 
 // Escreve um .zip (deflate, nomes UTF-8). entries: [{name, file}|{name, data}]
 export async function writeZip(out, entries, {onProgress = () => {}} = {}) {
@@ -41,7 +41,7 @@ export async function writeZip(out, entries, {onProgress = () => {}} = {}) {
 }
 
 // Arquivos da instalação que vão no pacote. Fica de fora o que é só de desenvolvimento ou pessoal.
-const SKIP = [/^\.git(\/|$)/, /^docs\//, /^dist\//, /^node_modules\//, /^\.gitignore$/, /^third_party\//, /^tools\//, /^resources\/app\/tests\//, /^resources\/app\/tools\//, /^resources\/app\/chaves\.json$/, /^resources\/app\/REVISAO-[\d.]+\.md$/, /^resources\/app\/LEIA-ME[^/]*$/i, /(^|\/)README[^/]*$/i, /^MANUAL\.md$/i, /^resources\/app\/Iniciar\.bat$/i, /(^|\/)\.(github|vscode|idea)(\/|$)/i, /\.part$/, /(^|\/)Thumbs\.db$/i, /(^|\/)desktop\.ini$/i,
+const SKIP = [/^\.git(\/|$)/, /^docs\//, /^dist\//, /^node_modules\//, /^\.gitignore$/, /^third_party\//, /^tools\//, /^resources\/app\/node_modules\//, /^resources\/app\/tests\//, /^resources\/app\/tools\//, /^resources\/app\/chaves\.json$/, /^resources\/app\/REVISAO-[\d.]+\.md$/, /^resources\/app\/LEIA-ME[^/]*$/i, /(^|\/)README[^/]*$/i, /^MANUAL\.md$/i, /^resources\/app\/Iniciar\.bat$/i, /(^|\/)\.(github|vscode|idea)(\/|$)/i, /\.part$/, /(^|\/)Thumbs\.db$/i, /(^|\/)desktop\.ini$/i,
  // Compiladores de shader do WebGPU (o programa não usa WebGPU): 27 MB a menos no pacote.
  /^dxcompiler\.dll$/i, /^dxil\.dll$/i];
 export function packageFiles(installDir) {
@@ -57,10 +57,12 @@ export function packageFiles(installDir) {
  return out;
 }
 
-export async function buildPortablePackage({installDir, out, keys = {}, version = '', exeName = 'Taiga Launcher.exe', onProgress} = {}) {
- if (!installDir || !fs.existsSync(path.join(installDir, 'resources', 'app', 'server.mjs'))) throw Error('Pasta do programa não encontrada. Gere o pacote pelo Taiga Launcher instalado.');
- const root = 'Taiga Launcher/';
- const entries = packageFiles(installDir).map(f => ({name: root + ([exeName.toLowerCase(), 'taigapsp.exe'].includes(f.rel.toLowerCase()) ? 'Taiga Launcher.exe' : f.rel), file: f.file}));
+export async function buildPortablePackage({installDir, out, keys = {}, version = '', exeName = 'Dante Launcher.exe', onProgress} = {}) {
+ if (!installDir || !fs.existsSync(path.join(installDir, 'resources', 'app', 'server.mjs'))) throw Error('Pasta do programa não encontrada. Gere o pacote pelo Dante Launcher instalado.');
+ const root = 'Dante Launcher/';
+ const exeOut = /taiga/i.test(exeName) ? 'Dante Launcher.exe' : exeName;
+ const exeNames = [exeName.toLowerCase(), 'taigapsp.exe', 'taiga launcher.exe', 'dante launcher.exe'];
+ const entries = packageFiles(installDir).map(f => ({name: root + (exeNames.includes(f.rel.toLowerCase()) ? exeOut : f.rel), file: f.file}));
  const filled = Object.fromEntries(Object.entries({sgdbKey: keys.sgdbKey, igdbId: keys.igdbId, igdbSecret: keys.igdbSecret}).filter(([, v]) => v));
  if (Object.keys(filled).length) entries.push({name: root + 'resources/app/chaves.json', data: JSON.stringify(filled, null, 2) + '\n'});
  const r = await writeZip(out, entries, {onProgress});

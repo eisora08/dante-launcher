@@ -1,6 +1,6 @@
 // Tempo de jogo de outros programas: Epic (conta conectada), GOG Galaxy (banco local) e Playnite (banco local).
-// O valor importado não soma com o do Taiga Launcher: vale o maior (o mesmo tempo pode ter sido contado pelos dois,
-// já que o Taiga Launcher abre jogos da Epic e da GOG pelos próprios launchers).
+// O valor importado não soma com o do Dante Launcher: vale o maior (o mesmo tempo pode ter sido contado pelos dois,
+// já que o Dante Launcher abre jogos da Epic e da GOG pelos próprios launchers).
 import fs from 'node:fs';
 import path from 'node:path';
 import {json, save} from './files.mjs';

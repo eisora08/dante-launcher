@@ -1,10 +1,10 @@
-/* Taiga Launcher, jogos do Taiga Launcher no seu perfil da Comunidade Steam (dentro do cliente da Steam).
- * - Perfil: o número de "Jogos" soma os jogos adicionados pelo Taiga Launcher.
+/* Dante Launcher, jogos do Dante Launcher no seu perfil da Comunidade Steam (dentro do cliente da Steam).
+ * - Perfil: o número de "Jogos" soma os jogos adicionados pelo Dante Launcher.
  * - Jogos (Todos, Recém-jogados, Concluídos): cartões iguais aos da Steam, com tempo de jogo, última sessão,
  *   barra de conquistas e troféu de jogo completo. Os contadores das abas também somam.
  * - Conquistas: página igual à da Steam, montada a partir de uma página de conquistas real do seu perfil.
  * Só no SEU perfil. A marcação é copiada da própria página (cartão/linhas reais) para acompanhar o visual atual
- * da Steam; os modelos guardados no Taiga Launcher só são usados quando a página não tem um cartão para copiar. */
+ * da Steam; os modelos guardados no Dante Launcher só são usados quando a página não tem um cartão para copiar. */
 (function () {
  'use strict';
  if (window.__TAIGA_COMMUNITY__) { try { window.__TAIGA_COMMUNITY__.kick(); } catch (e) {} return; }
@@ -12,7 +12,7 @@
  const FB = window.__TAIGA_COMMUNITY_FALLBACK__ || {};
  const HASH = 'taiga-ach=';
 
- // ── ponte com o Taiga Launcher (binding do DevTools, só leitura) ──
+ // ── ponte com o Dante Launcher (binding do DevTools, só leitura) ──
  const pending = new Map(); let nextId = 1;
  window.__taiga_ffi_resolve__ = function (id, ok, payload) { const p = pending.get(id); if (!p) return; pending.delete(id); ok ? p.resolve(payload) : p.reject(new Error(String(payload || 'erro'))); };
  function call(method, args) {
@@ -24,7 +24,7 @@
   }).then(text => JSON.parse(text));
  }
 
- // ── idioma: o escolhido no Taiga Launcher (vem com os dados) ──
+ // ── idioma: o escolhido no Dante Launcher (vem com os dados) ──
  const DICT = {
   pt: {missing: 'Exibir as que faltam', last: 'ÚLTIMA SESSÃO', mine: 'Minhas conquistas', locked: 'CONQUISTAS NÃO ALCANÇADAS', unlocked: 'CONQUISTAS ALCANÇADAS', on: 'Alcançada em ', hour: 'hora', hours: 'horas', minute: 'minuto', minutes: 'minutos'},
   en: {missing: 'Show only missing', last: 'LAST PLAYED', mine: 'My Achievements', locked: 'LOCKED ACHIEVEMENTS', unlocked: 'UNLOCKED ACHIEVEMENTS', on: 'Unlocked ', hour: 'hour', hours: 'hours', minute: 'minute', minutes: 'minutes'},
@@ -49,7 +49,7 @@
 
  // ── dados e perfil ──
  // Os dados ficam guardados no navegador: ao abrir a página, os números e cartões aparecem na hora e são
- // conferidos com o Taiga Launcher logo em seguida.
+ // conferidos com o Dante Launcher logo em seguida.
  // Guardado sem os ícones das conquistas (que são imagens): fica pequeno, cabe sempre no navegador e abre na hora.
  const CACHE = 'taiga-community-cache-v2';
  let DATA = null, dataAt = 0, refreshing = null;
@@ -58,7 +58,7 @@
  function slim(d) { return {...d, pendingIcons: undefined, games: (d.games || []).map(g => ({...g, achievements: {...g.achievements, recentIcons: []}}))}; }
  function refresh() {
   if (!refreshing) refreshing = call('community_games').then(d => {
-   // A assinatura vem pronta do Taiga Launcher: sem comparar a lista inteira a cada atualização.
+   // A assinatura vem pronta do Dante Launcher: sem comparar a lista inteira a cada atualização.
    const changed = !DATA || !d.sig || d.sig !== DATA.sig || DATA.slim; DATA = d; dataAt = Date.now(); setLang(d.language);
    if (changed) { STATE.lpMap = null; try { localStorage.setItem(CACHE, JSON.stringify({...slim(d), slim: true})); } catch (e) {} schedule(0); }
    if (d && d.pendingIcons && !STATE.iconRetry) { STATE.iconRetry = setTimeout(() => { STATE.iconRetry = null; refresh().catch(() => {}); }, 2500); }
@@ -85,7 +85,7 @@
   if (sid) { STATE.pageSid = sid; STATE.pageSidFor = key; try { localStorage.setItem(key, sid); } catch (e) {} }
   return sid;
  }
- // Perfil de um amigo que também usa o Taiga Launcher (só existe com um servidor de perfis configurado).
+ // Perfil de um amigo que também usa o Dante Launcher (só existe com um servidor de perfis configurado).
  const friends = new Map();
  async function friendData(sid) {
   const hit = friends.get(sid); if (hit && Date.now() - hit.at < 600000) return hit.value;
@@ -118,7 +118,7 @@
  function visibleGames(d) { return (d.games || []).filter(g => !(g.steamAppId && ownedOnSteam(g.steamAppId))); }
 
  // ── contadores (perfil e abas) ──
- // Guarda o número original da Steam e mostra original + jogos do Taiga Launcher, sem somar duas vezes.
+ // Guarda o número original da Steam e mostra original + jogos do Dante Launcher, sem somar duas vezes.
  function bump(el, add, re) {
   const text = el.textContent; if (!el.isConnected) return;
   const m = text.match(re); if (!m) return;
@@ -311,9 +311,9 @@
   };
   try { walk(window.SSR && window.SSR.loaderData, 0); } catch (e) {}
   // A página nova do perfil nem sempre traz as datas no SSR: usa o último jogo real que a
-  // Steam gravou (localconfig.vdf), enviado junto com os dados do Taiga Launcher.
+  // Steam gravou (localconfig.vdf), enviado junto com os dados do Dante Launcher.
   if (!map.size && DATA && DATA.steamLastPlayed) for (const [id, ts] of Object.entries(DATA.steamLastPlayed)) if (Number(ts) > 0) map.set(String(id), Number(ts));
-  // Não guarda vazio: os dados do Taiga Launcher podem chegar depois da primeira consulta.
+  // Não guarda vazio: os dados do Dante Launcher podem chegar depois da primeira consulta.
   if (map.size) STATE.lpMap = map;
   return map;
  }
@@ -596,7 +596,7 @@
    if (mine.steamId && sid === mine.steamId) { d = mine; own = true; STATE.friend = null; }
    else { d = await friendData(sid); if (!d || !d.games || !d.games.length) return; STATE.friend = d; }
    // Página de conquistas de um jogo (do próprio perfil): mostra a nossa vista no
-   // lugar da página nativa, que não conhece os jogos do Taiga Launcher.
+   // lugar da página nativa, que não conhece os jogos do Dante Launcher.
    if (r === 'achpage') {
     STATE.achTry = Date.now();
     if (!own) { closeAchievements(); return; }
@@ -609,7 +609,7 @@
    if (r === 'games') {
     // A lista de jogos e os contadores do perfil têm um único dono: o
     // steam-store-helper (alimentado pelo proxy do LumaForge, que já inclui os
-    // jogos do Taiga Launcher). Aqui fica só a página de conquistas por jogo.
+    // jogos do Dante Launcher). Aqui fica só a página de conquistas por jogo.
     const uuid = hashUuid();
     if (uuid) await showAchievements(uuid);
     else { closeAchievements(); clearOurs(); const box = document.getElementById('taiga-community-games'); if (box) box.remove(); }

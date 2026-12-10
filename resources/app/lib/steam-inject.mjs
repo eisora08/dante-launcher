@@ -1,7 +1,7 @@
-// Injetor próprio do Taiga Launcher: dispensa SFP e Millennium.
+// Injetor próprio do Dante Launcher: dispensa SFP e Millennium.
 //
 // Mesma rota usada pelo SFP (PhantomGamers, MIT) e pelo Millennium (MIT): a Steam aberta com
-// -cef-enable-debugging expõe o protocolo DevTools do CEF em 127.0.0.1:<porta>. O Taiga Launcher se conecta ao
+// -cef-enable-debugging expõe o protocolo DevTools do CEF em 127.0.0.1:<porta>. O Dante Launcher se conecta ao
 // navegador da Steam, descobre as janelas (alvos) e executa o script do painel diretamente nelas:
 //  - "Steam" (biblioteca no modo desktop) e "Steam Big Picture Mode": painel da página do jogo;
 //  - "SharedJSContext": contexto principal da Steam, usado para notificações nativas de conquista.
@@ -11,7 +11,7 @@ export const DEFAULT_DEBUG_PORT = 8080;
 export const steamLaunchArgs = (port = DEFAULT_DEBUG_PORT) => ['-cef-enable-debugging', '-devtools-port', String(port)];
 const MARKER = '__TAIGA_INJECTED__';
 
-// Páginas da Loja e da Comunidade abertas no cliente (fora do perfil): o Taiga Launcher se anexa antes, para o script do
+// Páginas da Loja e da Comunidade abertas no cliente (fora do perfil): o Dante Launcher se anexa antes, para o script do
 // perfil já estar registrado quando a mesma janela navegar até ele (os números aparecem junto com a página).
 export function isSteamWebTarget(info) {
  return !!info && ['page', 'webview', 'iframe'].includes(info.type) && /^https:\/\/(steamcommunity\.com|store\.steampowered\.com)\//i.test(String(info.url || ''));
@@ -122,7 +122,7 @@ export class SteamInjector {
    await this.send('Runtime.enable', {}, sessionId).catch(() => {});
    // Ponte do frontend para o backend (como o FFI do Millennium): window.__taiga_ffi__(json).
    if ((kind === 'shared' || kind === 'community' || kind === 'web') && this.onCall) await this.send('Runtime.addBinding', {name: '__taiga_ffi__'}, sessionId).catch(() => {});
-   // Comunidade: imagens dos jogos do Taiga Launcher chegam como data: (sem depender da política de conteúdo do site).
+   // Comunidade: imagens dos jogos do Dante Launcher chegam como data: (sem depender da política de conteúdo do site).
    if (kind === 'community' || kind === 'web') {
     await this.send('Page.setBypassCSP', {enabled: true}, sessionId).catch(() => {});
     // Também no começo de cada página nova da Comunidade (antes de a Steam desenhar), para os números e cartões
@@ -137,7 +137,7 @@ export class SteamInjector {
   const sessionId = this.sessions.get(targetId), kind = this.kinds.get(targetId);
   if (!sessionId || !kind) return false;
   if (kind === 'web') { this.injected.set(targetId, 'web'); return true; }
-  // A marca leva a versão: depois de atualizar o Taiga Launcher, a Steam já aberta recebe o script novo.
+  // A marca leva a versão: depois de atualizar o Dante Launcher, a Steam já aberta recebe o script novo.
   const ver = typeof this.version === 'function' ? this.version() : this.version;
   const mark = JSON.stringify(kind + (ver ? ':' + ver : ''));
   const healthy = this.health?.[kind] ? ` && (${this.health[kind]})` : '';
@@ -149,7 +149,7 @@ export class SteamInjector {
   const ready = await this.send('Runtime.evaluate', {expression: 'document.readyState', returnByValue: true}, sessionId);
   if (ready?.result?.value === 'loading') { this.schedule(targetId, 500); return false; }
   // A Steam acabou de abrir: a interface dela ainda está montando. Injetar agora (script grande no contexto principal)
-  // travava o steamwebhelper ("não está respondendo") quando o Taiga Launcher já estava aberto antes da Steam.
+  // travava o steamwebhelper ("não está respondendo") quando o Dante Launcher já estava aberto antes da Steam.
   // Espera a janela ter alguns segundos de vida (no contexto principal, também o SteamClient pronto).
   try {
    // Comunidade: página da web comum (o script é pequeno e espera a página sozinho), sem espera mínima.

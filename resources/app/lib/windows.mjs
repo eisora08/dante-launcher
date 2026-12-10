@@ -21,7 +21,7 @@ export async function stopSteam(dir){
   return;}await new Promise(r=>setTimeout(r,500));}
  throw Error('A Steam ainda está aberta. Encerre normalmente pelo menu Steam > Sair e tente novamente.');
 }
-// A Steam é aberta com a depuração do CEF para o injetor do Taiga Launcher (mesmos argumentos do SFP).
+// A Steam é aberta com a depuração do CEF para o injetor do Dante Launcher (mesmos argumentos do SFP).
 export function startSteam(dir,port=8080){const p=spawn(path.join(dir,'steam.exe'),['-cef-enable-debugging','-devtools-port',String(port)],{detached:true,stdio:'ignore',windowsHide:true});p.on('error',()=>{});p.unref();}
 // Linha de comando da Steam em execução (para saber se já está com a integração ativa).
 export async function steamCommandLine(){if(process.platform!=='win32')return null;try{return await ps("(Get-CimInstance Win32_Process -Filter \"name='steam.exe'\" | Select-Object -First 1 -ExpandProperty CommandLine)")||'';}catch{return null;}}

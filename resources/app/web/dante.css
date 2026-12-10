@@ -29,6 +29,7 @@
 .dp-select:disabled { opacity: .55; }
 
 .dp-more { display: flex; justify-content: center; margin-top: 20px; }
+.dp-sentinel { height: 1px; width: 100%; }
 .dp-empty { display: grid; place-items: center; padding: 70px 20px; color: var(--muted); text-align: center; font-size: .9rem; }
 .dp-note { padding: 14px 0; color: var(--muted); font-size: .84rem; }
 

@@ -10,10 +10,10 @@ export const newer = (a, b) => { const x = parseVersion(a), y = parseVersion(b);
 
 export async function latestRelease(repo, {fetchImpl = (...a) => fetch(...a)} = {}) {
  if (!/^[\w.-]+\/[\w.-]+$/.test(String(repo || ''))) return null;
- const res = await fetchImpl(`https://api.github.com/repos/${repo}/releases/latest`, {headers: {Accept: 'application/vnd.github+json', 'User-Agent': 'TaigaLauncher'}, signal: AbortSignal.timeout(15000)});
+ const res = await fetchImpl(`https://api.github.com/repos/${repo}/releases/latest`, {headers: {Accept: 'application/vnd.github+json', 'User-Agent': 'DanteLauncher'}, signal: AbortSignal.timeout(15000)});
  if (!res.ok) throw Error('GitHub respondeu HTTP ' + res.status + '.');
  const r = await res.json();
- const asset = (r.assets || []).find(a => /\.zip$/i.test(a.name) && /taiga/i.test(a.name) && !/atualiza|update|patch/i.test(a.name)) || (r.assets || []).find(a => /\.zip$/i.test(a.name));
+ const asset = (r.assets || []).find(a => /\.zip$/i.test(a.name) && /dante/i.test(a.name) && !/atualiza|update|patch/i.test(a.name)) || (r.assets || []).find(a => /\.zip$/i.test(a.name));
  if (!r.tag_name || !asset) return null;
  return {version: String(r.tag_name).replace(/^v/i, ''), notes: String(r.body || '').slice(0, 4000), url: asset.browser_download_url, size: Number(asset.size) || 0, sha256: /^sha256:[0-9a-f]{64}$/i.test(String(asset.digest || '')) ? String(asset.digest).slice(7).toLowerCase() : '', name: asset.name, page: r.html_url || ''};
 }
@@ -21,9 +21,9 @@ export async function latestRelease(repo, {fetchImpl = (...a) => fetch(...a)} = 
 export async function downloadRelease(rel, dir, {fetchImpl = (...a) => fetch(...a), onProgress = () => {}} = {}) {
  if (!/^https:\/\/(github\.com|objects\.githubusercontent\.com|release-assets\.githubusercontent\.com)\//.test(rel.url)) throw Error('Endereço de atualização não permitido.');
  fs.mkdirSync(dir, {recursive: true});
- const file = path.join(dir, 'taiga-launcher-' + rel.version.replace(/[^\d.]/g, '') + '.zip'), part = file + '.part';
+ const file = path.join(dir, 'dante-launcher-' + rel.version.replace(/[^\d.]/g, '') + '.zip'), part = file + '.part';
  if (fs.existsSync(file) && (!rel.size || fs.statSync(file).size === rel.size)) return file;
- const res = await fetchImpl(rel.url, {headers: {'User-Agent': 'TaigaLauncher'}, redirect: 'follow', signal: AbortSignal.timeout(30 * 60000)});
+ const res = await fetchImpl(rel.url, {headers: {'User-Agent': 'DanteLauncher'}, redirect: 'follow', signal: AbortSignal.timeout(30 * 60000)});
  if (!res.ok || !res.body) throw Error('Download da atualização falhou (HTTP ' + res.status + ').');
  const out = fs.createWriteStream(part); let got = 0;
  try { for await (const chunk of res.body) { got += chunk.length; if (!out.write(chunk)) await new Promise(r => out.once('drain', r)); onProgress(got, rel.size); } } finally { await new Promise(r => out.end(r)); }
@@ -37,29 +37,31 @@ export async function downloadRelease(rel, dir, {fetchImpl = (...a) => fetch(...
 }
 
 // Script que aplica a atualização depois que o programa fecha.
-export function updateScript({zip, installDir, pid, exeName = 'Taiga Launcher.exe'}) {
+export function updateScript({zip, installDir, pid, exeName = 'Dante Launcher.exe'}) {
  const q = s => "'" + String(s).replace(/'/g, "''") + "'";
  return `$ErrorActionPreference = 'Stop'
 $zip = ${q(zip)}; $dest = ${q(installDir)}; $procId = ${Number(pid) || 0}
-$log = Join-Path $env:TEMP 'taiga-launcher-update.log'
+$log = Join-Path $env:TEMP 'dante-launcher-update.log'
 function Note($m) { Add-Content -Path $log -Value ("$(Get-Date -Format s) $m") }
 try {
   if ($procId -gt 0) { try { Wait-Process -Id $procId -Timeout 60 -ErrorAction SilentlyContinue } catch {} }
   Start-Sleep -Seconds 1
-  $tmp = Join-Path $env:TEMP ('taiga-launcher-update-' + [guid]::NewGuid().ToString('N'))
+  $tmp = Join-Path $env:TEMP ('dante-launcher-update-' + [guid]::NewGuid().ToString('N'))
   Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
-  $src = Join-Path $tmp 'Taiga Launcher'; if (-not (Test-Path -LiteralPath $src)) { $src = $tmp }
+  $src = Join-Path $tmp 'Dante Launcher'; if (-not (Test-Path -LiteralPath $src)) { $src = Join-Path $tmp 'Taiga Launcher' }; if (-not (Test-Path -LiteralPath $src)) { $src = $tmp }
   robocopy $src $dest /E /XF chaves.json /R:3 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "robocopy falhou ($LASTEXITCODE)" }
   $new = Join-Path $dest ${q(exeName)}; $old = Join-Path $dest 'TaigaPSP.exe'
   if ((Test-Path -LiteralPath $new) -and (Test-Path -LiteralPath $old)) { Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue }
+  $prev = Join-Path $dest 'Taiga Launcher.exe'
+  if ((Test-Path -LiteralPath $new) -and (Test-Path -LiteralPath $prev) -and ($prev -ne $new)) { Remove-Item -LiteralPath $prev -Force -ErrorAction SilentlyContinue }
   Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
   Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
   Note "Atualizado a partir de $zip"
   Start-Process -FilePath $new
 } catch {
   Note ("Falhou: " + $_)
-  $exe = Join-Path $dest ${q(exeName)}; if (-not (Test-Path -LiteralPath $exe)) { $exe = Join-Path $dest 'TaigaPSP.exe' }
+  $exe = Join-Path $dest ${q(exeName)}; if (-not (Test-Path -LiteralPath $exe)) { $exe = Join-Path $dest 'Dante Launcher.exe' }; if (-not (Test-Path -LiteralPath $exe)) { $exe = Join-Path $dest 'Taiga Launcher.exe' }; if (-not (Test-Path -LiteralPath $exe)) { $exe = Join-Path $dest 'TaigaPSP.exe' }
   if (Test-Path -LiteralPath $exe) { Start-Process -FilePath $exe }
 }
 `;

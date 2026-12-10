@@ -48,8 +48,8 @@ export class Providers{
  async libretroName(platform,game){if(!platform?.libretro)return null;const names=await this.libretroListing(platform.libretro,'Named_Boxarts');if(!names.length)return null;const wanted=libretroThumbnailName(game.canonicalName||'');if(wanted&&names.includes(wanted))return wanted;const title=normalizeTitle(game.title),regions=game.region?.length?game.region:['USA','World','Europe','Brazil','Japan'];let best=null;for(const n of names){const parsed=parseRomName(n+'.png');if(/\((?:Beta|Proto|Demo|Sample|Kiosk)/i.test(n))continue;const sim=normalizeTitle(parsed.title)===title?1:similarity(parsed.title,game.title);if(sim<.92)continue;const rank=Math.min(...(parsed.regions.length?parsed.regions:['?']).map(r=>{const i=regions.indexOf(r);return i<0?50:i;}));const score=sim*100-rank;if(!best||score>best.score)best={n,score};}return best?.n||null;}
  async libretroArt(game,{kinds=['cover','media']}={}){const platform=platformByKey(game.platformKey)||platformByName(game.platformName);if(!platform?.libretro||this.offline)return [];const warnings=[];try{const name=await this.libretroName(platform,game);if(!name)return [];game.libretroName=name;game.art||={};if(kinds.includes('cover')&&!game.art.cover&&!game.artPinned?.cover)try{game.art.cover=await this.image(libretroThumbnailURL(platform.libretro,'Named_Boxarts',name));game.artSources={...(game.artSources||{}),cover:'libretro'};}catch(e){warnings.push('Capa libretro: '+e.message);}
   if(kinds.includes('media')&&!game.media?.length){const media=[];for(const kind of ['Named_Snaps','Named_Titles'])try{media.push({image:await this.image(libretroThumbnailURL(platform.libretro,kind,name)),source:'libretro',url:''});}catch{}if(media.length)game.media=media;}}catch(e){warnings.push('libretro: '+e.message);}return warnings;}
- // Fontes com chave são opcionais: a chave do próprio usuário ou o Servidor do Taiga Launcher (que guarda a chave dele).
- // Servidor de chaves do Taiga Launcher (Cloudflare Worker): as chaves do SteamGridDB e da IGDB ficam só nele.
+ // Fontes com chave são opcionais: a chave do próprio usuário ou o Servidor do Dante Launcher (que guarda a chave dele).
+ // Servidor de chaves do Dante Launcher (Cloudflare Worker): as chaves do SteamGridDB e da IGDB ficam só nele.
  server(){const v=String(this.config().profileServer||this.defaultServer||'').trim();return /^https:\/\//.test(v)?v.replace(/\/+$/,''):'';}
  sgAvailable(){return !!(this.config().sgdbKey||this.server());}
  igAvailable(){const c=this.config();return !!((c.igdbId&&c.igdbSecret)||this.server());}
@@ -91,7 +91,7 @@ export class Providers{
   if(!cached||Date.now()-cached.at>86400000){const data=await this.ra('API_GetGameList.php',{i:consoleId,f:1,h:1});cached={at:Date.now(),data};save(file,cached);}
   return (cached.data||[]).map(g=>({id:g.ID,name:g.Title,hashes:(g.Hashes||[]).map(h=>String(h).toLowerCase())}));}
  // Endereço público (https) de onde veio cada arte salva: usado no perfil público (amigos veem as mesmas capas sem
- // o Taiga Launcher enviar imagens).
+ // o Dante Launcher enviar imagens).
  artOrigins(){if(!this._origins){try{this._origins=JSON.parse(fs.readFileSync(path.join(this.dir,'art-origins.json'),'utf8'));}catch{this._origins={};}}return this._origins;}
  artOrigin(name){return this.artOrigins()[String(name||'')]||'';}
  rememberOrigin(name,url){if(!name||!/^https:\/\//.test(url))return;const o=this.artOrigins();if(o[name]===url)return;o[name]=url;clearTimeout(this._originsTimer);this._originsTimer=setTimeout(()=>{try{fs.mkdirSync(this.dir,{recursive:true});fs.writeFileSync(path.join(this.dir,'art-origins.json'),JSON.stringify(o));}catch{}},500);this._originsTimer.unref?.();}
@@ -228,7 +228,7 @@ export class Providers{
   return warnings;
  }
  // Dados do jogo sem chave: Wikidata (desenvolvedora, distribuidora, série, lançamento) e resumo da Wikipedia no
- // idioma do Taiga Launcher (ou em inglês, traduzido depois). Só aceita um item que seja "jogo eletrônico" com o mesmo nome.
+ // idioma do Dante Launcher (ou em inglês, traduzido depois). Só aceita um item que seja "jogo eletrônico" com o mesmo nome.
  // AppIDs da Steam do item do Wikidata já identificado (P1733).
  async wikidataSteamIds(qid){if(this.offline||!/^Q\d+$/.test(String(qid||'')))return [];const r=await this.request('https://www.wikidata.org/w/api.php?'+new URLSearchParams({format:'json',origin:'*',action:'wbgetentities',ids:qid,props:'claims'}),{headers:{'User-Agent':'TaigaLauncher/1.6 (https://github.com/; contato pelo repositório)'}});return [...new Set((r?.entities?.[qid]?.claims?.P1733||[]).map(x=>Number(x.mainsnak?.datavalue?.value)).filter(n=>Number.isInteger(n)&&n>0))];}
  async wikiMetadata(game){

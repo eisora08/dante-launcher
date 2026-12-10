@@ -416,10 +416,18 @@
     panel.appendChild(grid);
 
     var more = el('div', 'dp-more');
-    var moreBtn = btn(t('dante.loadMore', 'Load more'));
-    moreBtn.addEventListener('click', function () { loadRecomp(false); });
-    more.appendChild(moreBtn);
+    var sentinel = el('div', 'dp-sentinel');
+    more.appendChild(sentinel);
     panel.appendChild(more);
+    // Scroll infinito estilo Steam: al acercarse el final del grid se pide la
+    // página siguiente; el contenedor se oculta mientras carga o al terminar.
+    if (recompState._moreObs) { try { recompState._moreObs.disconnect(); } catch (_) {} }
+    recompState._moreObs = new IntersectionObserver(function (entries) {
+      if (!entries.some(function (e) { return e.isIntersecting; })) return;
+      if (recompState.tab !== 'catalog' || recompState.loading) return;
+      if (recompState.apps.length && recompState.apps.length < recompState.total) loadRecomp(false);
+    }, { rootMargin: '700px' });
+    recompState._moreObs.observe(sentinel);
 
     var timer = null;
 

@@ -1,4 +1,4 @@
-import fs from 'node:fs';import path from 'node:path';import {json} from './files.mjs';
+import fs from 'node:fs';import path from 'node:path';import {json,digest} from './files.mjs';import {zipEntries,readZipEntry} from './zip.mjs';
 const isFile=f=>{try{return fs.statSync(f).isFile();}catch{return false;}};
 const cache=new Map();
 export function readProgress(file){const st=fs.statSync(file);if(st.size>8*1024*1024)throw Error('Arquivo de conquistas excede 8 MB.');const signature=st.size+':'+st.mtimeMs+':'+st.ctimeMs,old=cache.get(file);if(old?.signature===signature)return structuredClone(old.value);let value;
@@ -99,6 +99,100 @@ export function findCustomAchievements(roots,{env=process.env,language='en'}={})
   if(defs)return {...defs,state:parsed.state,playtime:parsed.playtime,file};
  }
  return null;
+}
+// Tenoki: schema completo en tenoke.ini (textos por idioma, hidden, iconos en
+// icons.zip junto al ini) y progreso en SteamData/user_stats.ini (formato
+// Hydra ya parseado por otherFormats). Búsqueda acotada en el árbol del juego.
+const TENOKI_SKIP=new Set(['saved','node_modules','.git','cache','d3d12','dml','crashes']);
+function tenokiScan(roots){
+ let ini=null,stats=null,visited=0;
+ for(const root of roots){
+  if(!root||isFile(root))continue;
+  const queue=[{dir:path.resolve(root),depth:0}];
+  while(queue.length&&visited<8000&&(!ini||!stats)){
+   const {dir,depth}=queue.shift();let entries;
+   try{entries=fs.readdirSync(dir,{withFileTypes:true});}catch{continue;}
+   for(const e of entries){
+    visited++;
+    if(e.isFile()){
+     const n=e.name.toLowerCase();
+     if(!ini&&(n==='tenoke.ini'||n==='tenoki.ini'))ini=path.join(dir,e.name);
+     else if(!stats&&n==='user_stats.ini'&&path.basename(dir).toLowerCase()==='steamdata')stats=path.join(dir,e.name);
+    }else if(e.isDirectory()&&depth<6&&!TENOKI_SKIP.has(e.name.toLowerCase()))queue.push({dir:path.join(dir,e.name),depth:depth+1});
+   }
+  }
+  if(ini&&stats)break;
+ }
+ return {ini,stats};
+}
+function tenokeValue(raw){
+ let v=String(raw||'').trim();
+ if(v.startsWith('"')){const end=v.indexOf('"',1);if(end>0)v=v.slice(1,end);}
+ else{v=v.replace(/\s+(?:#|\/\/|;).*$/,'').trim().replace(/^"|"$/g,'');}
+ return v;
+}
+function parseTenokeIni(text){
+ const sections=new Map();let cur=null;
+ for(const rawLine of String(text||'').split(/\r?\n/)){
+  const line=rawLine.trim();if(!line||line.startsWith('#')||line.startsWith('//')||line.startsWith(';'))continue;
+  const sec=line.match(/^\[([^\]]+)\]/);if(sec){cur=sec[1].trim();if(!sections.has(cur))sections.set(cur,{});continue;}
+  if(!cur)continue;const i=line.indexOf('=');if(i<0)continue;
+  sections.get(cur)[line.slice(0,i).trim()]=tenokeValue(line.slice(i+1));
+ }
+ let appId=null;const tenoke=sections.get('TENOKE');if(tenoke&&/^\d+$/.test(tenoke.id||''))appId=Number(tenoke.id);
+ const byId=new Map();
+ for(const [sec,fields] of sections){
+  const m=sec.match(/^ACHIEVEMENTS\.(.+)$/i);if(!m)continue;
+  const rest=m[1],dot=rest.indexOf('.'),id=dot<0?rest:rest.slice(0,dot),sub=dot<0?'':rest.slice(dot+1).toLowerCase();
+  if(!id)continue;
+  if(!byId.has(id))byId.set(id,{name:id,displayName:{},description:{},hidden:0,icon:'',lockedIcon:''});
+  const row=byId.get(id);
+  if(sub==='name')Object.assign(row.displayName,fields);
+  else if(sub==='desc'||sub==='description')Object.assign(row.description,fields);
+  else if(!sub){if(fields.icon)row.icon=fields.icon;const gray=fields.icon_gray||fields.icongray;if(gray)row.lockedIcon=gray;if(fields.hidden!==undefined)row.hidden=fields.hidden;}
+ }
+ const schema=[...byId.values()].filter(r=>r.icon||Object.keys(r.displayName).length);
+ return {schema:schema.length?schema:null,appId};
+}
+export function findTenokiAchievements(roots,{artDir=null}={}){
+ const {ini,stats}=tenokiScan(roots);if(!ini)return null;
+ let parsed=null;try{parsed=parseTenokeIni(fs.readFileSync(ini,'utf8').replace(/^\uFEFF/,''));}catch{return null;}
+ if(!parsed?.schema)return null;
+ const schema=parsed.schema,base=path.dirname(ini);
+ let state={},file=null;
+ if(stats&&isFile(stats)){
+  try{
+   const raw=readProgress(stats);
+   if(raw&&typeof raw==='object'){
+    const byUpper=new Map(schema.map(r=>[r.name.toUpperCase(),r.name]));
+    for(const [k,v] of Object.entries(raw))state[byUpper.get(k.toUpperCase())||k]=v;
+    file=stats;
+   }
+  }catch{}
+ }
+ const iconMap={};
+ if(artDir){
+  const zipPath=path.join(base,'icons.zip');
+  if(isFile(zipPath)){
+   try{
+    const byName=new Map();for(const e of zipEntries(zipPath))byName.set(path.basename(e.name).toLowerCase(),e);
+    const put=(fileName)=>{
+     const entry=fileName?byName.get(path.basename(fileName).toLowerCase()):null;if(!entry)return '';
+     try{
+      const bytes=Buffer.from(readZipEntry(zipPath,entry));let ext=null;
+      if(bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))ext='png';
+      else if(bytes[0]===255&&bytes[1]===216)ext='jpg';
+      if(!ext||bytes.length>4*1024*1024)return '';
+      const name=digest(bytes)+'.'+ext,dest=path.join(artDir,name);
+      fs.mkdirSync(artDir,{recursive:true});if(!isFile(dest))fs.writeFileSync(dest,bytes);
+      return '/art/'+name;
+     }catch{return '';}
+    };
+    for(const r of schema){const m={icon:put(r.icon),lockedIcon:put(r.lockedIcon)};if(m.icon||m.lockedIcon)iconMap[r.name.toUpperCase()]=m;}
+   }catch{}
+  }
+ }
+ return {schema,state,file,base,appId:parsed.appId,iconMap,label:'Tenoki'};
 }
 export function findLocalDefinitions(roots){for(const root of roots){if(isFile(root))continue;for(const name of ['achievement_definitions.json','schema.json','steam_settings/achievements.json','definitions/achievements.json']){const file=path.join(root,name);if(!isFile(file))continue;try{const schema=readProgress(file);if(schemaRows(schema).length)return {schema,base:root};}catch{}}}return null;}
 export function findLocalProgress(roots,schema,{historicalRoot=null}={}){const candidates=[],add=(file,rank,exact=false)=>{if(!isFile(file)||candidates.some(c=>c.file===file))return;try{const state=readProgress(file);if(compatibleProgress(state,schema,{exact}))candidates.push({state,file,base:path.dirname(file),rank,mtime:fs.statSync(file).mtimeMs});}catch{}};

@@ -1,4 +1,4 @@
-// Servidor do Taiga Launcher na Cloudflare (Worker). Guarda as chaves do SteamGridDB e da IGDB e um banco próprio
+// Servidor do Dante Launcher na Cloudflare (Worker). Guarda as chaves do SteamGridDB e da IGDB e um banco próprio
 // (D1) com tudo o que já foi pesquisado: quando alguém busca um jogo, a resposta fica salva e serve para todos os
 // outros usuários. Assim as APIs recebem um pedido por jogo por mês, e não um por pessoa, e os limites deixam de
 // ser um problema.
@@ -162,7 +162,7 @@ async function profiles(request, env, id) {
 // ══ Comentários dos jogos ══
 // Segurança:
 //  - Login só pelo OpenID oficial da Steam (steamcommunity.com): o servidor recebe apenas o SteamID confirmado pela
-//    própria Steam. A senha nunca passa pelo Taiga Launcher nem por aqui.
+//    própria Steam. A senha nunca passa pelo Dante Launcher nem por aqui.
 //  - O programa recebe a sessão por um pedido próprio (código de uso único + segredo que só ele conhece), sem servidor
 //    local e sem nada aberto no PC.
 //  - Sessões guardadas só como hash. Comentários são texto puro (sem links, sem HTML), com limite de tamanho e de
@@ -281,16 +281,16 @@ function cleanBody(text) {
  return {body: t};
 }
 const LOGIN_TEXT = {
- pt: ['Pronto!', 'Sua conta Steam foi conectada aos comentários do Taiga Launcher. Pode fechar esta página.', 'Não foi possível confirmar o login', 'Tente de novo pelo Taiga Launcher.'],
- en: ['Done!', 'Your Steam account is now connected to Taiga Launcher comments. You can close this page.', 'Could not confirm the sign-in', 'Please try again from Taiga Launcher.'],
- es: ['¡Listo!', 'Tu cuenta de Steam quedó conectada a los comentarios de Taiga Launcher. Puedes cerrar esta página.', 'No se pudo confirmar el inicio de sesión', 'Inténtalo de nuevo desde Taiga Launcher.'],
- fr: ['C’est fait !', 'Votre compte Steam est connecté aux commentaires de Taiga Launcher. Vous pouvez fermer cette page.', 'Impossible de confirmer la connexion', 'Réessayez depuis Taiga Launcher.'],
- de: ['Fertig!', 'Dein Steam-Konto ist jetzt mit den Kommentaren von Taiga Launcher verbunden. Du kannst diese Seite schließen.', 'Die Anmeldung konnte nicht bestätigt werden', 'Bitte versuche es erneut über Taiga Launcher.'],
+ pt: ['Pronto!', 'Sua conta Steam foi conectada aos comentários do Dante Launcher. Pode fechar esta página.', 'Não foi possível confirmar o login', 'Tente de novo pelo Dante Launcher.'],
+ en: ['Done!', 'Your Steam account is now connected to Dante Launcher comments. You can close this page.', 'Could not confirm the sign-in', 'Please try again from Dante Launcher.'],
+ es: ['¡Listo!', 'Tu cuenta de Steam quedó conectada a los comentarios de Dante Launcher. Puedes cerrar esta página.', 'No se pudo confirmar el inicio de sesión', 'Inténtalo de nuevo desde Dante Launcher.'],
+ fr: ['C’est fait !', 'Votre compte Steam est connecté aux commentaires de Dante Launcher. Vous pouvez fermer cette page.', 'Impossible de confirmer la connexion', 'Réessayez depuis Dante Launcher.'],
+ de: ['Fertig!', 'Dein Steam-Konto ist jetzt mit den Kommentaren von Dante Launcher verbunden. Du kannst diese Seite schließen.', 'Die Anmeldung konnte nicht bestätigt werden', 'Bitte versuche es erneut über Dante Launcher.'],
 };
 function loginPage(request, ok) {
  const lang = (String(request.headers.get('accept-language') || '').match(/^(pt|en|es|fr|de)/i)?.[1] || 'en').toLowerCase(), t = LOGIN_TEXT[lang] || LOGIN_TEXT.en;
  const title = ok ? t[0] : t[2], body = ok ? t[1] : t[3];
- const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Taiga Launcher</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#1b2838;color:#dcdedf;font-family:"Motiva Sans",Arial,sans-serif}main{max-width:460px;padding:32px;background:#16202d;border-radius:4px;box-shadow:0 8px 32px #0008;text-align:center}h1{margin:0 0 12px;font-size:22px;color:${ok ? '#a4d007' : '#ff8a8a'}}p{margin:0;line-height:1.5;color:#acb2b8}</style></head><body><main><h1>${title}</h1><p>${body}</p></main></body></html>`;
+ const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dante Launcher</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#1b2838;color:#dcdedf;font-family:"Motiva Sans",Arial,sans-serif}main{max-width:460px;padding:32px;background:#16202d;border-radius:4px;box-shadow:0 8px 32px #0008;text-align:center}h1{margin:0 0 12px;font-size:22px;color:${ok ? '#a4d007' : '#ff8a8a'}}p{margin:0;line-height:1.5;color:#acb2b8}</style></head><body><main><h1>${title}</h1><p>${body}</p></main></body></html>`;
  return new Response(html, {status: ok ? 200 : 400, headers: {'content-type': 'text/html; charset=utf-8', ...noStore, 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'"}});
 }
 
@@ -465,7 +465,7 @@ async function admin(request, env, d, url) {
 }
 
 // Página de moderação: a chave fica só nesta aba (sessionStorage); tudo da lista é escrito como texto (nunca HTML).
-const ADMIN_HTML = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moderação · Taiga Launcher</title>
+const ADMIN_HTML = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moderação · Dante Launcher</title>
 <style>body{margin:0;background:#1b2838;color:#dcdedf;font:14px Arial,sans-serif}header{display:flex;gap:8px;align-items:center;padding:14px 18px;background:#171a21;position:sticky;top:0}h1{font-size:16px;margin:0 auto 0 0}input,button{font:inherit;border-radius:3px;border:1px solid #3d4450;background:#2a3f5a;color:#fff;padding:6px 10px}button{cursor:pointer}main{max-width:900px;margin:0 auto;padding:16px}.c{display:flex;gap:12px;padding:12px;margin:0 0 10px;background:#16202d;border-radius:3px}.c.h{opacity:.6;border-left:3px solid #ff8a8a}.c img{width:40px;height:40px;border-radius:2px}.m{flex:1;min-width:0}.t{white-space:pre-wrap;word-break:break-word;margin:6px 0}.s{color:#8f98a0;font-size:12px}.a{display:flex;gap:6px;flex-wrap:wrap}</style></head>
 <body><header><h1>Moderação dos comentários</h1><label><input type="checkbox" id="all"> todos</label><input id="key" type="password" placeholder="ADMIN_KEY" autocomplete="off"><button id="go">Carregar</button></header><main id="list"></main>
 <script>

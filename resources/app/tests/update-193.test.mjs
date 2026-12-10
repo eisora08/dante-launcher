@@ -54,10 +54,10 @@ test('Package for another PC: whole program, renamed exe, API keys of this PC, n
  const r=await buildPortablePackage({installDir:inst,out,keys:{sgdbKey:'S'.repeat(32),igdbId:'id123',igdbSecret:''},version:'9.9'});
  assert.deepEqual(r.keys,['sgdbKey','igdbId']);
  let names;try{names=execFileSync('unzip',['-Z1',out]).toString().trim().split('\n').sort();}catch{t.skip('unzip ausente');return;}
- assert.deepEqual(names,['Taiga Launcher/LEIA-ME.txt','Taiga Launcher/Taiga Launcher.exe','Taiga Launcher/ffmpeg.dll','Taiga Launcher/resources/app/THIRD-PARTY-NOTICES.md','Taiga Launcher/resources/app/chaves.json','Taiga Launcher/resources/app/server.mjs','Taiga Launcher/resources/app/web/app.js']);
+ assert.deepEqual(names,['Dante Launcher/LEIA-ME.txt','Dante Launcher/Dante Launcher.exe','Dante Launcher/ffmpeg.dll','Dante Launcher/resources/app/THIRD-PARTY-NOTICES.md','Dante Launcher/resources/app/chaves.json','Dante Launcher/resources/app/server.mjs','Dante Launcher/resources/app/web/app.js']);
  execFileSync('unzip',['-tq',out]);
- const keys=JSON.parse(execFileSync('unzip',['-p',out,'Taiga Launcher/resources/app/chaves.json']).toString());assert.equal(keys.sgdbKey,'S'.repeat(32));assert.equal(keys.igdbSecret,undefined);
- assert.equal(execFileSync('unzip',['-p',out,'Taiga Launcher/resources/app/web/app.js']).toString().length,5000);
+ const keys=JSON.parse(execFileSync('unzip',['-p',out,'Dante Launcher/resources/app/chaves.json']).toString());assert.equal(keys.sgdbKey,'S'.repeat(32));assert.equal(keys.igdbSecret,undefined);
+ assert.equal(execFileSync('unzip',['-p',out,'Dante Launcher/resources/app/web/app.js']).toString().length,5000);
  // Chaves também ao lado do .exe ou na pasta de dados.
  const exeDir=path.join(d,'exe'),dataDir=path.join(d,'data');write(path.join(dataDir,'chaves.json'),JSON.stringify({sgdbKey:'K'.repeat(32)}));
  assert.equal(readBuiltinKeys([path.join(d,'none'),exeDir,dataDir],{}).sgdbKey,'K'.repeat(32));

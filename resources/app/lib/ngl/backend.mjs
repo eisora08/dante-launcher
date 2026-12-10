@@ -1,8 +1,8 @@
-// Backend do NativeGameLink for Steam (MIT, David Miranda) portado para o Taiga Launcher.
+// Backend do NativeGameLink for Steam (MIT, David Miranda) portado para o Dante Launcher.
 // O frontend original do NGL roda dentro da Steam e chama estas funções pelos mesmos nomes que usava no
-// Millennium (callables). Aqui elas usam os dados do Taiga Launcher: jogos com AppID da Steam usam o AppID real;
+// Millennium (callables). Aqui elas usam os dados do Dante Launcher: jogos com AppID da Steam usam o AppID real;
 // jogos de emulador recebem um AppID virtual e a página é montada com os metadados, as artes, as
-// conquistas (RetroAchievements/locais) e o tempo de jogo do Taiga Launcher.
+// conquistas (RetroAchievements/locais) e o tempo de jogo do Dante Launcher.
 // Não foram portados: simulação de conquistas, sincronização de conquistas com a conta Steam e "card farming".
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,7 +36,7 @@ const trustedImageHost = url => /^https:\/\/([a-z0-9-]+\.)*(steamgriddb\.com|ste
 const unsignedId = v => { const n = Number(v); return Number.isFinite(n) ? (n < 0 ? n + 4294967296 : n) >>> 0 : null; };
 
 // Recursos sempre mostrados nos jogos de emulador (mesmos IDs de categoria da Loja; 9901 é o "Salvamento local"
-// do Taiga Launcher, desenhado pelo frontend com ícone próprio). Textos no idioma pedido pela Steam.
+// do Dante Launcher, desenhado pelo frontend com ícone próprio). Textos no idioma pedido pela Steam.
 const VIRTUAL_FEATURES = [
  [2, {english: 'Single-player', brazilian: 'Um jogador', portuguese: 'Um jogador', spanish: 'Un jugador', latam: 'Un jugador', french: 'Solo', german: 'Einzelspieler', italian: 'Giocatore singolo'}],
  [22, {english: 'Achievements', brazilian: 'Conquistas', portuguese: 'Conquistas', spanish: 'Logros', latam: 'Logros', french: 'Succès', german: 'Errungenschaften', italian: 'Obiettivi'}],
@@ -90,7 +90,7 @@ export function createNglBackend(host) {
  const readMappings = () => readJson(file('mappings.json'), null) || readJson(file('mappings.backup.json'), {}) || {};
  const writeMappings = data => writeJsonAtomic(file('mappings.json'), data) && (writeJsonAtomic(file('mappings.backup.json'), data), true);
  const shortcutKey = id => 'shortcut:' + unsignedId(id);
- // Todo jogo do Taiga Launcher na Steam tem página: AppID real da Steam quando houver; senão, AppID virtual (também jogos de PC).
+ // Todo jogo do Dante Launcher na Steam tem página: AppID real da Steam quando houver; senão, AppID virtual (também jogos de PC).
  const ownMappings = () => { const out = {}; for (const g of host.games()) { const sid = g.bindings?.[account()]; if (!sid || g.nglDismissed) continue; const appId = host.steamAppIdOf(g) || virtualAppIdFor(g.uuid || g.id); if (appId) out[shortcutKey(sid)] = String(appId); } return out; };
  const allMappings = () => ({...readMappings(), ...ownMappings()});
  const ourGameForKey = key => { const m = String(key || '').match(/^shortcut:(-?\d+)$/); return m ? host.shortcutGame(unsignedId(m[1])) : null; };
@@ -100,18 +100,18 @@ export function createNglBackend(host) {
   const data = readMappings(); data[String(key)] = String(steamId); return writeMappings(data);
  }
  // Atalho que a Steam ainda não gravou em disco (adicionado ao vivo) não é "órfão": a limpeza automática do NGL
- // (lista de atalhos do shortcuts.vdf) não pode desligar a página de um jogo do Taiga Launcher. Só um pedido explícito desliga.
+ // (lista de atalhos do shortcuts.vdf) não pode desligar a página de um jogo do Dante Launcher. Só um pedido explícito desliga.
  function removeMapping(key, {sweep = false} = {}) {
   const g = ourGameForKey(key);
-  // 2.2.3: a limpeza automática nunca desliga um jogo do Taiga Launcher (ela chegou a apagar a ligação de jogos de
+  // 2.2.3: a limpeza automática nunca desliga um jogo do Dante Launcher (ela chegou a apagar a ligação de jogos de
   // loja com a Steam, que voltavam para a página simples). Só o pedido explícito (remove_mapping) desliga.
-  if (g) { if (sweep) { log('Remoção automática ignorada para jogo do Taiga Launcher: ' + g.title); return true; } host.unlinkGame(g); return true; }
+  if (g) { if (sweep) { log('Remoção automática ignorada para jogo do Dante Launcher: ' + g.title); return true; } host.unlinkGame(g); return true; }
   const data = readMappings(); delete data[String(key)]; return writeMappings(data);
  }
 
  // ── shortcut_registry.lua / get_shortcut_details ──
  function diskShortcutIds() { try { const f = path.join(steamDir(), 'userdata', account(), 'config', 'shortcuts.vdf'); return new Set(fs.existsSync(f) ? shortcutInfo(parseVDF(fs.readFileSync(f))).map(s => s.appId >>> 0) : []); } catch { return new Set(); } }
- // Atalhos do shortcuts.vdf mais os jogos do Taiga Launcher já adicionados ao vivo (a Steam só grava o arquivo depois).
+ // Atalhos do shortcuts.vdf mais os jogos do Dante Launcher já adicionados ao vivo (a Steam só grava o arquivo depois).
  // Lista de atalhos (disco + jogos do Taiga): a mesma enquanto o shortcuts.vdf e o cadastro não mudarem. Antes o arquivo
  // era lido e interpretado de novo a cada pedido da Steam.
  let shortcutsMemo = null;
@@ -152,7 +152,7 @@ export function createNglBackend(host) {
   const launcher = /launcher|bootstrapper|start protected game/i.test(stem), generic = /^(game|start|play|launcher|main|app|client|run|shipping)$/i.test(stem);
   const result = extra => ({launcher_detected: launcher, generic_launcher: generic, executable: base, phase: req.phase === 'local' ? 'local' : 'all', validation_state: 'confirmed', ...extra});
   let own = sid ? host.shortcutGame(sid) : null;
-  // Atalho de emulador criado pela própria Steam: o Taiga Launcher adota o jogo e responde com o AppID virtual dele.
+  // Atalho de emulador criado pela própria Steam: o Dante Launcher adota o jogo e responde com o AppID virtual dele.
   if (!own && sid && host.adoptShortcut && (req.phase !== 'local' || /--taiga-launch\s/.test(options))) { try { own = await host.adoptShortcut({sid, exe, startDir: start, options, title}); } catch {} }
   if (own) { const appid = host.steamAppIdOf(own) || virtualAppIdFor(own.uuid || own.id); if (appid) return result({candidates: [{appid: String(appid), name: own.title, image: isVirtualAppId(appid) ? host.artUrl(own.art?.wide || own.art?.cover) : 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/' + appid + '/header.jpg', score: 100, confidence: 'exact', reasons: ['taigasteam_identified'], executable_match: true, direct: true, evidence_tier: 'proof'}], source: 'taigasteam'}); }
   const ev = evidenceAppId(exe, start, options);
@@ -194,7 +194,7 @@ export function createNglBackend(host) {
   const appid = String(req.steam_app_id ?? req.appid ?? ''), lang = safeLanguage(req.language);
   if (!/^\d+$/.test(appid)) return {error: 'invalid_appid'};
   if (isVirtualAppId(appid)) {
-   // Jogos de emulador: capa vertical, fundo, logo e dados do Taiga Launcher no lugar dos ativos da Loja.
+   // Jogos de emulador: capa vertical, fundo, logo e dados do Dante Launcher no lugar dos ativos da Loja.
    const g = host.virtualGame(Number(appid)); if (!g) return {found: false, appid, source: 'taigasteam'};
    const m = g.metadata || {}, art = g.art || {};
    return {found: !!(art.cover || art.hero || art.logo || art.wide), appid, source: 'taigasteam', portrait: host.artUrl(art.cover), hero: host.artUrl(art.hero), hero2x: '', logo: host.artUrl(art.logo), wide: host.artUrl(art.wide), legacy_header: '', legacy_logo: '', icon: '', shortcut_icon: '', shortcut_icons: [],
@@ -228,7 +228,7 @@ export function createNglBackend(host) {
   if (!result.wide) result.wide = legacyHeader;
   return libraryCache.set(key, result);
  }
- // SteamGridDB (artwork_candidates.lua). A chave salva no Taiga Launcher entra junto com a do NGL.
+ // SteamGridDB (artwork_candidates.lua). A chave salva no Dante Launcher entra junto com a do NGL.
  const apiKeys = input => { const keys = []; const add = v => { v = trim(v); if (v.length >= 16 && v.length <= 160 && !keys.includes(v)) keys.push(v); }; add(input?.api_key); for (const k of Array.isArray(input?.api_keys) ? input.api_keys : []) add(k); add(host.config().sgdbKey); return keys; };
  async function sgdb(p, key) { const r = await httpGet('https://www.steamgriddb.com/api/v2/' + p, {headers: {Accept: 'application/json', Authorization: 'Bearer ' + key}, timeout: 6}); if (!r || r.status !== 200) return null; try { return JSON.parse(r.body); } catch { return null; } }
  const QUALITY = {portrait: {w: 300, h: 400, min: .5, max: .85}, hero: {w: 1280, h: 400, min: 2.35, max: 3.65}, wide: {w: 800, h: 350, min: 1.8, max: 2.65}, icon: {w: 32, h: 32}};
@@ -309,7 +309,7 @@ export function createNglBackend(host) {
  }
  function removeGridFiles(sid, suffixes) {
   const s = String(sid || '').match(/\d+/)?.[0]; if (!s || !fs.existsSync(gridDir())) return 0;
-  // As artes dos jogos do Taiga Launcher são gerenciadas pelo programa.
+  // As artes dos jogos do Dante Launcher são gerenciadas pelo programa.
   if (isOurShortcut(s)) return 0;
   const n = Number(s), ids = n >= 2147483648 ? [s, String(n - 4294967296)] : [s]; let removed = 0;
   for (const id of ids) { for (const suf of suffixes) for (const ext of ['jpg', 'jpeg', 'png', 'tga', 'ico']) { const f = path.join(gridDir(), id + suf + '.' + ext); if (fs.existsSync(f)) { try { fs.rmSync(f); removed++; } catch {} } } if (suffixes.includes('_logo') || suffixes.includes('')) { const j = path.join(gridDir(), id + '.json'); if (fs.existsSync(j)) { try { fs.rmSync(j); removed++; } catch {} } } }
@@ -336,7 +336,7 @@ export function createNglBackend(host) {
   const list = (data?.achievements || []).map(a => ({name: String(a.id), display_name: a.title || String(a.id), description: a.description || '', icon: absUrl(a.icon), icon_gray: absUrl(a.lockedIcon || a.icon), hidden: !!a.hidden, global_percent: Number(a.globalPercent) || 0, global_percent_known: a.globalPercent !== null && a.globalPercent !== undefined, earned: !!a.unlocked, earned_time: a.unlocked ? dateSeconds(a.date) : 0, progress: Number(a.progress) || 0, max_progress: Number(a.maxProgress) || 0, is_online: false, client_writable: false}));
   let playtime = null; try { playtime = playtimeFor({shortcut_app_id: stateAppId}); } catch {}
   try { const sp = host.steamPlaytime?.(metadataAppId); if (sp && sp.playtime > 0) playtime = {ok: true, minutes_forever: sp.playtime, minutes_last_two_weeks: Number(playtime?.minutes_last_two_weeks) || 0, last_played_at: sp.lastPlayed || undefined, source: 'steam'}; } catch {}
-  return {found: list.length > 0, appid: metadataAppId, metadata_appid: metadataAppId, state_appid: stateAppId, root: '', path: data?.progressFile || '', metadata_source: data?.source || 'Taiga Launcher', state_source: data?.provider || 'taigasteam', simulation_enabled: false, simulate_unlock_all: false, unlock_online: false, zero_progress: !list.some(a => a.earned), unlocked: list.filter(a => a.earned).length, total: list.length, achievements: list, playtime, taiga_status: list.length ? 'ok' : String(data?.status || 'unavailable'), taiga_provider: String(data?.provider || '')};
+  return {found: list.length > 0, appid: metadataAppId, metadata_appid: metadataAppId, state_appid: stateAppId, root: '', path: data?.progressFile || '', metadata_source: data?.source || 'Dante Launcher', state_source: data?.provider || 'taigasteam', simulation_enabled: false, simulate_unlock_all: false, unlock_online: false, zero_progress: !list.some(a => a.earned), unlocked: list.filter(a => a.earned).length, total: list.length, achievements: list, playtime, taiga_status: list.length ? 'ok' : String(data?.status || 'unavailable'), taiga_provider: String(data?.provider || '')};
  }
 
  // ── playtime.lua ──
@@ -356,7 +356,7 @@ export function createNglBackend(host) {
  }
  function session(req, kind) {
   const id = ptKey(req); if (!id) return {ok: false, error: 'missing_shortcut_app_id'};
-  // Jogos do Taiga Launcher já têm o tempo registrado pelo próprio programa; não contar duas vezes.
+  // Jogos do Dante Launcher já têm o tempo registrado pelo próprio programa; não contar duas vezes.
   if (host.shortcutGame(Number(id))) return kind === 'start' ? {ok: true, instance_id: String(req.instance_id || Date.now())} : {ok: true};
   const s = loadPt(), list = s.sessions[id] ||= [], now = Math.floor(Date.now() / 1000), inst = String(req.instance_id || '');
   if (kind === 'start') { const ex = list.find(x => x.instance_id === (inst || String(now))); if (ex) ex.ended_at = now; else list.push({instance_id: inst || String(now), started_at: now, ended_at: now}); savePt(); return {ok: true, instance_id: inst || String(now)}; }
@@ -419,7 +419,7 @@ export function createNglBackend(host) {
   restore_steam_appid_file: async () => JSON.stringify({ok: true, restored: false}),
   suppress_admin_prompt: async () => true,
   factory_reset: async args => { const r = decodeRequest(args); writeMappings({}); if (r.delete_playtime === true) { pt = {version: 2, sessions: {}, aliases: {}, offsets: {}}; savePt(); } return JSON.stringify({ok: true, deleted_playtime: r.delete_playtime === true}); },
-  // Taiga Launcher: jogos de loja não instalados (botões Instalar/Cancelar e progresso na página do jogo).
+  // Dante Launcher: jogos de loja não instalados (botões Instalar/Cancelar e progresso na página do jogo).
   taiga_install_state: async ({shortcut_app_id} = {}) => { const g = host.shortcutGame?.(shortcut_app_id); if (!g || !host.install) return JSON.stringify({state: 'unknown'}); return JSON.stringify({...host.install.state(g), title: g.title}); },
   taiga_install_start: async ({shortcut_app_id, via, dir, desktop, start_menu} = {}) => { const g = host.shortcutGame?.(shortcut_app_id); if (!g || !host.install) return JSON.stringify({state: 'unknown'}); try { return JSON.stringify(await host.install.start(g, {via: ['launcher', 'legendary'].includes(via) ? via : '', dir: typeof dir === 'string' ? dir : '', shortcuts: desktop !== undefined || start_menu !== undefined ? {desktop: !!desktop, startMenu: !!start_menu} : null})); } catch (e) { return JSON.stringify({state: 'error', error: String(e.message || e).slice(0, 300)}); } },
   taiga_install_info: async ({shortcut_app_id, wait} = {}) => { const g = host.shortcutGame?.(shortcut_app_id); if (!g || !host.install?.info) return JSON.stringify({state: 'unknown'}); try { return JSON.stringify(await host.install.info(g, {wait: !!wait})); } catch (e) { return JSON.stringify({state: 'error', error: String(e.message || e).slice(0, 300)}); } },
@@ -435,7 +435,7 @@ export function createNglBackend(host) {
   taiga_install_cancel: async ({shortcut_app_id} = {}) => { const g = host.shortcutGame?.(shortcut_app_id); if (!g || !host.install) return JSON.stringify({state: 'unknown'}); return JSON.stringify(await host.install.cancel(g)); },
   fe_log: async ({msg} = {}) => { log('[NGL] ' + String(msg).slice(0, 2000)); return 'ok'; },
  };
- // Notícias que a Steam só tem em inglês: título e resumo traduzidos para o idioma do Taiga Launcher (cache permanente;
+ // Notícias que a Steam só tem em inglês: título e resumo traduzidos para o idioma do Dante Launcher (cache permanente;
  // no máximo 8 por vez e 6 s de espera, o que não ficar pronto aparece traduzido na próxima abertura).
  const ENGLISH = /\b(the|and|is|are|we|you|your|to|of|with|for|this|that|now|have|has|our|will|new|from)\b/gi;
  const looksEnglish = t => (String(t || '').match(ENGLISH) || []).length >= 2 || /^[\x00-\x7f]*$/.test(String(t || '')) && (String(t || '').match(ENGLISH) || []).length >= 1;
@@ -454,7 +454,7 @@ export function createNglBackend(host) {
  }
  async function call(method, args) {
   const fn = calls[method]; if (!fn) throw Error('unknown_method:' + method);
-  // Loja, notícias, cartas e comunidade sempre no idioma escolhido no Taiga Launcher (não no da Steam).
+  // Loja, notícias, cartas e comunidade sempre no idioma escolhido no Dante Launcher (não no da Steam).
   const lang = steamLanguageFor(language()), a = args && typeof args === 'object' ? {...args} : {};
   if ('language' in a) a.language = lang;
   if (typeof a.request_json === 'string') { try { const r = JSON.parse(a.request_json); if (r && typeof r === 'object' && 'language' in r) { r.language = lang; a.request_json = JSON.stringify(r); } } catch {} }

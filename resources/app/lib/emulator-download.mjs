@@ -7,7 +7,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 
 const run = promisify(execFile);
-// profile: chave do perfil no Taiga Launcher; repo: GitHub oficial; asset: arquivo .zip do Windows x64.
+// profile: chave do perfil no Dante Launcher; repo: GitHub oficial; asset: arquivo .zip do Windows x64.
 export const DOWNLOADS = {
  psp: {name: 'PPSSPP', repo: 'hrydgard/ppsspp', site: tag => 'https://www.ppsspp.org/files/' + tag.replace(/^v/, '').replace(/\./g, '_') + '/ppsspp_win.zip'},
  ps1: {name: 'DuckStation', repo: 'stenzek/duckstation', asset: /^duckstation-windows-x64-release\.zip$/i},

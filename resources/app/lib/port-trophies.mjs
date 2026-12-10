@@ -2,11 +2,11 @@
 //
 // O jogo continua chamando as funções de troféu do console (sceNpTrophyUnlockTrophy). O port não tem PSN, então
 // só escreve o desbloqueio na saída do jogo ("Runtime: trophy 12 unlocked"), que o launcher grava em last_run.log.
-// O Taiga Launcher:
+// O Dante Launcher:
 //  1. acha o dump do jogo (PARAM.SFO perto do .exe ou citado nas configurações do port);
 //  2. lê a lista de troféus do próprio dump (arquivo TRP): ícones sempre; nomes, descrições e tipo
 //     (bronze/prata/ouro/platina) direto no PS3 e, no PS4, com a chave de troféus que o usuário já tem
-//     configurada no shadPS4 (o Taiga Launcher não traz chave nenhuma) ou com os arquivos já extraídos pelo shadPS4;
+//     configurada no shadPS4 (o Dante Launcher não traz chave nenhuma) ou com os arquivos já extraídos pelo shadPS4;
 //  3. acompanha o log enquanto o jogo roda e guarda cada troféu desbloqueado (o log é apagado a cada sessão);
 //  4. calcula a platina quando todos os outros troféus estão completos.
 import fs from 'node:fs';
@@ -68,7 +68,7 @@ export function decryptESFM(data, trophyKey, npCommId) {
  return /<trophyconf\b/i.test(text.toString('utf8')) ? text : null;
 }
 
-// Chave de troféus do PS4: a do usuário (configurações do Taiga Launcher, ou keys.json/config.toml do shadPS4).
+// Chave de troféus do PS4: a do usuário (configurações do Dante Launcher, ou keys.json/config.toml do shadPS4).
 export function findTrophyKey(config = {}, {extraDirs = [], env = process.env} = {}) {
  const hex = v => { const s = String(v || '').trim().replace(/^0x/i, ''); return /^[0-9a-f]{32}$/i.test(s) ? Buffer.from(s, 'hex') : null; };
  const own = hex(config.ps4TrophyKey); if (own) return own;
@@ -165,7 +165,7 @@ function readPortTrophyDefinitions(port, {config = {}, dataDir, language = 'pt-B
  return null;
 }
 
-// ── Progresso guardado pelo Taiga Launcher (o port não guarda) ──
+// ── Progresso guardado pelo Dante Launcher (o port não guarda) ──
 export class PortTrophyStore {
  constructor(dir) { this.dir = path.join(dir, 'port-trophies'); }
  file(uuid) { return path.join(this.dir, String(uuid).replace(/[^\w-]/g, '') + '.json'); }
@@ -204,7 +204,7 @@ export function parseTrophyTexts(text) {
 }
 export function portTrophyTexts(exe) {
  // Idioma em que o launcher do port escreveu o arquivo ("# ... (language: en)"): os nomes são traduzidos para o idioma do
- // Taiga Launcher quando forem de outro.
+ // Dante Launcher quando forem de outro.
  const LANGS = {en: 'en', english: 'en', pt: 'pt-BR', 'pt-br': 'pt-BR', brazilian: 'pt-BR', portuguese: 'pt-BR', es: 'es', spanish: 'es', fr: 'fr', french: 'fr', de: 'de', german: 'de'};
  for (const d of portUserDirs(exe)) for (const name of ['trophy_texts.txt', 'trophy_names.txt']) { const f = path.join(d, name); try { if (fs.statSync(f).size < 512 * 1024) { const text = fs.readFileSync(f, 'utf8'), m = parseTrophyTexts(text); if (m.size) { const lang = (text.match(/^#.*\blanguage:\s*([a-z-]+)/im) || [])[1]; m.language = LANGS[String(lang || '').toLowerCase()] || 'en'; return m; } } } catch {} }
  return null;
@@ -292,7 +292,7 @@ export function portLogFiles(exe, {extra = []} = {}) {
 }
 
 // Acompanha os logs dos ports. onUnlock(game, trophyId, {live}), live=false para linhas antigas (o jogo rodou com
-// o Taiga Launcher fechado): o troféu entra no progresso sem notificação.
+// o Dante Launcher fechado): o troféu entra no progresso sem notificação.
 export class PortLogWatcher {
  constructor({games, onUnlock, interval = 1500}) { Object.assign(this, {games, onUnlock, interval}); this.offsets = new Map(); this.timer = null; this.startedAt = Date.now(); }
  start() { if (this.timer) return; this.timer = setInterval(() => this.tick(), this.interval); this.timer.unref?.(); this.tick(); }

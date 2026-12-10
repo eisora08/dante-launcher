@@ -3,10 +3,11 @@ import {json,save} from './files.mjs';import {launchFor} from './games.mjs';
 import {repairLaunch} from './repair-service.mjs';
 const exec=promisify(execFile),pause=ms=>new Promise(r=>setTimeout(r,ms));
 export const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
-// Pasta de dados: %LOCALAPPDATA%\Taiga Launcher. Instalações antigas (TaigaSteamPSP) são renomeadas sozinhas na
-// primeira abertura; se o Windows não deixar (pasta em uso), continua usando a antiga.
-export function defaultDataDir(){if(process.env.TAIGA_DATA)return process.env.TAIGA_DATA;const base=process.env.LOCALAPPDATA||os.homedir(),now=path.join(base,'Taiga Launcher'),old=path.join(base,'TaigaSteamPSP');
- try{if(!fs.existsSync(now)&&fs.existsSync(old))fs.renameSync(old,now);}catch{return old;}return fs.existsSync(now)||!fs.existsSync(old)?now:old;}
+// Pasta de dados: %LOCALAPPDATA%\Dante Launcher. Instalações antigas (Taiga Launcher, e antes
+// TaigaSteamPSP) são renomeadas sozinhas na primeira abertura; se o Windows não deixar (pasta em
+// uso), continua usando a antiga.
+export function defaultDataDir(){if(process.env.TAIGA_DATA)return process.env.TAIGA_DATA;const base=process.env.LOCALAPPDATA||os.homedir(),now=path.join(base,'Dante Launcher'),prev=path.join(base,'Taiga Launcher'),old=path.join(base,'TaigaSteamPSP');
+ try{if(!fs.existsSync(now)){if(fs.existsSync(prev))fs.renameSync(prev,now);else if(fs.existsSync(old))fs.renameSync(old,now);}}catch{return fs.existsSync(prev)?prev:old;}return now;}
 export function splitArguments(text){
  if(/[\r\n\0]/.test(text))throw Error('Argumentos inválidos.');const result=[];let word='',quoted=false,started=false;
  for(let i=0;i<text.length;){if(text[i]==='\\'){let n=0;while(text[i+n]==='\\')n++;if(text[i+n]==='"'){word+='\\'.repeat(Math.floor(n/2));i+=n;if(n%2){word+='"';i++;}else{quoted=!quoted;i++;}started=true;}else{word+='\\'.repeat(n);i+=n;started=true;}continue;}if(text[i]==='"'){if(quoted&&text[i+1]==='"'){word+='"';i+=2;}else{quoted=!quoted;i++;}started=true;continue;}if(/\s/.test(text[i])&&!quoted){if(started){result.push(word);word='';started=false;}i++;continue;}word+=text[i++];started=true;}
@@ -53,14 +54,14 @@ export const portCaptureFile=(dir,uuid)=>path.join(dir,'port-logs',String(uuid).
 export class LaunchEngine{
  constructor({dir,snapshot=processSnapshot,spawnProcess=spawn,shellOpen=shellStart,interval=process.platform==='win32'?2500:150,grace=1200}={}){this.dir=dir;this.snapshot=snapshot;this.spawnProcess=spawnProcess;this.shellStart=shellOpen;this.interval=interval;this.grace=grace;this.store=new SessionStore(dir);}
  async run(game,config,{command=null,demoExecutable=process.execPath,repairs=null}={}){
-  if(!UUID.test(game.uuid))throw Error('Jogo sem identificador permanente. Abra o Taiga Launcher para atualizar o cadastro.');if(game.demo)throw Error('Este cadastro não tem arquivo para executar.');{let ok=false;try{ok=fs.statSync(game.path).isFile();}catch(e){ok=/\.exe$/i.test(String(game.path))&&(e?.code==='EPERM'||e?.code==='EACCES');if(!ok&&e?.code!=='ENOENT'&&e?.code!=='ENOTDIR')throw e;}if(!ok)throw Error('Arquivo do jogo não encontrado.');}const launch=command||launchFor(game,config,demoExecutable),args=splitArguments(launch.args||'');
+  if(!UUID.test(game.uuid))throw Error('Jogo sem identificador permanente. Abra o Dante Launcher para atualizar o cadastro.');if(game.demo)throw Error('Este cadastro não tem arquivo para executar.');{let ok=false;try{ok=fs.statSync(game.path).isFile();}catch(e){ok=/\.exe$/i.test(String(game.path))&&(e?.code==='EPERM'||e?.code==='EACCES');if(!ok&&e?.code!=='ENOENT'&&e?.code!=='ENOTDIR')throw e;}if(!ok)throw Error('Arquivo do jogo não encontrado.');}const launch=command||launchFor(game,config,demoExecutable),args=splitArguments(launch.args||'');
   const lockFile=path.join(this.store.folder,game.uuid+'.lock');try{fs.writeFileSync(lockFile,JSON.stringify({pid:process.pid}),{flag:'wx'});}catch(e){if(e.code!=='EEXIST')throw e;let old;try{old=json(lockFile,null);}catch{}if(!old||processAlive(old.pid))throw Error('Este jogo já está em execução ou possui uma sessão a revisar.');fs.unlinkSync(lockFile);fs.writeFileSync(lockFile,JSON.stringify({pid:process.pid}),{flag:'wx'});}
   const started=performance.now(),record={id:crypto.randomUUID(),uuid:game.uuid,gameId:game.id,title:game.title,...(repairs?{repairs}:{}),account:config.account||'',launcherPid:process.pid,status:'starting',seconds:0,startedAt:new Date().toISOString(),heartbeatAt:new Date().toISOString()},tracked=new Map();let child,exitCode=null,spawned=false,captureFd=null;const closeCapture=()=>{if(captureFd!==null){try{fs.closeSync(captureFd);}catch{}captureFd=null;}};
   try{
    const spawnAt=Date.now(),cwd=path.dirname(launch.exe),dirs=gameDirs(game),base=path.basename(launch.exe).toLowerCase();let viaShell=false;
    launchLog(this.store.dir,'Abrindo '+game.title+': '+launch.exe+(launch.args?' '+launch.args:''));
    // Ports com troféus que só aparecem na saída do jogo (ex.: Bloodborne Windows, "Runtime: trophy N unlocked"): a
-   // saída vai para port-logs/<uuid>.log, lido pelo Taiga Launcher. Só quando o próprio .exe do jogo é aberto.
+   // saída vai para port-logs/<uuid>.log, lido pelo Dante Launcher. Só quando o próprio .exe do jogo é aberto.
    const sameExe=path.resolve(launch.exe).toLowerCase()===path.resolve(String(game.path||'')).toLowerCase();
    if(sameExe&&['pc','custom'].includes(game.profile)&&!game.native&&(()=>{try{return !!portOf(game)||portProfile(game)?.achievements==='trophies';}catch{return false;}})()){try{const f=portCaptureFile(this.dir,game.uuid);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,'');captureFd=fs.openSync(f,'a');}catch{captureFd=null;}}
    try{child=this.spawnProcess(launch.exe,args,{cwd,stdio:captureFd!==null?['ignore',captureFd,captureFd]:'ignore',shell:false,windowsHide:false});await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});}
@@ -68,7 +69,7 @@ export class LaunchEngine{
     // O Windows negou a abertura direta: abre pelo Windows (como um clique duplo).
     if(process.platform!=='win32'||!/^(EPERM|EACCES|UNKNOWN|EINVAL|E2BIG)$/.test(String(error?.code||'')))throw error;
     launchLog(this.store.dir,'Abertura direta negada ('+error.code+'); abrindo pelo Windows.');
-    let pid=null;try{pid=await this.shellStart(launch.exe,launch.args||'',cwd);}catch(e){launchLog(this.store.dir,'Abrir pelo Windows falhou: '+String(e?.message||e).slice(0,200));throw Error('O Windows não deixou abrir '+path.basename(launch.exe)+' ('+error.code+'). Se o jogo pede administrador, abra-o uma vez pelo próprio atalho e confirme; se for o antivírus, libere o Taiga Launcher.');}
+    let pid=null;try{pid=await this.shellStart(launch.exe,launch.args||'',cwd);}catch(e){launchLog(this.store.dir,'Abrir pelo Windows falhou: '+String(e?.message||e).slice(0,200));throw Error('O Windows não deixou abrir '+path.basename(launch.exe)+' ('+error.code+'). Se o jogo pede administrador, abra-o uma vez pelo próprio atalho e confirme; se for o antivírus, libere o Dante Launcher.');}
     child=null;viaShell=true;if(pid){tracked.set(pid,{born:null,endedAt:null});record.rootPid=pid;}
    }
    spawned=true;record.status='running';if(child){record.rootPid=child.pid;tracked.set(child.pid,{born:null,endedAt:null});child.once('exit',code=>{exitCode=code;record.rootExitedAt=Date.now();const root=tracked.get(child.pid);if(root)root.endedAt=record.rootExitedAt;});}
@@ -92,12 +93,12 @@ export class LaunchEngine{
   finally{try{if(json(lockFile,null)?.pid===process.pid)fs.unlinkSync(lockFile);}catch{}}
  }
 }
-// Jogo de loja ainda não instalado: pede ao Taiga Launcher aberto que instale (Epic) ou abra a página no app Xbox.
+// Jogo de loja ainda não instalado: pede ao Dante Launcher aberto que instale (Epic) ou abra a página no app Xbox.
 async function requestInstall(game,config){
  const port=Number(config.port)||48767;
  try{const res=await fetch('http://127.0.0.1:'+port+'/api/store-install',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+config.adminToken},body:JSON.stringify({id:game.id}),signal:AbortSignal.timeout(30000)});const r=await res.json().catch(()=>({}));if(r.error)throw Error(r.error);return {install:true,...r};}
- catch(e){if(/fetch failed|ECONNREFUSED|abort/i.test(String(e.message||e)))throw Error('Abra o Taiga Launcher para instalar '+game.title+'.');throw e;}
+ catch(e){if(/fetch failed|ECONNREFUSED|abort/i.test(String(e.message||e)))throw Error('Abra o Dante Launcher para instalar '+game.title+'.');throw e;}
 }
 export async function standaloneLaunch(uuid,{dir=defaultDataDir()}={}){
- if(!UUID.test(uuid))throw Error('Identificador do jogo inválido.');const config=json(path.join(dir,'config.json'),null),db=json(path.join(dir,'games.json'),null),game=db?.games?.find(g=>g.uuid===uuid);if(!config||!game)throw Error('Jogo não encontrado no Taiga Launcher.');if(game.notInstalled)return requestInstall(game,config);const engine=new LaunchEngine({dir});const repaired=await repairLaunch(game,config);return engine.run(repaired.game,repaired.config,{repairs:repaired.changes});
+ if(!UUID.test(uuid))throw Error('Identificador do jogo inválido.');const config=json(path.join(dir,'config.json'),null),db=json(path.join(dir,'games.json'),null),game=db?.games?.find(g=>g.uuid===uuid);if(!config||!game)throw Error('Jogo não encontrado no Dante Launcher.');if(game.notInstalled)return requestInstall(game,config);const engine=new LaunchEngine({dir});const repaired=await repairLaunch(game,config);return engine.run(repaired.game,repaired.config,{repairs:repaired.changes});
 }

@@ -80,10 +80,10 @@ test('Remove everything: the Taiga Launcher collection is deleted from Steam clo
  assert.deepEqual(JSON.parse(w[1][1].toString()),[[1,'6']]);
 });
 
-test('Data folder: old TaigaSteamPSP is renamed to "Taiga Launcher" on first start', async t => {
+test('Data folder: old TaigaSteamPSP (and Taiga Launcher) is renamed to "Dante Launcher" on first start', async t => {
  const {defaultDataDir}=await import('../lib/launch-engine.mjs');
  const d=tmp(t),old={l:process.env.LOCALAPPDATA,t:process.env.TAIGA_DATA};t.after(()=>{if(old.l===undefined)delete process.env.LOCALAPPDATA;else process.env.LOCALAPPDATA=old.l;if(old.t!==undefined)process.env.TAIGA_DATA=old.t;});
  delete process.env.TAIGA_DATA;process.env.LOCALAPPDATA=d;write(path.join(d,'TaigaSteamPSP','games.json'),'{"games":[]}');
- assert.equal(defaultDataDir(),path.join(d,'Taiga Launcher'));assert.ok(fs.existsSync(path.join(d,'Taiga Launcher','games.json')));assert.ok(!fs.existsSync(path.join(d,'TaigaSteamPSP')));
- assert.equal(defaultDataDir(),path.join(d,'Taiga Launcher'),'segunda vez: só usa a nova');
+ assert.equal(defaultDataDir(),path.join(d,'Dante Launcher'));assert.ok(fs.existsSync(path.join(d,'Dante Launcher','games.json')));assert.ok(!fs.existsSync(path.join(d,'TaigaSteamPSP')));
+ assert.equal(defaultDataDir(),path.join(d,'Dante Launcher'),'segunda vez: só usa a nova');
 });

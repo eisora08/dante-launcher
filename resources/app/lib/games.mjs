@@ -201,14 +201,14 @@ export function measureGameFolder(input){
 }
 export function launchFor(g,config,demoExecutable){
  if(g.demo)return {exe:demoExecutable,args:'--taiga-demo '+g.id};
- // Jogo de loja ainda não instalado: o atalho abre o Taiga Launcher, que instala.
+ // Jogo de loja ainda não instalado: o atalho abre o Dante Launcher, que instala.
  if(g.notInstalled)return {exe:demoExecutable||process.execPath,args:'--taiga-launch '+(g.uuid||g.id)};
  const profile=g.profile||'psp';if(!PROFILES[profile])throw Error('Perfil de execução inválido.');
  if(profile==='pc'){if(!/\.exe$/i.test(g.path))throw Error('Um jogo Windows precisa de um arquivo .exe.');return {exe:g.path,args:g.launch?.args||''};}
  // Jogos de lojas que exigem o próprio iniciador (Epic gerenciado, Ubisoft, Amazon): abre o link da loja.
  if(profile==='store'){const exe=g.launch?.exe;if(!exe||!fs.existsSync(exe))throw Error('Iniciador da loja não encontrado para '+g.title);const args=String(g.launch?.args||'');if(/[\r\n\0"]/.test(args))throw Error('Link da loja inválido.');
   // Riot Client: argumentos de produto (não é um link). Xbox: shell:AppsFolder\<família>!<app>.
-  // Legendary (jogos da Epic instalados pelo Taiga Launcher): "launch <app>".
+  // Legendary (jogos da Epic instalados pelo Dante Launcher): "launch <app>".
   if(/^legendary(?:\.exe)?$/i.test(path.basename(exe))&&/^launch [\w.-]{1,120}$/.test(args))return {exe,args:args+' --skip-version-check'};
   if(/^riotclientservices\.exe$/i.test(path.basename(exe))&&/^--launch-product=[\w-]+ --launch-patchline=[\w-]+$/.test(args))return {exe,args};
   if(!/^(?:com\.epicgames\.launcher|uplay|amazon-games|goggalaxy|steam|heroic|battlenet|link2ea|origin2):\/\//.test(args)&&!/^shell:AppsFolder\\[\w.-]+_[0-9a-z]{13}![\w.-]+$/.test(args))throw Error('Link da loja inválido.');return {exe,args:'"'+args+'"'};}

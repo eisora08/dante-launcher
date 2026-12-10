@@ -1,4 +1,4 @@
-// Catálogo de plataformas do Taiga Launcher.
+// Catálogo de plataformas do Dante Launcher.
 // Cada plataforma reúne os identificadores usados pelas fontes externas (IGDB,
 // RetroAchievements, libretro), os nomes de pasta mais comuns em coleções de
 // ROMs (EmuDeck, ES-DE, RetroBat, Batocera, LaunchBox, RomM, RetroArch, Redump

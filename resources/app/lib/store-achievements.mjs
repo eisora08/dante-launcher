@@ -1,4 +1,4 @@
-// Conquistas de jogos de outras lojas, no mesmo formato usado pelo RetroAchievements e pela Steam no Taiga Launcher.
+// Conquistas de jogos de outras lojas, no mesmo formato usado pelo RetroAchievements e pela Steam no Dante Launcher.
 // Rotas estudadas no SuccessStory/playnite-plugincommon (MIT, Lacro59):
 //  - Epic: GraphQL público do launcher (launcher.store.epicgames.com/graphql). A lista de conquistas
 //    (productAchievementsRecordBySandbox) é pública; o progresso vem do perfil do jogador
@@ -82,11 +82,11 @@ export class StoreAchievements {
   if (!rec?.productId) return this.store(key, {productId: '', achievements: []});
   return this.store(key, {productId: rec.productId, achievements: (rec.achievements || []).map(x => x?.achievement).filter(a => a?.name)});
  }
- // auth: sessão da Epic (login no Taiga Launcher), como o SuccessStory: permite ler o progresso mesmo com o perfil privado.
+ // auth: sessão da Epic (login no Dante Launcher), como o SuccessStory: permite ler o progresso mesmo com o perfil privado.
  async epic({namespace, accountId, language = 'pt-BR', live = false, auth = null}) {
   const schema = await this.epicSchema(namespace, language);
   // A Epic devolve o texto em inglês quando o jogo não tem tradução: compara com a versão em inglês para saber o
-  // que ainda precisa ser traduzido para o idioma do Taiga Launcher.
+  // que ainda precisa ser traduzido para o idioma do Dante Launcher.
   let english = null; if (schema.achievements.length && (EPIC_LOCALE[language] || 'en-US') !== 'en-US') { try { english = new Map((await this.epicSchema(namespace, 'en')).achievements.map(a => [String(a.name), a])); } catch {} }
   const langOf = (a, field) => { if (!english) return (EPIC_LOCALE[language] || 'en-US') === 'en-US' ? 'en' : language; const e = english.get(String(a.name)); if (!e) return language; const pick = x => String(x[field] || '').trim(); return pick(a) && pick(a) === pick(e) && /[a-z]/i.test(pick(a)) ? 'en' : language; };
   if (!schema.achievements.length) return {status: 'unmapped', provider: 'epic', source: 'Epic Games', message: 'Este jogo não tem conquistas na Epic.', achievements: []};
@@ -129,7 +129,7 @@ export class StoreAchievements {
   const achievements = (Array.isArray(list) ? list : []).map(x => { const a = x?.achievement || {}, st = x?.stats?.[userId] || {}; const unlocked = !!st.isUnlocked; return {id: String(a.id || a.key || a.name), title: String(a.name || '').trim(), description: String(a.description || '').trim(), icon: a.imageUrlUnlocked2 || a.image_url_unlocked_2 || a.imageUrlUnlocked || '', lockedIcon: a.imageUrlLocked2 || a.image_url_locked_2 || a.imageUrlLocked || '', hidden: a.visible === false, unlocked, date: unlocked && st.unlockDate ? new Date(Number(st.unlockDate) * 1000).toISOString() : null, globalPercent: Number.isFinite(Number(a.rarity)) ? Number(a.rarity) : null}; }).filter(a => a.id);
   return this.store(key, {status: 'ok', provider: 'gog', source: 'GOG', sourceLanguage: language, progressKnown: true, achievements});
  }
- // Xbox / Microsoft Store: conquistas da conta Xbox (login no Taiga Launcher). O jogo é achado na lista de títulos da
+ // Xbox / Microsoft Store: conquistas da conta Xbox (login no Dante Launcher). O jogo é achado na lista de títulos da
  // conta pelo nome do pacote (PFN) ou, se faltar, pelo nome.
  async xbox({session, pfn = '', titleId = '', name = '', altNames = [], language = 'pt-BR', live = false}) {
   if (!session?.xsts?.token) return {status: 'unconfigured', provider: 'xbox', source: 'Xbox', message: 'Entre com a sua conta Microsoft em Contas para ver as conquistas do Xbox.', achievements: []};

@@ -1,10 +1,10 @@
-// Perfil público do Taiga Launcher (opcional): permite que amigos que também usam o Taiga Launcher vejam, no SEU perfil da
-// Comunidade Steam, os jogos adicionados pelo Taiga Launcher (cartões, contadores e conquistas).
+// Perfil público do Dante Launcher (opcional): permite que amigos que também usam o Dante Launcher vejam, no SEU perfil da
+// Comunidade Steam, os jogos adicionados pelo Dante Launcher (cartões, contadores e conquistas).
 //
 // Leve por desenho:
 //  - O arquivo é pequeno (só textos, números e endereços https das capas e ícones; nenhuma imagem é enviada).
 //  - Só é publicado quando muda, e no máximo a cada 10 minutos.
-//  - O Taiga Launcher do amigo baixa o arquivo só ao abrir o seu perfil e guarda por 10 minutos.
+//  - O Dante Launcher do amigo baixa o arquivo só ao abrir o seu perfil e guarda por 10 minutos.
 //  - Sem servidor configurado (padrão), nada sai do PC: o arquivo fica apenas em <dados>\public-profile.json.
 //
 // Protocolo (para um servidor futuro, ex.: tools/profile-server/worker.js):

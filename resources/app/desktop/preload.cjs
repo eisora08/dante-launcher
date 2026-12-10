@@ -11,4 +11,6 @@ contextBridge.exposeInMainWorld('danteWindow',{
   openDataDir:()=>ipcRenderer.send('app:open-data'),
   openReadme:()=>ipcRenderer.send('app:open-readme'),
   about:()=>ipcRenderer.invoke('app:about'),
+  setMaterial:(material)=>ipcRenderer.send('win:set-material',material),
+  material:()=>ipcRenderer.invoke('win:material'),
 });

@@ -1,4 +1,4 @@
-// Discord: mostra o jogo aberto pelo Taiga Launcher no perfil, como um jogo da Steam ("Jogando God of War III",
+// Discord: mostra o jogo aberto pelo Dante Launcher no perfil, como um jogo da Steam ("Jogando God of War III",
 // capa, plataforma e tempo de sessão). Usa o canal local do aplicativo do Discord (Rich Presence por IPC):
 // nada sai pela internet a partir daqui e nada acontece se o Discord estiver fechado.
 // Protocolo: quadros [op int32 LE][tamanho int32 LE][JSON]; op 0 = handshake, 1 = comando, 2 = fechar, 3/4 = ping/pong.
@@ -18,7 +18,7 @@ export function ipcPaths(env = process.env, platform = process.platform) {
 
 const cut = (s, n = 128) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 // Atividade no formato da Steam: nome do jogo no status ("Jogando <jogo>"), plataforma embaixo, capa e tempo.
-export function buildActivity({title, platform = '', cover = '', startedAt = null, appName = 'Taiga Launcher', smallImage = 'taiga'}) {
+export function buildActivity({title, platform = '', cover = '', startedAt = null, appName = 'Dante Launcher', smallImage = 'taiga'}) {
  const a = {type: 0, details: cut(title), status_display_type: 2, instance: false};
  if (platform) a.state = cut(platform);
  const start = Date.parse(startedAt || ''); if (Number.isFinite(start)) a.timestamps = {start};

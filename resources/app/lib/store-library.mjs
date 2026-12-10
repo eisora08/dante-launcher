@@ -1,4 +1,4 @@
-// Biblioteca das lojas (jogos da conta, instalados ou não), lida com o login que o usuário já fez no Taiga Launcher.
+// Biblioteca das lojas (jogos da conta, instalados ou não), lida com o login que o usuário já fez no Dante Launcher.
 //  - Epic: o mesmo caminho do Legendary (legendary/core.py, get_game_and_dlc_list): a lista de "assets" do launcher
 //    para Windows diz o que pode ser instalado no PC; o catálogo dá o nome, as imagens e se é DLC.
 //    DLC, mods e conteúdo da Unreal Engine (namespace "ue") ficam de fora.

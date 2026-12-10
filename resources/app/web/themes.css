@@ -26,6 +26,44 @@
   color-scheme: dark;
 }
 
+/* Fluent: superficies translúcidas; con material real (Mica/Acrylic de
+   Windows 11) el fondo se vuelve transparente y se ve el material. */
+:root[data-theme="fluent"], :root[data-theme="fluent-acrylic"] {
+  --bg: rgba(27, 29, 35, .94); --bg-2: rgba(34, 36, 44, .84);
+  --surface: rgba(255, 255, 255, .06); --surface-2: rgba(255, 255, 255, .10);
+  --line: rgba(255, 255, 255, .11); --text: #F2F2F2; --muted: #A6ACB6;
+  --accent: #4CC2FF; --accent-ink: #06283D; --ok: #6CCB5F; --danger: #FF99A4;
+  --scrim: rgba(0, 0, 0, .55); --shadow: 0 24px 60px rgba(0, 0, 0, .45);
+  color-scheme: dark;
+}
+:root.mica-on[data-theme^="fluent"] { --bg: transparent; --bg-2: rgba(28, 30, 38, .80); }
+:root.mica-on[data-theme^="fluent"] .sb,
+:root.mica-on[data-theme^="fluent"] .topbar { backdrop-filter: blur(28px) saturate(1.5); -webkit-backdrop-filter: blur(28px) saturate(1.5); }
+:root.mica-on[data-theme="fluent-acrylic"] .sb,
+:root.mica-on[data-theme="fluent-acrylic"] .topbar { backdrop-filter: blur(16px) saturate(1.7); -webkit-backdrop-filter: blur(16px) saturate(1.7); }
+:root.mica-on[data-theme^="fluent"] .sheet { backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); }
+/* En Fluent/Mica el --bg es transparente: los elementos invertidos
+   (background:var(--text);color:var(--bg)) necesitan texto explícito. */
+:root.mica-on[data-theme^="fluent"] .sb-it.on,
+:root.mica-on[data-theme^="fluent"] .chip.on,
+:root.mica-on[data-theme^="fluent"] .lh2-row .fbtn.on,
+:root.mica-on[data-theme^="fluent"] .lh-sel.on,
+:root.mica-on[data-theme^="fluent"] .ltabs button.on em,
+:root.mica-on[data-theme^="fluent"] .ibtn.on,
+:root.mica-on[data-theme^="fluent"] .btn.acc-cta,
+:root.mica-on[data-theme^="fluent"] .add-auto,
+:root.mica-on[data-theme^="fluent"] .sup-give-cta,
+:root.mica-on[data-theme^="fluent"] .ob2-acc.on .ob2-check,
+:root.mica-on[data-theme^="fluent"] .ob2-opt.main .ob2-oi,
+:root.mica-on[data-theme^="fluent"] .add4.main .add4-ic { background: rgba(255, 255, 255, .16); color: var(--text); border-color: rgba(255, 255, 255, .18); }
+:root.mica-on[data-theme^="fluent"] .toast { background: rgba(38, 41, 50, .96); color: var(--text); }
+:root.mica-on[data-theme^="fluent"] .sb-mark { color: #14161C; }
+
+/* Transición suave al cambiar de tema (solo durante el cambio). */
+html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after {
+  transition: background-color .32s ease, border-color .32s ease, color .32s ease, fill .32s ease, stroke .32s ease, box-shadow .32s ease !important;
+}
+
 /* Galeria de temas */
 .theme-field { padding: 12px 0 2px; border-top: 1px solid var(--line); }
 .theme-field-label { display: block; font-weight: 600; font-size: .92rem; margin-bottom: 10px; }
@@ -66,3 +104,5 @@
 .tp-oled { --tp-bg: #000000; --tp-surface: #0A0A0C; --tp-line: #1F1F24; --tp-accent: #8B5CF6; }
 .tp-navy { --tp-bg: #071120; --tp-surface: #0D1B2E; --tp-line: #1D3350; --tp-accent: #4DA3FF; }
 .tp-steam { --tp-bg: #171A21; --tp-surface: #1B2838; --tp-line: #2A475E; --tp-accent: #66C0F4; }
+.tp-fluent { --tp-bg: linear-gradient(135deg, #3A4356, #12151C 62%); --tp-surface: rgba(255, 255, 255, .16); --tp-line: rgba(255, 255, 255, .28); --tp-accent: #4CC2FF; }
+.tp-acrylic { --tp-bg: linear-gradient(135deg, #5B6B84, #1B2230 62%); --tp-surface: rgba(255, 255, 255, .20); --tp-line: rgba(255, 255, 255, .32); --tp-accent: #7AD1FF; }

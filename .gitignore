@@ -2,6 +2,7 @@
 resources/app/chaves.json
 
 # Executável e arquivos do Electron: vão só na Release (veja docs/BUILD.md)
+/Dante Launcher.exe
 /Taiga Launcher.exe
 /*.dll
 /*.pak

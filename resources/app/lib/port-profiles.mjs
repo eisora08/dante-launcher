@@ -1,4 +1,4 @@
-// Ports e recompilações de jogos de console que o Taiga Launcher reconhece pelo próprio programa (nome do .exe, pasta e
+// Ports e recompilações de jogos de console que o Dante Launcher reconhece pelo próprio programa (nome do .exe, pasta e
 // arquivos ao lado). Cada um diz qual é o jogo original, de qual console, e de onde vêm as conquistas:
 //  - ra: lista do RetroAchievements do jogo original (nomes, imagens e o seu progresso na conta). Os ports não rodam o
 //    RetroAchievements, então os desbloqueios que aparecem são os feitos em emulador com a mesma conta.

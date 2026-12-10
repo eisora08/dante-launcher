@@ -30,8 +30,8 @@ COMO INSTALAR
 -------------
   1. Extraia a pasta inteira onde quiser, por exemplo:
        C:\Jogos\Taiga Launcher
-     Não separe o "Taiga Launcher.exe" das outras pastas e arquivos.
-  2. Abra "Taiga Launcher.exe".
+     Não separe o "Dante Launcher.exe" das outras pastas e arquivos.
+  2. Abra "Dante Launcher.exe".
   3. Na primeira vez, um passo a passo pede o idioma, a conta da Steam e
      onde ficam os seus jogos. Depois é só esperar ele encontrar tudo.
 

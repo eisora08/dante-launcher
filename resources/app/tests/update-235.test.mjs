@@ -16,7 +16,7 @@ test('Found games icon: Xbox package logo (largest scale), exe without icon fall
  fs.writeFileSync(path.join(content,'Assets','Logo150.scale-100.png'),'a');fs.writeFileSync(path.join(content,'Assets','Logo150.scale-200.png'),'b');
  fs.writeFileSync(path.join(content,'gamelaunchhelper.exe'),'MZ');
  assert.equal(iconSourceFor(path.join(content,'gamelaunchhelper.exe'),content).png,path.join(content,'Assets','Logo150.scale-200.png'));
- const real=path.resolve('../../Taiga Launcher.exe');if(!fs.existsSync(real))return;
+ const real=['Dante Launcher.exe','Taiga Launcher.exe'].map(n=>path.resolve('../../'+n)).find(p=>fs.existsSync(p));if(!fs.existsSync(real))return;
  assert.equal(peHasIcon(real),true);
  const port=path.join(dir,'port');fs.mkdirSync(port);fs.writeFileSync(path.join(port,'game.exe'),Buffer.from('MZ'+'\0'.repeat(200)));fs.copyFileSync(real,path.join(port,'launcher.exe'));
  assert.equal(peHasIcon(path.join(port,'game.exe')),false);

@@ -142,7 +142,7 @@ PPSSPP, PCSX2, DuckStation, ePSXe, RPCS3, Vita3K, shadPS4, Dolphin, Cemu, Ryujin
 
 1. Descarga el `.zip` de la **[última versión](https://github.com/GabrielTaiga/Taiga-Launcher/releases/latest)**.
 2. Extrae la carpeta completa donde quieras (por ejemplo `C:\Juegos\Taiga Launcher`). No separes el `.exe` del resto de archivos.
-3. Abre **Taiga Launcher.exe**. Un asistente rápido te pide el idioma, la cuenta de Steam y dónde están tus juegos.
+3. Abre **Dante Launcher.exe**. Un asistente rápido te pide el idioma, la cuenta de Steam y dónde están tus juegos.
 
 **Requisitos:** Windows 10 u 11 (64 bits) y Steam instalado, con tu cuenta usada al menos una vez en este PC. Se necesita internet para el arte, la información y las listas de logros; los juegos funcionan sin conexión.
 

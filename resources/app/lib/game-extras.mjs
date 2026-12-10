@@ -1,8 +1,8 @@
 // Página dos jogos sem página na Steam (emuladores, ports): o que preenche a parte de baixo.
 //  - Linha do tempo da sua atividade: conquistas desbloqueadas (por dia) e marcos (metade das conquistas, todas as
-//    conquistas). Tudo com dados que o Taiga Launcher já tem no PC.
+//    conquistas). Tudo com dados que o Dante Launcher já tem no PC.
 //  - Capturas de tela e jogos parecidos (mesma franquia primeiro) (IGDB, pelo servidor do Taiga), guardados por 30 dias. As imagens
-//    são baixadas uma vez e servidas pelo próprio Taiga Launcher.
+//    são baixadas uma vez e servidas pelo próprio Dante Launcher.
 import fs from 'node:fs';
 import path from 'node:path';
 import {json, save} from './files.mjs';

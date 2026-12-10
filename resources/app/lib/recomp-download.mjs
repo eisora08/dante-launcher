@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 // RecompLauncher's catalog carries no download URL: each entry points at a
 // GitHub repository. We resolve its latest release, install the Windows build
-// under a configurable folder and let Taiga Launcher import the executable.
+// under a configurable folder and let Dante Launcher import the executable.
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
@@ -224,6 +224,29 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
   let state = json(stateFile, null);
   if (!state || typeof state !== 'object') state = { root: '', installed: {} };
   if (!state.installed || typeof state.installed !== 'object') state.installed = {};
+  // Data-dir migration (Taiga Launcher -> Dante Launcher): a root saved as the
+  // old default absolute path follows the folder, and installed records under
+  // the old data dir are rebased. Custom roots elsewhere are untouched.
+  if (path.basename(dataDir) === 'Dante Launcher') {
+    const legacyBase = path.join(path.dirname(dataDir), 'Taiga Launcher');
+    const legacyDefault = path.join(legacyBase, 'recomp', 'games');
+    let rebasedAny = false;
+    const rebase = (p) => {
+      if (typeof p !== 'string' || !p) return p;
+      const r = path.resolve(p);
+      if (r === legacyBase || r.startsWith(legacyBase + path.sep)) { rebasedAny = true; return path.join(dataDir, path.relative(legacyBase, r)); }
+      return p;
+    };
+    const rebaseDeep = (v) => {
+      if (typeof v === 'string') return rebase(v);
+      if (Array.isArray(v)) return v.map(rebaseDeep);
+      if (v && typeof v === 'object') { for (const k of Object.keys(v)) v[k] = rebaseDeep(v[k]); }
+      return v;
+    };
+    if (state.root && path.resolve(state.root) === path.resolve(legacyDefault)) { state.root = ''; rebasedAny = true; }
+    for (const rec of Object.values(state.installed)) rebaseDeep(rec);
+    if (rebasedAny) { try { persist(); } catch {} }
+  }
   let releases = json(cacheFile, null);
   if (!releases || typeof releases !== 'object') releases = {};
 

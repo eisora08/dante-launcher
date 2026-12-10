@@ -1,4 +1,4 @@
-const {app,BrowserWindow,Menu,ipcMain,dialog,session,shell,nativeTheme,nativeImage,Tray,Notification,safeStorage}=require('electron');
+const {app,BrowserWindow,Menu,ipcMain,dialog,session,shell,nativeTheme,nativeImage,Tray,Notification,safeStorage,systemPreferences}=require('electron');
 // Logins e chaves do config.json protegidos pelo Windows (DPAPI): só este usuário, neste PC, consegue ler.
 const secretBox={available:()=>{try{return safeStorage.isEncryptionAvailable();}catch{return false;}},encrypt:s=>safeStorage.encryptString(s).toString('base64'),decrypt:b=>safeStorage.decryptString(Buffer.from(b,'base64'))};
 const path=require('node:path');
@@ -12,7 +12,7 @@ let mainWindow,service,tray,quitting=false;
 let backgroundOff=false,headlessSpawned=false;
 // Integração com a Steam sem interface: um processo headless mantém o servidor e o injetor vivos
 // mesmo quando a janela do launcher não está aberta (inclusive no autostart do Windows com --hidden).
-const headlessPidFile=()=>path.join(process.env.TAIGA_DATA||path.join(process.env.LOCALAPPDATA||path.join(require('node:os').homedir(),'AppData','Local'),'Taiga Launcher'),'taiga-headless.pid');
+const headlessPidFile=()=>{const base=process.env.LOCALAPPDATA||path.join(require('node:os').homedir(),'AppData','Local');const dir=process.env.TAIGA_DATA||['Dante Launcher','Taiga Launcher'].map(n=>path.join(base,n)).find(p=>fs.existsSync(p))||path.join(base,'Dante Launcher');return path.join(dir,'taiga-headless.pid');};
 function stopHeadless(){try{const f=headlessPidFile(),pid=Number(fs.readFileSync(f,'utf8'));if(pid&&pid!==process.pid){try{process.kill(pid,0);process.kill(pid);}catch{}}fs.unlinkSync(f);}catch{}}
 function startHeadless(){if(backgroundOff||headlessSpawned)return;headlessSpawned=true;try{const child=require('node:child_process').spawn(process.execPath,[path.join(__dirname,'..','server.mjs'),'--headless'],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},detached:true,stdio:'ignore'});child.on('error',()=>{});child.unref();}catch{}}
 // Abrir junto com o Windows (minimizado na bandeja). Regravado a cada abertura: vale mesmo se a pasta do programa mudar.
@@ -36,7 +36,7 @@ if(launchIndex>=0){
   // Ícone novo do programa: o Windows guarda o antigo em cache; depois de uma atualização, pede para ele recarregar.
   try{const fsx=require('fs'),px=require('path'),mark=px.join(app.getPath('userData'),'icon-version.txt'),ver=app.getVersion()+':'+fsx.statSync(px.join(__dirname,'icon.ico')).size;if(process.platform==='win32'&&(()=>{try{return fsx.readFileSync(mark,'utf8')!==ver;}catch{return true;}})()){require('child_process').spawn('ie4uinit.exe',['-show'],{detached:true,stdio:'ignore',windowsHide:true}).on('error',()=>{}).unref();fsx.writeFileSync(mark,ver);}}catch{}
   nativeTheme.themeSource='system';
-  if(process.platform==='win32')app.setAppUserModelId('Dante.Launcher');
+  if(process.platform==='win32')app.setAppUserModelId(/electron\.exe$/i.test(process.execPath)?'Dante.Launcher.Dev':'Dante.Launcher.App');
   session.defaultSession.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
   session.defaultSession.setPermissionCheckHandler(()=>false);
   const {createApp}=await import('../server.mjs');
@@ -47,7 +47,7 @@ if(launchIndex>=0){
    const options={title:folder?T("ui.7b13e3c76969"):/^steam/.test(kind)?T("ui.3a2e0774511a"):kind==='art'?T("ui.8ca64363dbe0"):kind==='emulator'?T("ui.45f6dc5af547"):T("ui.69c95504c015"),properties:folder?['openDirectory']:kind==='game'?['openFile','multiSelections']:['openFile']};
    if(!folder)options.filters=/^steam/.test(kind)?[{name:'Steam',extensions:['exe','lnk']}]:kind==='art'?[{name:'Artes',extensions:['png','jpg','jpeg','ico']}]:kind==='game'?[{name:'Jogos',extensions:['exe','iso','cso','pbp','chd','cue','bin','m3u','gcm','rvz','wbfs','ciso','nes','sfc','smc','gb','gbc','gba','nds','3ds','z64','n64','v64','gen','md','sms','gg','wud','wux','wua','rpx','xex','cci','xci','nsp','nsz','xcz','xiso','cia','cxi','3dsx','gdi','cdi','zip','7z','pce','a26','a78','lnx','ws','wsc','ngp','ngc','smd','32x','sg','dsk','vpk','rom']}]:kind==='core'?[{name:'Núcleo RetroArch',extensions:['dll']}]:kind==='emulator'?[{name:T("ui.24915949cc88"),extensions:['exe','lnk']}]:[{name:T("ui.24915949cc88"),extensions:['exe']}];
    // Jogos no Windows: seletor que não abre o destino dos atalhos. Atalho do Xbox aponta para shell:AppsFolder e o
-   // seletor padrão falha nele ("Falha catastrófica"); o Taiga Launcher resolve o atalho depois.
+   // seletor padrão falha nele ("Falha catastrófica"); o Dante Launcher resolve o atalho depois.
    if(kind==='game'&&process.platform==='win32')try{const {execFile}=require('child_process');const out=await new Promise((ok,no)=>execFile('powershell.exe',['-NoProfile','-STA','-ExecutionPolicy','Bypass','-File',path.join(__dirname,'..','windows','pick.ps1'),'game'],{windowsHide:true,maxBuffer:4*1024*1024},(e,so)=>e?no(e):ok(String(so||''))));const list=JSON.parse(out.trim()||'[]');return Array.isArray(list)?list.filter(x=>typeof x==='string'):[];}catch{}
    const result=await dialog.showOpenDialog(mainWindow,options);return result.canceled?[]:result.filePaths;
   };
@@ -55,7 +55,7 @@ if(launchIndex>=0){
   // na página de retorno da própria Epic e a janela fecha sozinha.
   const epicLogin=async()=>{const {EPIC_LOGIN_URL,EPIC_REDIRECT,authorizationCode}=await import('../lib/epic-auth.mjs');return new Promise(resolve=>{
    const win=new BrowserWindow({width:520,height:760,parent:mainWindow||undefined,modal:false,autoHideMenuBar:true,title:'Epic Games',webPreferences:{partition:'persist:epic-login',contextIsolation:true,nodeIntegration:false,sandbox:true}});
-   win.webContents.setUserAgent(win.webContents.getUserAgent().replace(/\s*(Electron|Taiga Launcher|taigasteam)\/\S+/gi,''));
+   win.webContents.setUserAgent(win.webContents.getUserAgent().replace(/\s*(Electron|Dante Launcher|Taiga Launcher|taigasteam)\/\S+/gi,''));
    let done=false;const finish=code=>{if(done)return;done=true;resolve(code);if(!win.isDestroyed())win.close();};
    const check=async()=>{try{const url=win.webContents.getURL();if(!EPIC_REDIRECT.test(url))return;const text=await win.webContents.executeJavaScript('document.body?document.body.innerText:""');const code=authorizationCode(text);if(code)finish(code);}catch{}};
    win.webContents.on('did-finish-load',check);win.webContents.on('did-navigate',check);
@@ -106,6 +106,8 @@ if(launchIndex>=0){
   ipcMain.on('win:toggle-maximize',()=>{if(!mainWindow||mainWindow.isDestroyed())return;mainWindow.isMaximized()?mainWindow.unmaximize():mainWindow.maximize();});
   ipcMain.on('win:close',()=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.close();});
   ipcMain.handle('win:state',()=>winState());
+   ipcMain.on('win:set-material',(_e,m)=>{try{if(!mainWindow||mainWindow.isDestroyed())return;const mat=['mica','acrylic','none'].includes(m)?m:'none';mainWindow.setBackgroundMaterial(mat);mainWindow.setBackgroundColor(mat==='none'?'#0C1117':'#00000000');micaApplied=mat==='mica';try{nativeTheme.themeSource=mat==='none'?'system':'dark';}catch{}sendWinState();}catch{}});
+   ipcMain.handle('win:material',()=>{let accent='';try{accent=systemPreferences.getAccentColor?.()||'';}catch{}return{mica:micaAvailable,acrylic:process.platform==='win32',accent};});
   ipcMain.on('app:open-data',()=>shell.openPath(service.dataDir));
   ipcMain.on('app:open-readme',()=>shell.openPath(path.join(path.dirname(process.execPath),'LEIA-ME.txt')));
   ipcMain.handle('app:about',async()=>{const options={type:'info',title:'Dante Launcher',message:'Dante Launcher · '+require('../package.json').version,detail:T('about.detail')};if(mainWindow&&!mainWindow.isDestroyed())await dialog.showMessageBox(mainWindow,options);else dialog.showMessageBoxSync(options);return true;});
@@ -141,7 +143,8 @@ if(launchIndex>=0){
   const unload=async()=>{if(!mainWindow||mainWindow.isDestroyed()||mainWindow.isVisible()||unloaded)return;let ok=true;try{ok=await mainWindow.webContents.executeJavaScript('window.taigaUI?.canUnload?.()!==false');}catch{}if(!ok){unloadTimer=setTimeout(unload,60000);return;}if(!mainWindow||mainWindow.isDestroyed()||mainWindow.isVisible())return;unloaded=true;mainWindow.webContents.loadURL('about:blank').catch(()=>{});};
   mainWindow.on('hide',()=>{clearTimeout(unloadTimer);unloadTimer=setTimeout(unload,60000);});
   mainWindow.on('show',()=>{clearTimeout(unloadTimer);if(unloaded){unloaded=false;mainWindow.loadURL(BASE).then(showDemo).catch(()=>{});}});
-  await mainWindow.loadURL(BASE);showDemo();
+  try{mainWindow.setIcon(nativeImage.createFromPath(path.join(__dirname,'icon.png')));}catch{}
+   await mainWindow.loadURL(BASE);showDemo();
   if(atLogin&&!mainWindow.isVisible()){unloadTimer=setTimeout(unload,30000);}
  }).catch(error=>{dialog.showErrorBox(T('start.failed'),error.code==='EADDRINUSE'?T('start.portInUse'):error.message);app.quit();});
  app.on('before-quit',()=>{quitting=true;});

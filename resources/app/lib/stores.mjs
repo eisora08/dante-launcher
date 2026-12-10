@@ -7,7 +7,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {scanXbox,scanRiot,scanHeroic,scanInstalledGames} from './stores-more.mjs';
 import {scanLegendary} from './legendary.mjs';
-// Jogos da Epic instalados pelo Taiga Launcher (Legendary): abrem pelo próprio Legendary.
+// Jogos da Epic instalados pelo Dante Launcher (Legendary): abrem pelo próprio Legendary.
 let legendaryExe = '';
 export const setLegendaryExe = exe => { legendaryExe = String(exe || ''); };
 import {windowsDrives} from './discover.mjs';

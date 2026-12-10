@@ -1,7 +1,7 @@
 // Loja, notícias, comunidade e social, porte de store.lua, news.lua, community.lua e social.lua do
 // NativeGameLink for Steam (MIT). Mesmas rotas públicas da Steam e mesmo formato de resposta.
 // Jogos sem AppID real da Steam (emuladores) usam um AppID virtual; para eles o `virtual` responde com os
-// dados do Taiga Launcher e as rotas da Steam não são consultadas.
+// dados do Dante Launcher e as rotas da Steam não são consultadas.
 import {httpGet, trim, urlEncode, htmlUnescape, normalizeAppIdAndLanguage, TtlCache} from './core.mjs';
 
 export const VIRTUAL_MIN = 1900000000, VIRTUAL_MAX = 1999999999;

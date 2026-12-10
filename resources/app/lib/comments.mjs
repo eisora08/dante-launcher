@@ -1,9 +1,9 @@
-// Comentários dos jogos sem página na Steam (emuladores, ports), guardados no servidor do Taiga Launcher.
+// Comentários dos jogos sem página na Steam (emuladores, ports), guardados no servidor do Dante Launcher.
 // Segurança (o que sai e o que entra no PC):
 //  - Sai só: a chave do jogo (ex.: "ra:1234", sem nome de arquivo nem pasta), o texto do comentário e a sessão.
 //  - Login pelo OpenID oficial da Steam numa página da própria Steam; aqui chega só uma sessão (guardada cifrada pelo
-//    Windows, como as outras contas). A senha da Steam nunca passa pelo Taiga Launcher.
-//  - A sessão fica só neste processo: a página da Steam pede os comentários ao Taiga Launcher, nunca vê a sessão.
+//    Windows, como as outras contas). A senha da Steam nunca passa pelo Dante Launcher.
+//  - A sessão fica só neste processo: a página da Steam pede os comentários ao Dante Launcher, nunca vê a sessão.
 //  - Tudo o que vem do servidor é conferido (formato, tamanho, endereços de imagem da Steam) antes de chegar à página,
 //    que mostra como texto puro. Nada vindo do servidor é aberto, baixado ou executado.
 import crypto from 'node:crypto';

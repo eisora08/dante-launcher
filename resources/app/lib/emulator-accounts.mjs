@@ -1,6 +1,6 @@
 // Contas RetroAchievements já conectadas nos emuladores.
 // Quem joga com conquistas normalmente já entrou no RA pelo próprio emulador;
-// o Taiga Launcher reaproveita esse acesso (somente leitura) para mostrar o progresso,
+// o Dante Launcher reaproveita esse acesso (somente leitura) para mostrar o progresso,
 // sem pedir login de novo. O token nunca é exibido nem enviado a outro serviço.
 import fs from 'node:fs';
 import path from 'node:path';

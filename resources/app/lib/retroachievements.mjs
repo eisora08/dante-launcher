@@ -1,4 +1,4 @@
-// Cliente RetroAchievements do Taiga Launcher.
+// Cliente RetroAchievements do Dante Launcher.
 // - Identificação por hash sem conta: biblioteca pública de hashes (r=hashlibrary).
 // - Progresso sem pedir login no Taiga: usa a conta já conectada em um emulador
 //   (token de leitura) ou o login opcional do próprio Taiga (r=login2, guarda só o token).

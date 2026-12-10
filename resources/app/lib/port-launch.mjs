@@ -1,6 +1,6 @@
 // Ports que abrem numa tela de configurações antes do jogo (ex.: God of War III do SpartanPort): ao lado do .exe
 // principal existe um iniciador pequeno ("Play God of War III.exe") que só chama o principal com um argumento
-// (--play) e espera. O Taiga Launcher usa o mesmo argumento direto no .exe principal: o jogo abre na hora e o
+// (--play) e espera. O Dante Launcher usa o mesmo argumento direto no .exe principal: o jogo abre na hora e o
 // tempo de jogo e as conquistas continuam ligados ao processo certo. Se o argumento não for encontrado, usa o
 // próprio iniciador (ele espera o jogo fechar, então o tempo de jogo também conta certo).
 import fs from 'node:fs';

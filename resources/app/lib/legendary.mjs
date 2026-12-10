@@ -1,7 +1,7 @@
 // Instalação de jogos da Epic pelo Legendary (https://github.com/legendary-gl/legendary, GPL-3.0), o mesmo programa
 // que o Heroic Games Launcher usa. Ele roda como um programa separado: é baixado na primeira instalação (versão fixa,
-// conferida pelo SHA-256 que o GitHub publica) e fica em %LOCALAPPDATA%\Taiga Launcher\tools\legendary.
-//  - Login: a sessão da Epic que o usuário já fez no Taiga Launcher (mesmo cliente do launcher que o Legendary usa)
+// conferida pelo SHA-256 que o GitHub publica) e fica em %LOCALAPPDATA%\Dante Launcher\tools\legendary.
+//  - Login: a sessão da Epic que o usuário já fez no Dante Launcher (mesmo cliente do launcher que o Legendary usa)
 //    gera um código de troca, entregue ao Legendary uma vez ("legendary auth --token").
 //  - Progresso: lido da saída do Legendary ("= Progress: 12.34% ... ETA: 00:01:00"), como o Heroic faz.
 //  - Cancelar: encerra o Legendary e apaga só a pasta que esta instalação criou.
@@ -46,7 +46,7 @@ export function failureCode(text) {
  return {};
 }
 
-// Jogos instalados pelo Legendary (installed.json), no formato das lojas do Taiga Launcher.
+// Jogos instalados pelo Legendary (installed.json), no formato das lojas do Dante Launcher.
 export function scanLegendary({env = process.env, exe = ''} = {}) {
  const data = (() => { try { return JSON.parse(fs.readFileSync(path.join(legendaryConfigDir(env), 'installed.json'), 'utf8')); } catch { return null; } })();
  const out = [];
@@ -90,7 +90,7 @@ export class Legendary {
  run(args, {timeout = 120000} = {}) {
   return new Promise((resolve, reject) => execFile(this.exe, args, {windowsHide: true, timeout, maxBuffer: 32 * 1024 * 1024, env: {...this.env, PYTHONIOENCODING: 'utf-8'}}, (e, stdout, stderr) => e ? reject(Object.assign(Error(String(stderr || e.message).trim().split(/\r?\n/).filter(Boolean).pop() || e.message), {stdout, stderr})) : resolve({stdout: String(stdout), stderr: String(stderr)})));
  }
- // Entrega ao Legendary a sessão da Epic do Taiga Launcher (só quando ele ainda não está com a mesma conta).
+ // Entrega ao Legendary a sessão da Epic do Dante Launcher (só quando ele ainda não está com a mesma conta).
  async ensureAuth(auth) {
   if (!auth?.accessToken) throw Error('Entre com a sua conta Epic em Contas para instalar jogos da Epic.');
   const user = (() => { try { return JSON.parse(fs.readFileSync(path.join(legendaryConfigDir(this.env), 'user.json'), 'utf8')); } catch { return null; } })();
