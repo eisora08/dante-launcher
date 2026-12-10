@@ -129,7 +129,7 @@
     var nav = navRoot();
     if (!nav || nav.querySelector('.dante-group')) return;
     var head = el('h6', 'dante-group');
-    head.textContent = 'Dante';
+    head.textContent = 'LumaForge';
     nav.appendChild(head);
     SECTIONS.forEach(function (section) {
       var btn = el('button', 'sb-it dante-nav');
@@ -294,9 +294,51 @@
     syncSearch();
   });
 
+  // Featured recomp for the Collection promo carousel: rotates weekly
+  // through the trending top 5 (by current players) instead of always
+  // showing the all-time download leader. app.js reads
+  // window.__danteFeaturedReco in promoSlides().
+  function loadFeaturedReco() {
+    api('recomp-catalog?limit=60&offset=0').then(function (data) {
+      var apps = (data && data.apps) || [];
+      var logoOf = function (x) { return x.logo || (((x.versions || [])[0] || {}).logo) || ''; };
+      var playersOf = function (x) {
+        var best = Number(x.players) || 0;
+        (x.versions || []).forEach(function (v) { best = Math.max(best, Number(v.players) || 0); });
+        return best;
+      };
+      var pool = apps.filter(function (x) { return x.hero; })
+        .sort(function (a, b) { return playersOf(b) - playersOf(a) || (Number(b.downloads) || 0) - (Number(a.downloads) || 0); })
+        .slice(0, 5);
+      if (!pool.length) pool = apps.filter(function (x) { return x.hero; }).slice(0, 1);
+      if (!pool.length) return;
+      var weekIdx = Math.floor(Date.now() / 604800000);
+      var a = pool[weekIdx % pool.length];
+      if (!a) return;
+      window.__danteFeaturedReco = {
+        id: a.id || '', name: a.name || '', game: a.game || '',
+        hero: a.hero || '', cover: a.cover || '', logo: logoOf(a), blurb: a.blurb || '',
+      };
+      try { if (typeof UI !== 'undefined' && UI.view === 'library' && typeof render === 'function') render(); } catch (_) {}
+    }).catch(function () {});
+  }
+
+  // Promo card buttons that jump into a Dante section (e.g. the recommended
+  // recomp card on Collection) carry data-dante-open (+ optional search q).
+  document.addEventListener('click', function (event) {
+    var t = event.target && event.target.closest ? event.target.closest('[data-dante-open]') : null;
+    if (!t) return;
+    var id = t.getAttribute('data-dante-open');
+    var wasCurrent = current === id;
+    if (id === 'recomp') { recompState.q = t.getAttribute('data-dante-q') || ''; recompState.offset = 0; }
+    openSection(id);
+    if (id === 'recomp' && wasCurrent && recompState.reload) recompState.reload();
+  });
+
   function boot() {
     if (!navRoot() || !pageRoot()) return setTimeout(boot, 300);
     injectNav();
+    loadFeaturedReco();
     observer.observe(document.body, { childList: true, subtree: true });
   }
 

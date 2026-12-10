@@ -196,8 +196,8 @@ const DARK_THEMES=new Set(['dark','oled','navy','steam']);
 function isDark(){const t=state.settings?.preferences?.theme||'system';return DARK_THEMES.has(t)||t==='system'&&!!globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches;}
 function sidebar(){const navNeed=typeof accNeedCount==='function'?accNeedCount():0;
  const it=(v,l,extra='')=>`<button class="sb-it ${UI.view===v?'on':''}" data-act="go" data-v="${v}" ${UI.view===v?'aria-current="page"':''}>${NI[v]}<span>${l}</span>${extra}</button>`;
- return `<aside class="sb" aria-label="${T('sb.menu')}"><div class="sb-logo"><img class="sb-logo-img" src="/img/brand.png?v=235" alt="" aria-hidden="true"><b>Taiga Launcher</b></div>
-  <nav class="sb-nav"><button class="sb-it sb-support ${UI.view==='support'?'on':''}" data-act="go" data-v="support" ${UI.view==='support'?'aria-current="page"':''}>${NI.support}<span>${T('sup.tab')}</span></button><h6>${T('sb.library')}</h6>${it('library',T("ui.46fe3188dac1"))}${it('steam',T("ui.4ea06a4021da"))}${it('owned',T("ui.918465db5466"))}<h6>${T('sb.setup')}</h6>${it('accounts',T('acc.tab'),navNeed?`<em class="sb-count" aria-label="${T('acc.needAria',{count:navNeed})}">${navNeed}</em>`:'')}${it('emulators',T('emulators.title'))}${it('settings',T("ui.871f24c4cdaf"))}</nav>
+ return `<aside class="sb" aria-label="${T('sb.menu')}"><div class="sb-logo"><img class="sb-logo-img" src="/img/brand.png?v=237" alt="" aria-hidden="true"><b>Dante Launcher</b></div>
+  <nav class="sb-nav"><h6>${T('sb.library')}</h6>${it('library',T("ui.46fe3188dac1"))}${it('steam',T("ui.4ea06a4021da"))}${it('owned',T("ui.918465db5466"))}<h6>${T('sb.setup')}</h6>${it('accounts',T('acc.tab'),navNeed?`<em class="sb-count" aria-label="${T('acc.needAria',{count:navNeed})}">${navNeed}</em>`:'')}${it('emulators',T('emulators.title'))}${it('settings',T("ui.871f24c4cdaf"))}</nav>
   <div class="sb-foot"><button class="sb-bug ${UI.view==='help'?'on':''}" data-act="go" data-v="help">${NI.help}<span>${T('help.tab')}</span></button><button class="sb-bug" data-act="bug-report">${NI.bug}<span>${T('bug.title')}</span></button>${profileMenu()}</div></aside>`;}
 function topbar(){const q=UI.view==='steam'?{id:'sq',v:UI.steamQ,p:T("ui.b4be6bb1a14e")}:UI.view==='owned'?{id:'owned-q',v:UI.ownedQ||'',p:T("ui.f7f7da027408")}:{id:'q',v:UI.q,p:T("ui.33466574de33")};const navNeed=typeof accNeedCount==='function'?accNeedCount():0,dark=isDark();
  return `<header class="topbar" id="nav"><label class="tsearch"><input id="${q.id}" placeholder="${esc(q.p)}" aria-label="${esc(q.p)}" value="${esc(q.v)}" autocomplete="off">${I.search}</label><div class="grow"></div>
@@ -217,7 +217,6 @@ function emulatorsView(){loadEmulators();const list=UI.emuList||[],short=n=>plat
   ${dl.length?`<section class="emu-dl"><div><b>${T('emuDl.label')}</b><small>${T('set.emuDlHint')}</small></div><select class="inp" id="emu-dl">${dl.map(d=>`<option value="${d.profile}">${esc(d.name)}</option>`).join('')}</select><button class="btn btn-ghost" data-act="emulator-download">${T('emuDl.button')}</button></section>`:''}</main>`;}
 async function addEmulator(kind){const picked=await api('pick',{kind});const target=picked.paths?.[0];if(!target)return;const r=await api('emulator-add',{path:target});toast(TX(r.message));UI.emuList=null;await reload();loadEmulators(true);if(r.folders?.length){toast(T('emu.foldersFound',{count:r.folders.length,name:r.name}));await importGames('game',r.folders);UI.emuList=null;loadEmulators(true);}}
 function nav(){return `<nav class="mnav">
-    <button class="${UI.view==='support'?'on':''}" data-act="go" data-v="support">${NI.support}${T('sup.tab')}</button>
     <button class="${UI.view==='library'?'on':''}" data-act="go" data-v="library">${I.pad}${T("ui.46fe3188dac1")}</button>
     <button class="${UI.view==='steam'?'on':''}" data-act="go" data-v="steam">${I.lib}${T("ui.4ea06a4021da")}</button><button class="${UI.view==='owned'?'on':''}" data-act="go" data-v="owned">${I.lib}${T('nav.libShort')}</button>
     <button class="${UI.view==='emulators'?'on':''}" data-act="go" data-v="emulators">${I.pad}${T('emulators.title')}</button>
@@ -363,10 +362,17 @@ const ILL={
   <circle cx="210" cy="150" r="44" fill="#121212"/><path d="M194 132h32v14c0 11-7 19-16 19s-16-8-16-19z" fill="#F2B705"/><path d="M194 136h-8c0 9 4 14 10 15M226 136h8c0 9-4 14-10 15" stroke="#F2B705" stroke-width="4" stroke-linecap="round"/><rect x="206" y="164" width="8" height="8" fill="#F2B705"/><rect x="198" y="171" width="24" height="6" rx="3" fill="#F2B705"/>
   <circle cx="50" cy="200" r="6" fill="#fff" fill-opacity=".5"/></svg>`};
 function promoSlides(games){const n=games.filter(g=>!g.inSteam||g.syncNeeded).length,need=typeof accNeedCount==='function'?accNeedCount():0;
+ const secs=g=>typeof g.playtime==='number'?g.playtime*60:(g.playtime?.seconds||0);
+ const top=games.filter(g=>!g.demo&&secs(g)>0).sort((a,b)=>secs(b)-secs(a))[0];
+ const reco=globalThis.__danteFeaturedReco;
+ if(top)PROMO_ART.top=`<span class="ps-art-img">${art(top,'hero')}</span>`;
+ if(reco)PROMO_ART.reco=`<span class="ps-art-img"><img src="${esc(reco.hero||reco.cover||'')}" alt="">${reco.logo?`<img class="ps-art-logo" src="${esc(reco.logo)}" alt="">`:''}</span>`;
  return [
   ...(n?[{k:'add',kick:T('promo.aKick'),title:T('promo.aTitle',{count:n}),text:T('promo.aText'),btn:`<button class="btn pbtn" data-act="add-all">${I.plus}${T('promo.aBtn')}</button>`}]:[]),
   {k:'ach',kick:T('promo.cKick'),title:T('promo.cTitle'),text:need?T(need===1?'promo.cNeed1':'promo.cNeed',{count:need}):T('promo.cText'),btn:`<button class="btn pbtn" data-act="go" data-v="accounts">${I.trophy}${T('promo.cBtn')}</button>`},
-  {k:'donate',kick:T('promo.vKick'),title:T('promo.vTitle'),text:T('promo.vText'),btn:LINKS.donate?`<button class="btn pbtn" data-act="go" data-v="support">${HEART_IC}${T('promo.vBtn')}</button>`:`<span class="btn pbtn off" aria-disabled="true">${HEART_IC}${T('promo.vSoon')}</span>`}];}
+  ...(reco?[{k:'reco',kick:'RECOMP · RECOMMENDED',title:esc(reco.name||reco.game||''),text:esc(reco.game&&reco.game!==reco.name?`Rebuilt from ${reco.game}`:(reco.blurb||'')),btn:`<button class="btn pbtn" data-dante-open="recomp" data-dante-q="${esc(reco.game||reco.name||'')}">Explore Recomp</button>`}]:[]),
+  ...(top?[{k:'top',kick:'MOST PLAYED',title:esc(top.title),text:fmtPlaytime(secs(top)),btn:`<button class="btn pbtn" data-act="open" data-id="${top.id}">View Game</button>`}]:[])
+   ];}
 function updateBar(){const u=UI.update;if(!u)return '';return `<div class="upd-bar" role="status"><span>${I.download||''}<b>${T('upd.available',{version:esc(u.version)})}</b>${u.downloading?` <small>${T('upd.downloading',{pct:u.progress})}</small>`:''}</span>${u.downloading?'':`<button class="btn btn-primary btn-sm" data-act="update-apply">${T('upd.now')}</button>`}</div>`;}
 // Aba "Apoiar": leve de propósito. Fórmula: uma frase, os botões de doação e as metas em uma linha cada.
 const SUP_IC={
@@ -673,7 +679,7 @@ function bindStage(){
 function startOnboarding(){UI.ob={step:'steam'};renderOnboarding();task(async()=>{await api('detect',{});await reload();},T("ui.053080ab12f1"));}
 // Primeiro uso: idioma → Steam e conta → jogos → emuladores, cada passo com uma ilustração.
 function obShell(art,artCls,content,step){const dots=['steam','games','pc','accounts','stores','collections'],idx=step==='found'?1:dots.indexOf(step);
- return `<div class="ob2"><div class="ob2-card" role="dialog" aria-label="${T("ui.816f9946ae0e")}"><div class="ob2-art ${artCls}">${art}</div><div class="ob2-body"><div class="ob2-top"><span class="ob2-brand"><img class="sb-logo-img" src="/img/brand.png?v=235" alt="" aria-hidden="true">Taiga Launcher</span>${idx>=0?`<span class="ob2-dots" aria-label="${idx+1}/${dots.length}">${dots.map((_,i)=>`<i class="${i<=idx?'on':''}"></i>`).join('')}</span>`:''}</div>${content}</div></div></div>`;}
+ return `<div class="ob2"><div class="ob2-card" role="dialog" aria-label="${T("ui.816f9946ae0e")}"><div class="ob2-art ${artCls}">${art}</div><div class="ob2-body"><div class="ob2-top"><span class="ob2-brand"><img class="sb-logo-img" src="/img/brand.png?v=237" alt="" aria-hidden="true">Dante Launcher</span>${idx>=0?`<span class="ob2-dots" aria-label="${idx+1}/${dots.length}">${dots.map((_,i)=>`<i class="${i<=idx?'on':''}"></i>`).join('')}</span>`:''}</div>${content}</div></div></div>`;}
 // Conta no primeiro uso: logo, para que serve e um botão (ou "Conectado").
 function obAccRow(kind){const a=accountInfo(kind);return `<div class="ob3-acc ${a.connected?'on':''}"><span class="acc-mark m-${kind}" aria-hidden="true"><i>${{epic:'E',xbox:'X',psn:'PS',gog:'G',ra:'RA'}[kind]}</i><img src="/brand/${kind}" alt=""></span><span class="ob3-acc-t"><b>${ACC_NAMES[kind]}</b><small>${a.connected?(a.who?T('acc.connectedAs',{name:esc(a.who)}):T('acc.connected')):T('ob3.why.'+kind)}</small></span>${a.connected?`<span class="ob3-on">${I.check}${T('acc.connected')}</span>`:`<button class="btn btn-sm acc-cta" data-act="account-connect" data-kind="${kind}">${T('ob3.connect')}</button>`}</div>`;}
 async function obSummary(){try{UI.ob.summary=await api('setup-summary',{});}catch{UI.ob.summary=null;}}
