@@ -17,7 +17,7 @@ const UA = 'DanteLauncher/1.0 (+https://github.com/eisora08/dante-launcher)';
 const RELEASE_TTL = 6 * 60 * 60 * 1000;
 const RELEASE_FLOOR = 60 * 1000;
 
-const IGNORE_EXE = /unins|setup|install|vcredist|vc_redist|directx|dxsetup|dotnet|crash|updater|update|launcher_server|redist/i;
+const IGNORE_EXE = /unins|setup|install|vcredist|vc_redist|directx|dxsetup|dotnet|crashpad|crashhandler|crashreport|crashuploader|updater|update|launcher_server|redist/i;
 const IGNORE_DIR = /(^|[\\/])(_?commonredist|redist|directx|dotnet|vcredist|__installer)([\\/]|$)/i;
 
 function explain(status) {
@@ -275,39 +275,95 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
     return dir;
   }
 
+  // Repo ref: GitHub is "<owner>/<repo>"; self-hosted Forgejo/Gitea builds
+  // (Longshot, Hookshot, Rekarina, Triforce) use "<host>/<owner>/<repo>".
+  // The forge releases API mirrors GitHub's shape (tag_name, assets with
+  // browser_download_url), so both kinds share pruneRelease/pickWindowsAsset.
+  function parseRepoRef(repo) {
+    const parts = String(repo || '').trim().split('/').filter(Boolean);
+    if (parts.length === 2 && /^[\w.-]+$/.test(parts[0]) && /^[\w.-]+$/.test(parts[1])) return { kind: 'github', owner: parts[0], repo: parts[1] };
+    if (parts.length === 3 && /^[a-z0-9.-]+$/i.test(parts[0]) && parts[0].includes('.') && /^[\w.-]+$/.test(parts[1]) && /^[\w.-]+$/.test(parts[2])) return { kind: 'forge', host: parts[0], owner: parts[1], repo: parts[2] };
+    return null;
+  }
+
   async function release(app, { force = false } = {}) {
     const repo = String(app?.repo || '').trim();
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('Repositório Recomp inválido.');
+    const ref = parseRepoRef(repo);
+    if (!ref) throw new Error('Repositório Recomp inválido.');
     const cached = releases[repo];
     if (cached && !force && Date.now() - cached.at < RELEASE_TTL) return cached.release;
     if (cached && Date.now() - cached.at < RELEASE_FLOOR) return cached.release;
     try {
-      let res = null;
-      for (let attempt = 0; attempt < 3; attempt++) {
+      let rawRelease = null;
+      let etag = '';
+      if (ref.kind === 'forge') {
+        const res = await fetch(`https://${ref.host}/api/v1/repos/${ref.owner}/${ref.repo}/releases?limit=10`, {
+          headers: { 'User-Agent': UA, ...(cached?.etag ? { 'If-None-Match': cached.etag } : {}) },
+          signal: AbortSignal.timeout(20000),
+        });
+        if (res.status === 304 && cached) {
+          cached.at = Date.now();
+          atomic(cacheFile, JSON.stringify(releases));
+          return cached.release;
+        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const list = await res.json();
+        rawRelease = (Array.isArray(list) ? list : []).find((r) => r && !r.draft && !r.prerelease) || (Array.isArray(list) ? list[0] : null);
+        etag = res.headers.get('etag') || '';
+        if (!rawRelease) throw new Error('release has no downloadable assets');
+      } else {
+        // Their server-side proxy caches GitHub releases for everyone
+        // (same as the official launcher reads): try it first, fall back
+        // to api.github.com direct when it cannot be reached.
+        let list = null;
         try {
-          res = await fetch('https://api.github.com/repos/' + repo + '/releases/latest', {
-            headers: {
-              'User-Agent': UA,
-              Accept: 'application/vnd.github+json',
-              ...(cached?.etag ? { 'If-None-Match': cached.etag } : {}),
-            },
+          const px = await fetch('https://recomplauncher.com/api/gh.php?repo=' + encodeURIComponent(ref.owner + '/' + ref.repo), {
+            headers: { 'User-Agent': UA, Accept: 'application/json', ...(cached?.etag ? { 'If-None-Match': cached.etag } : {}) },
             signal: AbortSignal.timeout(20000),
           });
-          break;
-        } catch (e) {
-          if (attempt === 2) throw new Error('GitHub unreachable (' + (e.cause?.code || e.message) + ')');
-          await new Promise((r) => setTimeout(r, 900 * (attempt + 1)));
+          if (px.status === 304 && cached) {
+            cached.at = Date.now();
+            atomic(cacheFile, JSON.stringify(releases));
+            return cached.release;
+          }
+          if (px.ok) {
+            list = await px.json();
+            etag = px.headers.get('etag') || '';
+          }
+        } catch (_) { /* fall through to direct GitHub */ }
+        if (Array.isArray(list) && list.length) {
+          rawRelease = list.find((r) => r && !r.draft && !r.prerelease) || list[0];
+        } else {
+          let res = null;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              res = await fetch('https://api.github.com/repos/' + ref.owner + '/' + ref.repo + '/releases/latest', {
+                headers: {
+                  'User-Agent': UA,
+                  Accept: 'application/vnd.github+json',
+                  ...(cached?.etag ? { 'If-None-Match': cached.etag } : {}),
+                },
+                signal: AbortSignal.timeout(20000),
+              });
+              break;
+            } catch (e) {
+              if (attempt === 2) throw new Error('GitHub unreachable (' + (e.cause?.code || e.message) + ')');
+              await new Promise((r) => setTimeout(r, 900 * (attempt + 1)));
+            }
+          }
+          if (res.status === 304 && cached) {
+            cached.at = Date.now();
+            atomic(cacheFile, JSON.stringify(releases));
+            return cached.release;
+          }
+          if (!res.ok) throw new Error(explain(res.status));
+          rawRelease = await res.json();
+          etag = res.headers.get('etag') || '';
         }
       }
-      if (res.status === 304 && cached) {
-        cached.at = Date.now();
-        atomic(cacheFile, JSON.stringify(releases));
-        return cached.release;
-      }
-      if (!res.ok) throw new Error(explain(res.status));
-      const release = pruneRelease(await res.json());
+      const release = pruneRelease(rawRelease);
       if (!release.assets.length) throw new Error('release has no downloadable assets');
-      releases[repo] = { at: Date.now(), etag: res.headers.get('etag') || '', release };
+      releases[repo] = { at: Date.now(), etag, release };
       atomic(cacheFile, JSON.stringify(releases));
       return release;
     } catch (e) {
@@ -319,12 +375,13 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
     }
   }
 
-  // Last N GitHub releases for the "What's New" history shown inside Steam.
+  // Last N releases for the "What's New" history shown inside Steam.
   // Same ETag cache pattern as release(), stored under a "<repo>#history" key
   // so both lookups share the cache file without overwriting each other.
   async function history(app, limit = 5) {
     const repo = String(app?.repo || '').trim();
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('Repositório Recomp inválido.');
+    const ref = parseRepoRef(repo);
+    if (!ref) throw new Error('Repositório Recomp inválido.');
     const count = Math.max(1, Math.min(10, Number(limit) || 5));
     const key = repo + '#history';
     // The cached entries keep the raw body only: the HTML is derived on every
@@ -334,30 +391,58 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
     if (cached && Date.now() - cached.at < RELEASE_TTL) return decorate(cached.releases);
     if (cached && Date.now() - cached.at < RELEASE_FLOOR) return decorate(cached.releases);
     try {
-      let res = null;
-      for (let attempt = 0; attempt < 3; attempt++) {
+      const url = ref.kind === 'forge'
+        ? `https://${ref.host}/api/v1/repos/${ref.owner}/${ref.repo}/releases?limit=${count}`
+        : 'https://api.github.com/repos/' + ref.owner + '/' + ref.repo + '/releases?per_page=' + count;
+      let rawList = null;
+      let etag = '';
+      if (ref.kind === 'github') {
+        // Server-side cached releases (same proxy as release()); the list
+        // it returns is already the newest releases in GitHub's shape.
         try {
-          res = await fetch('https://api.github.com/repos/' + repo + '/releases?per_page=' + count, {
-            headers: {
-              'User-Agent': UA,
-              Accept: 'application/vnd.github+json',
-              ...(cached?.etag ? { 'If-None-Match': cached.etag } : {}),
-            },
+          const px = await fetch('https://recomplauncher.com/api/gh.php?repo=' + encodeURIComponent(ref.owner + '/' + ref.repo), {
+            headers: { 'User-Agent': UA, Accept: 'application/json', ...(cached?.etag ? { 'If-None-Match': cached.etag } : {}) },
             signal: AbortSignal.timeout(20000),
           });
-          break;
-        } catch (e) {
-          if (attempt === 2) throw new Error('GitHub unreachable (' + (e.cause?.code || e.message) + ')');
-          await new Promise((r) => setTimeout(r, 900 * (attempt + 1)));
+          if (px.status === 304 && cached) {
+            cached.at = Date.now();
+            atomic(cacheFile, JSON.stringify(releases));
+            return decorate(cached.releases);
+          }
+          if (px.ok) {
+            rawList = await px.json();
+            etag = px.headers.get('etag') || '';
+          }
+        } catch (_) { /* fall through to direct GitHub */ }
+      }
+      if (!Array.isArray(rawList)) {
+        let res = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            res = await fetch(url, {
+              headers: {
+                'User-Agent': UA,
+                Accept: 'application/vnd.github+json',
+                ...(cached?.etag ? { 'If-None-Match': cached.etag } : {}),
+              },
+              signal: AbortSignal.timeout(20000),
+            });
+            break;
+          } catch (e) {
+            if (attempt === 2) throw new Error('GitHub unreachable (' + (e.cause?.code || e.message) + ')');
+            await new Promise((r) => setTimeout(r, 900 * (attempt + 1)));
+          }
         }
+        if (res.status === 304 && cached) {
+          cached.at = Date.now();
+          atomic(cacheFile, JSON.stringify(releases));
+          return decorate(cached.releases);
+        }
+        if (!res.ok) throw new Error(explain(res.status));
+        rawList = await res.json();
+        etag = res.headers.get('etag') || '';
       }
-      if (res.status === 304 && cached) {
-        cached.at = Date.now();
-        atomic(cacheFile, JSON.stringify(releases));
-        return decorate(cached.releases);
-      }
-      if (!res.ok) throw new Error(explain(res.status));
-      const list = (await res.json())
+      const list = (Array.isArray(rawList) ? rawList : [])
         .filter((r) => r && !r.draft)
         .slice(0, count)
         .map((r) => ({
@@ -365,7 +450,7 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
           url: r.html_url || '',
           prerelease: !!r.prerelease,
         }));
-      releases[key] = { at: Date.now(), etag: res.headers.get('etag') || '', releases: list };
+      releases[key] = { at: Date.now(), etag, releases: list };
       atomic(cacheFile, JSON.stringify(releases));
       return decorate(list);
     } catch (e) {
@@ -727,6 +812,44 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
     return true;
   }
 
+  // Link a game the user already downloaded by hand to a catalog build:
+  // creates the installed record pointing at the existing exe/folder so
+  // release cards, update and installed state behave as if Dante had
+  // downloaded it. `manual` records keep the user's chosen folder as root.
+  function link(app, opts = {}) {
+    if (!app?.id) throw new Error('Build Recomp inválida.');
+    const exe = path.resolve(String(opts.exe || ''));
+    if (!exe || !fs.existsSync(exe)) throw new Error('Executável do jogo não encontrado.');
+    const rootDir = opts.root ? path.resolve(String(opts.root)) : path.dirname(exe);
+    const tag = String(opts.tag || '').trim();
+    const prev = state.installed[app.id];
+    state.installed[app.id] = {
+      appId: app.id,
+      name: app.name || '',
+      game: app.game || '',
+      version: tag.replace(/^v/i, '') || app.version || '',
+      dir: path.dirname(exe),
+      root: rootDir,
+      exe,
+      exes: [exe, ...((prev?.exes || []).filter((e) => String(e).toLowerCase() !== exe.toLowerCase()))],
+      asset: '',
+      tag,
+      at: new Date().toISOString(),
+      manual: true,
+    };
+    persist();
+    log('recomp: ' + app.id + ' vinculado manualmente em ' + exe);
+    return state.installed[app.id];
+  }
+
+  function unlink(appId) {
+    if (!state.installed[appId]) return false;
+    delete state.installed[appId];
+    persist();
+    log('recomp: ' + appId + ' desvinculado (arquivos mantidos)');
+    return true;
+  }
+
   function uninstall(appId) {
     const record = state.installed[appId];
     if (!record) return { removed: false };
@@ -769,6 +892,8 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
     cancel,
     pause,
     uninstall,
+    link,
+    unlink,
     repoint,
     targetRootFor,
     installed,

@@ -97,6 +97,7 @@
     { id: 'recomp', label: 'Recomp' },
     { id: 'themes', label: 'Themes' },
     { id: 'plugins', label: 'Plugins' },
+    { id: 'overlay', label: 'Overlay' },
   ];
 
   var current = null;      // active Dante section id
@@ -153,7 +154,9 @@
       ? 'M4 7h16M4 12h16M4 17h10'
       : id === 'themes'
         ? 'M12 3a9 9 0 100 18h1.5a2.5 2.5 0 000-5H13a2 2 0 010-4h4a3 3 0 003-3 6 6 0 00-8-6z'
-        : 'M10 3v6l-5 9a2 2 0 001.7 3h10.6a2 2 0 001.7-3l-5-9V3M8 3h8';
+        : id === 'overlay'
+          ? 'M4 5h16v11H4zM12 16v4M8 20h8'
+          : 'M10 3v6l-5 9a2 2 0 001.7 3h10.6a2 2 0 001.7-3l-5-9V3M8 3h8';
     var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', d);
     svg.appendChild(path);
@@ -283,6 +286,11 @@
 
   var observer = new MutationObserver(function () {
     injectNav();
+    injectRecompLinkButton();
+    injectAchPathSuggestion();
+    injectImportType();
+    injectRepackFolders();
+    injectAddLoadingCheck();
     if (!current) { clearActive(); return; }
     markActive(current);
     var page = pageRoot();
@@ -339,6 +347,32 @@
     if (!navRoot() || !pageRoot()) return setTimeout(boot, 300);
     injectNav();
     loadFeaturedReco();
+    startImportRecompWatch();
+    wrapOpenDetailForImport();
+    // Texto sobre el accent: si el color de acento (Windows en Fluent) es
+    // oscuro, la letra va blanca; si es claro, oscura. Se recalcula al
+    // cambiar el accent del sistema sin reiniciar.
+    setInterval(function () {
+      try {
+        var raw = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+        if (window.__danteAccentRaw === raw) return;
+        window.__danteAccentRaw = raw;
+        var m = raw.match(/^#([0-9a-f]{6})$/i) || raw.match(/^#([0-9a-f]{3})$/i);
+        var rgb = null;
+        if (m) {
+          var h = m[1].length === 3 ? m[1].split('').map(function (c) { return c + c; }).join('') : m[1];
+          rgb = [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+        } else {
+          var mm = raw.match(/(\d+)[,\s]+(\d+)[,\s]+(\d+)/);
+          if (mm) rgb = [Number(mm[1]), Number(mm[2]), Number(mm[3])];
+        }
+        if (!rgb) return;
+        var lin = rgb.map(function (v) { var s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); });
+        var lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+        document.documentElement.style.setProperty('--accent-ink', lum < 0.32 ? '#ffffff' : '#14161c');
+      } catch (_) {}
+    }, 3000);
+    startAddLoadingWatch();
     observer.observe(document.body, { childList: true, subtree: true });
   }
 
@@ -348,6 +382,7 @@
     if (id === 'recomp') return renderRecomp();
     if (id === 'themes') return renderThemes();
     if (id === 'plugins') return renderPlugins();
+    if (id === 'overlay') return renderOverlay();
   }
 
   function renderSoon(title, text) {
@@ -1223,6 +1258,274 @@
   }
 
   // --- plugins --------------------------------------------------------------
+
+    // --- overlay ---
+  // --- overlay --------------------------------------------------------------
+  // General + una sección colapsable por fuente/categoría (Steam, raros, platino,
+  // PlayStation, Xbox, RetroAchievements, Repacker/Tenoki, Ports), cada una con
+  // preset/sonido/posición/escala propios (vacío = usar lo general) y su prueba.
+  function renderOverlay() {
+    panel.innerHTML = '';
+    var head = el('div', 'lh2 dp-lh2');
+    var row = el('div', 'lh2-row');
+    row.appendChild(el('h2', null, 'Overlay'));
+    row.appendChild(el('div', 'grow'));
+    head.appendChild(row);
+    panel.appendChild(head);
+
+    var note = el('div', 'dp-note', t('dante.overlay.hint', 'Native shows the Steam toast. Custom shows Dante\'s own overlay window for achievement unlocks and a now-playing card when a game starts.'));
+    panel.appendChild(note);
+
+    var box = el('div', 'dp-overlay');
+    panel.appendChild(box);
+
+    var S = {
+      mode: 'native', nowPlaying: true, duration: 5000, position: 'bottom-right', scale: 1,
+      preset: 'compact', sound: 'chime', volume: 55, categories: {}, _open: {},
+    };
+
+    var POSITIONS = [
+      ['bottom-right', 'Bottom right'], ['bottom-left', 'Bottom left'],
+      ['top-right', 'Top right'], ['top-left', 'Top left'],
+      ['bottom-center', 'Bottom center'], ['top-center', 'Top center'],
+    ];
+    var PRESETS = [['compact', 'Compact'], ['cinematic', 'Cinematic'], ['minimal', 'Minimal'], ['ref:armsofgod', "ArmsofGod"], ['ref:batman', "Batman"], ['ref:clean', "Clean"], ['ref:default', "Default"], ['ref:epic-games', "Epic Games"], ['ref:game-cover', "Game Cover"], ['ref:laz0rbox', "LAZ0RBOX"], ['ref:modern', "Modern"], ['ref:mudoss', "mudoss"], ['ref:neon-future', "Neon Future"], ['ref:ps4', "PS4"], ['ref:ps5-enhanced', "PS5 Enhanced"], ['ref:ps5-steam', "PS5 Steam"], ['ref:raposo', "Raposo"], ['ref:smooth-pop', "Smooth Pop"], ['ref:steam', "Steam"], ['ref:tigerdx-award', "TigerDX Award"], ['ref:xbox-360', "Xbox 360"], ['ref:xbox-series', "Xbox Series"], ['ref:xbox-series-platinum', "Xbox Series Platinum"], ['ref:xbox-series-purple', "Xbox Series Purple"], ['ref:xbox-series-rare', "Xbox Series Rare"], ['ref:xbox-series-rare-purple', "Xbox Series Rare Purple"], ['ref:xqjan', "xqjan"]];
+    var SOUNDS = [['chime', 'Chime'], ['pop', 'Pop'], ['steam', 'Steam'], ['arkham', 'Arkham'], ['epic-games', 'Epic Games'], ['gog-galaxy', 'GOG Galaxy'], ['indiana', 'Indiana'], ['notify', 'Notify'], ['playstation', 'PlayStation'], ['playstation5', 'PlayStation 5'], ['platinum', 'Platinum'], ['ps5-platinum', 'PS5 Platinum'], ['popcorn', 'Popcorn'], ['steam-deck', 'Steam Deck'], ['windows-10', 'Windows 10'], ['windows-8', 'Windows 8'], ['xbox', 'Xbox'], ['xbox-mythic', 'Xbox Mythic'], ['xbox-rare', 'Xbox Rare'], ['xbox-rare-v1', 'Xbox Rare v1'], ['xbox-v1', 'Xbox v1'], ['none', 'Off']];
+    var CATS = [
+      ['steam', 'Achievement Notification'],
+      ['rare', 'Rare Notification'],
+      ['platinum', 'Platinum Notification'],
+      ['rpcs3', 'RPCS3 Notification'],
+      ['shadps4', 'ShadPS4 Notification'],
+      ['vita3k', 'Vita3K Notification'],
+      ['xbox', 'Xbox Notification'],
+      ['retro', 'RetroAchievements Notification'],
+      ['repacker', 'Repacker & Tenoki Notification'],
+      ['port', 'Ports & Recompilations Notification'],
+    ];
+
+    function labelOf(list, v, dflt) {
+      for (var i = 0; i < list.length; i++) if (list[i][0] === v) return list[i][1];
+      return dflt || v || '';
+    }
+
+    function save() {
+      return api('dante-overlay', {
+        overlayMode: S.mode, overlayNowPlaying: S.nowPlaying, overlayDuration: S.duration,
+        overlayPosition: S.position, overlayScale: S.scale,
+        overlayPreset: S.preset, overlaySound: S.sound, overlayVolume: S.volume,
+        overlayCategories: S.categories,
+      }).then(function (data) {
+        S.mode = data.overlayMode; S.nowPlaying = data.overlayNowPlaying; S.duration = data.overlayDuration;
+        S.position = data.overlayPosition; S.scale = data.overlayScale;
+        S.preset = data.overlayPreset; S.sound = data.overlaySound; S.volume = data.overlayVolume !== undefined ? data.overlayVolume : S.volume;
+        S.categories = data.overlayCategories || {};
+        paint();
+        return data;
+      });
+    }
+
+    function select(options, value, onChange, disabled) {
+      var s = el('select', 'dp-ov-select');
+      options.forEach(function (o) {
+        var op = document.createElement('option');
+        op.value = o[0];
+        op.textContent = o[1];
+        if (String(o[0]) === String(value)) op.selected = true;
+        s.appendChild(op);
+      });
+      void disabled; // siempre editable: se configura aunque el modo sea Native
+      s.addEventListener('change', function () { onChange(s.value); });
+      return s;
+    }
+
+    function field(label, control) {
+      var f = el('div', 'dp-ov-field');
+      f.appendChild(el('label', null, label));
+      f.appendChild(control);
+      return f;
+    }
+
+    function section(key, title, summaryText, open) {
+      var d = el('details', 'dp-ov-sec');
+      if (S._open[key] !== undefined ? S._open[key] : open) d.open = true;
+      d.addEventListener('toggle', function () { S._open[key] = d.open; });
+      var sum = el('summary');
+      sum.appendChild(el('span', null, title));
+      if (summaryText) sum.appendChild(el('span', 'dp-ov-sum', summaryText));
+      d.appendChild(sum);
+      var body = el('div', 'dp-ov-body');
+      body._summary = sum;
+      d.appendChild(body);
+      box.appendChild(d);
+      return body;
+    }
+
+    function withGeneral(list) {
+      return [['', 'General']].concat(list);
+    }
+
+    function categoryBody(cat, title) {
+      var ov = S.categories[cat] || {};
+      var isSteam = cat === 'steam';
+      var body = section(cat, title, '', cat === 'steam');
+      var curPreset = isSteam ? S.preset : (ov.preset || '');
+      var curSound = isSteam ? S.sound : (ov.sound || '');
+      body._summary.appendChild(el('span', 'dp-ov-sum', labelOf(PRESETS, curPreset || S.preset) + ' · ' + labelOf(SOUNDS, curSound || S.sound)));
+      body.appendChild(field(t('dante.overlay.preset', 'Card preset'), select(
+        isSteam ? PRESETS : withGeneral(PRESETS), curPreset,
+        function (v) {
+          if (isSteam) S.preset = v;
+          else { S.categories[cat] = S.categories[cat] || {}; S.categories[cat].preset = v; }
+          save().catch(function () {});
+        }, S.mode !== 'custom')));
+      var soundRow = el('div', 'dp-ov-soundrow');
+      soundRow.appendChild(select(
+        isSteam ? SOUNDS : withGeneral(SOUNDS), curSound,
+        function (v) {
+          if (isSteam) S.sound = v;
+          else { S.categories[cat] = S.categories[cat] || {}; S.categories[cat].sound = v; }
+          save().catch(function () {});
+        }));
+      var curVol = ov.volume !== undefined ? ov.volume : (S.volume !== undefined ? S.volume : 55);
+      var volRange = document.createElement('input');
+      volRange.type = 'range';
+      volRange.className = 'dp-ov-range dp-ov-vol';
+      volRange.min = '0'; volRange.max = '100'; volRange.step = '5';
+      volRange.value = curVol;
+      var volVal = el('span', 'dp-ov-val', curVol + '%');
+      volRange.addEventListener('input', function () { volVal.textContent = volRange.value + '%'; });
+      volRange.addEventListener('change', function () {
+        if (isSteam) S.volume = Number(volRange.value);
+        else { S.categories[cat] = S.categories[cat] || {}; S.categories[cat].volume = Number(volRange.value); }
+        save().catch(function () {});
+      });
+      soundRow.appendChild(volRange);
+      soundRow.appendChild(volVal);
+      body.appendChild(field(t('dante.overlay.sound', 'Sound'), soundRow));
+      body.appendChild(field(t('dante.overlay.position', 'Position'), select(
+        withGeneral(POSITIONS), ov.position || '',
+        function (v) {
+          S.categories[cat] = S.categories[cat] || {};
+          S.categories[cat].position = v;
+          save().catch(function () {});
+        }, S.mode !== 'custom')));
+      body.appendChild(field(t('dante.overlay.scale', 'Scale'), select(
+        [['', 'General'], ['0.8', '80%'], ['1', '100%'], ['1.2', '120%'], ['1.4', '140%']], ov.scale !== undefined ? String(ov.scale) : '',
+        function (v) {
+          S.categories[cat] = S.categories[cat] || {};
+          S.categories[cat].scale = v;
+          save().catch(function () {});
+        }, S.mode !== 'custom')));
+      var test = btn(t('dante.overlay.testCat', 'Test notification'), 'dp-ov-test');
+      test.addEventListener('click', function () {
+        api('dante-overlay-test', {kind: 'achievement', category: cat}).catch(function () {});
+      });
+      body.appendChild(test);
+      return body;
+    }
+
+    function paint() {
+      box.innerHTML = '';
+
+      var gen = section('general', t('dante.overlay.general', 'General'), labelOf(POSITIONS, S.position), true);
+      gen.appendChild(field(t('dante.overlay.mode', 'Notifications'), (function () {
+        var r = el('div', 'dp-overlay-row');
+        [['native', 'Native (Steam)'], ['custom', 'Custom (Dante)']].forEach(function (pair) {
+          var b = btn(pair[1], S.mode === pair[0] ? 'btn-primary' : 'btn-ghost');
+          if (S.mode === pair[0]) b.classList.add('on');
+          b.addEventListener('click', function () { S.mode = pair[0]; save().catch(function () {}); });
+          r.appendChild(b);
+        });
+        return r;
+      })()));
+
+      var npLabel = el('label', 'dp-overlay-check');
+      var npBox = document.createElement('input');
+      npBox.type = 'checkbox';
+      npBox.checked = !!S.nowPlaying;
+      npBox.addEventListener('change', function () {
+        S.nowPlaying = npBox.checked;
+        save().catch(function () {});
+      });
+      npLabel.appendChild(npBox);
+      npLabel.appendChild(el('span', null, t('dante.overlay.nowPlaying', 'Session cards (started / finished with playtime)')));
+      gen.appendChild(npLabel);
+
+      gen.appendChild(field(t('dante.overlay.position', 'Position'), select(POSITIONS, S.position, function (v) {
+        S.position = v;
+        save().catch(function () {});
+      }, S.mode !== 'custom')));
+
+      var scaleField = el('div', 'dp-ov-field');
+      scaleField.appendChild(el('label', null, t('dante.overlay.scale', 'Scale')));
+      var scaleRange = document.createElement('input');
+      scaleRange.type = 'range';
+      scaleRange.className = 'dp-ov-range';
+      scaleRange.min = '60'; scaleRange.max = '160'; scaleRange.step = '5';
+      scaleRange.value = Math.round((Number(S.scale) || 1) * 100);
+      var scaleVal = el('span', 'dp-ov-val', scaleRange.value + '%');
+      scaleRange.addEventListener('input', function () { scaleVal.textContent = scaleRange.value + '%'; });
+      scaleRange.addEventListener('change', function () {
+        S.scale = Number(scaleRange.value) / 100;
+        save().catch(function () {});
+      });
+      scaleField.appendChild(scaleRange);
+      scaleField.appendChild(scaleVal);
+      gen.appendChild(scaleField);
+
+      var durField = el('div', 'dp-ov-field');
+      durField.appendChild(el('label', null, t('dante.overlay.duration', 'Card duration')));
+      var durRange = document.createElement('input');
+      durRange.type = 'range';
+      durRange.className = 'dp-ov-range';
+      durRange.min = '3'; durRange.max = '12'; durRange.step = '1';
+      durRange.value = Math.round((Number(S.duration) || 5000) / 1000);
+      var durVal = el('span', 'dp-ov-val', durRange.value + 's');
+      durRange.addEventListener('input', function () { durVal.textContent = durRange.value + 's'; });
+      durRange.addEventListener('change', function () {
+        S.duration = Number(durRange.value) * 1000;
+        save().catch(function () {});
+      });
+      durField.appendChild(durRange);
+      durField.appendChild(durVal);
+      gen.appendChild(durField);
+
+      var testRow = el('div', 'dp-overlay-row');
+      var testNow = btn(t('dante.overlay.testNow', 'Test now-playing card'));
+      testNow.addEventListener('click', function () {
+        api('dante-overlay-test', {kind: 'nowplaying'}).catch(function () {});
+      });
+      var testEnd = btn(t('dante.overlay.testEnd', 'Test session-end card'));
+      testEnd.addEventListener('click', function () {
+        api('dante-overlay-test', {kind: 'sessionend'}).catch(function () {});
+      });
+      testRow.appendChild(testNow);
+      testRow.appendChild(testEnd);
+      gen.appendChild(testRow);
+
+      if (S.mode !== 'custom') {
+        gen.appendChild(el('div', 'dp-note', t('dante.overlay.testHint', 'Test cards always open the overlay window. Switch to Custom so real unlocks use it instead of the Steam toast.')));
+      }
+
+      CATS.forEach(function (c) { categoryBody(c[0], c[1]); });
+    }
+
+    paint();
+    api('state').then(function (data) {
+      var s = (data && data.settings) || {};
+      S.mode = s.overlayMode === 'custom' ? 'custom' : 'native';
+      S.nowPlaying = s.overlayNowPlaying !== false;
+      S.duration = s.overlayDuration || 5000;
+      S.position = s.overlayPosition || 'bottom-right';
+      S.scale = s.overlayScale || 1;
+      S.preset = s.overlayPreset || 'compact';
+      S.sound = s.overlaySound || 'chime';
+      S.volume = s.overlayVolume !== undefined ? s.overlayVolume : 55;
+      S.categories = s.overlayCategories || {};
+      paint();
+    }).catch(function () { paint(); });
+  }
 
   function renderPlugins() {
     panel.innerHTML = '';
@@ -2143,6 +2446,727 @@
     });
   }
 
+
+  // --- Link as Recomp (game-options menu) -------------------------------------
+  // A game downloaded by hand (exe already in the collection) can be linked
+  // to a catalog build from the gear menu, next to "Link Steam game": the
+  // server stamps the store marker and creates the installed record, so
+  // release cards, update and the Recomp installed state light up as if
+  // Dante had downloaded it. Linked games get "Unlink Recomp game" instead,
+  // which removes the link without touching files.
+  // Modal de fuente de logros (#achievement-config): si el juego tiene AppID
+  // y en disco ya existe una carpeta de repacker/emulador para ese AppID
+  // (CODEX, GSE/Goldberg, RUNE... vía el índice), se auto-rellena el path
+  // local en vez de obligar a buscar la carpeta a mano.
+  // --- import type ----------------------------------------------------------
+  // Chips de tipo al abrir el modal de identificación (Steam/Repack, Recomp,
+  // Local) con sugerencia por evidencia. Al crear el juego, una reconciliación
+  // ligera deja el vínculo correcto: Steam con link si hay AppID, Recomp con
+  // su link, Local sin link forzado (salvo clic explícito en el strip).
+  var importPending = null, importWatchTimer = null;
+  function currentImportItem() {
+    try { return (typeof IM !== 'undefined' && IM.queue && IM.queue[IM.index]) || null; } catch (_) { return null; }
+  }
+  // Registro persistente del vínculo Recomp elegido en el import: sobrevive
+  // a la destrucción del modal y a las carreras de armado del pending.
+  function startImportRecompWatch() {
+    if (window.__danteRecompWatch) return;
+    window.__danteRecompWatch = setInterval(function () {
+      var rec = null;
+      try { rec = JSON.parse(localStorage.getItem('dante-import-recomp') || 'null'); } catch (_) {}
+      if (!rec || !rec.appId) return;
+      if (Date.now() - rec.at > 180000) { try { localStorage.removeItem('dante-import-recomp'); } catch (_) {} return; }
+      api('state').then(function (st) {
+        var games = (st && st.games) || [];
+        var g = null;
+        for (var i = 0; i < games.length; i++) {
+          if (games[i].path && rec.path && games[i].path.toLowerCase() === rec.path.toLowerCase() && !games[i].hidden) { g = games[i]; break; }
+        }
+        if (!g) return;
+        var linked = !!(g.store && g.store.name === 'recomp');
+        if (!linked && (rec.tries || 0) < 4 && Date.now() - (rec.triedAt || 0) > 6000) {
+          rec.tries = (rec.tries || 0) + 1;
+          rec.triedAt = Date.now();
+          try { localStorage.setItem('dante-import-recomp', JSON.stringify(rec)); } catch (_) {}
+          var p = Promise.resolve();
+          if (g.steamLink) p = p.then(function () { return api('steam-unlink', { id: g.id }).catch(function () {}); });
+          p.then(function () { return api('recomp-link', { id: g.id, appId: rec.appId }); })
+            .then(function () { linked = true; rec.linkDone = true; try { localStorage.setItem('dante-import-recomp', JSON.stringify(rec)); } catch (_) {} try { return reload(); } catch (_) {} })
+            .catch(function (err) {
+              if (rec.tries >= 4) { try { toast(tx(String((err && err.message) || err)), true); } catch (_) {} try { localStorage.removeItem('dante-import-recomp'); } catch (_) {} }
+            });
+          return;
+        }
+        var hasArt = !!(g.art && (g.art.cover || g.art.wide));
+        var hasInfo = !!(g.metadata && g.metadata.summary) || !!(g.art && g.art.hero);
+        if ((linked || rec.linkDone) && hasArt && hasInfo && !rec.reopened) {
+          rec.reopened = true;
+          try { localStorage.setItem('dante-import-recomp', JSON.stringify(rec)); } catch (_) {}
+          Promise.resolve().then(function () { try { return reload(); } catch (_) {} }).then(function () {
+            setTimeout(function () {
+              try {
+                var sheet = document.querySelector('.sheet.dlg');
+                if (sheet && typeof openDetail === 'function' && g.title && sheet.textContent.indexOf(g.title) >= 0) { window.__danteSuppressNextDetail = false; closeModal(true); openDetail(g.id); }
+              } catch (_) {}
+              try { localStorage.removeItem('dante-import-recomp'); } catch (_) {}
+            }, 300);
+          }).catch(function () {});
+        }
+      }).catch(function () {});
+    }, 2500);
+  }
+
+  // finishImport abre el detalle una sola vez con la foto previa al import
+  // (arte/link se aplican en segundo plano): esa primera apertura automática
+  // se suprime y el watcher la reabre cuando el juego ya está completo.
+  function wrapOpenDetailForImport() {
+    if (window.__danteOpenDetailWrapped) return;
+    window.__danteOpenDetailWrapped = true;
+    var orig = window.openDetail;
+    if (typeof orig !== 'function') return;
+    window.openDetail = function (id) {
+      if (window.__danteSuppressNextDetail) {
+        window.__danteSuppressNextDetail = false;
+        try {
+          var g = null;
+          try { g = G(id); } catch (_) {}
+          var title = (g && g.title) || '';
+          document.body.classList.add('dante-add-loading-on');
+          modal('<div class="sheet dlg dante-adding" role="dialog" aria-modal="true"><button class="icon-btn close" data-act="close" aria-label="Close">✕</button><div class="dante-adding-in"><div class="dante-spin"></div><h3>' + esc(title) + '</h3><p>' + esc(t('dante.adding', 'Adding your game…')) + '</p></div></div>', 'dante-adding');
+          setTimeout(function () {
+            try { if (document.querySelector('.sheet.dlg.dante-adding')) closeModal(true); } catch (_) {}
+          }, 25000);
+        } catch (_) {}
+        return;
+      }
+      return orig.apply(this, arguments);
+    };
+  }
+
+  // Al elegir fuente en "Add games" (.sheet.add3s), cubrir ese modal con la
+  // misma carga premium hasta que abra la identificación/instalados.
+  var addLoadingTimer = null;
+  function showAddLoading() {
+    if (document.getElementById('dante-add-loading')) return;
+    var ov = el('div', 'dante-add-loading');
+    ov.id = 'dante-add-loading';
+    ov.innerHTML = '<div class="dante-add-loading-card"><div class="dante-spin"></div><h3>' + esc(t('dante.addingGames', 'Finding your games…')) + '</h3><p>' + esc(t('dante.addingGamesHint', 'Scanning files and matching artwork/metadata.')) + '</p></div>';
+    document.body.appendChild(ov);
+    document.body.classList.add('dante-add-loading-on');
+    clearTimeout(addLoadingTimer);
+    addLoadingTimer = setTimeout(hideAddLoading, 30000);
+  }
+  function hideAddLoading() {
+    var ov = document.getElementById('dante-add-loading');
+    if (ov) ov.remove();
+    clearTimeout(addLoadingTimer);
+    if (!document.querySelector('.dante-adding')) document.body.classList.remove('dante-add-loading-on');
+  }
+  function injectAddLoadingCheck() {
+    if (document.getElementById('dante-add-loading')) {
+      if (document.querySelector('.sheet.import-identify') || document.querySelector('.sheet.dlg.inst') || !document.querySelector('.sheet.add3s')) hideAddLoading();
+      return;
+    }
+    if (!document.querySelector('.dante-adding')) document.body.classList.remove('dante-add-loading-on');
+  }
+  function startAddLoadingWatch() {
+    if (window.__danteAddLoadingWatch) return;
+    window.__danteAddLoadingWatch = true;
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-act="import-discover"], [data-act="import-folder"], [data-act="import-files"], [data-act="installed"]');
+      if (b && document.querySelector('.sheet.add3s')) showAddLoading();
+    }, true);
+    document.addEventListener('drop', function () { showAddLoading(); }, true);
+  }
+
+  function armImportPending(type, recompAppId, byPath) {
+    api('state').then(function (st) {
+      var before = new Set(((st && st.games) || []).map(function (g) { return g.id; }));
+      importPending = {
+        type: type, recompAppId: recompAppId || (importPending && importPending.recompAppId) || '',
+        beforeIds: (importPending && importPending.beforeIds && importPending.beforeIds.size ? importPending.beforeIds : before), byPath: byPath || '', at: Date.now(),
+        steamClicked: !!(importPending && importPending.steamClicked),
+      };
+      if (!importWatchTimer) importWatchTimer = setInterval(watchImportPending, 2500);
+    }).catch(function () {});
+  }
+  function watchImportPending() {
+    if (!importPending) return;
+    if (Date.now() - importPending.at > 150000) { importPending = null; return; }
+    api('state').then(function (st) {
+      if (!importPending) return;
+      var games = (st && st.games) || [];
+      var done = importPending;
+      var applyLinkTo = function (curGame) {
+        var p = Promise.resolve();
+        if (done.type === 'recomp' && done.recompAppId) {
+          p = p.then(function () { if (curGame.steamLink) return api('steam-unlink', { id: curGame.id }).catch(function () {}); })
+            .then(function () { return api('recomp-link', { id: curGame.id, appId: done.recompAppId }); });
+        } else if (done.type === 'steam') {
+          var appId = (curGame.steamLink && curGame.steamLink.appId) || curGame.metadataSteamAppId || 0;
+          if (!curGame.steamLink && appId) p = p.then(function () { return api('steam-link', { id: curGame.id, appId: Number(appId) }); });
+          else if (!curGame.steamLink) p = p.then(function () {
+            // Repack sin evidencia local de AppID: resolver por búsqueda/guess.
+            return api('guess-game', { path: curGame.path, name: curGame.title }).then(function (r) {
+              var c = r && r.candidates && r.candidates[0];
+              if (c && Number(c.score) >= .7) return api('steam-link', { id: curGame.id, appId: Number(c.appId) });
+            });
+          });
+        } else if (done.type === 'local') {
+          if (curGame.steamLink && !done.steamClicked) p = p.then(function () { return api('steam-unlink', { id: curGame.id }); });
+        }
+        return p;
+      };
+      if (!done.gameId) {
+        var fresh = games.filter(function (g) { return !done.beforeIds.has(g.id) && !g.hidden; });
+        if (!fresh.length && done.byPath) {
+          fresh = games.filter(function (g) { return g.path && g.path.toLowerCase() === done.byPath.toLowerCase(); });
+        }
+        if (!fresh.length) return;
+        fresh.sort(function (a, b) { return String(b.addedAt || '').localeCompare(String(a.addedAt || '')); });
+        var g = fresh[0];
+        done.gameId = g.id;
+        done.foundAt = Date.now();
+        done.linkAttempts = (done.linkAttempts || 0) + 1;
+        done.linkTriedAt = Date.now();
+        applyLinkTo(g).then(function () { try { return reload(); } catch (_) {} }).catch(function (err) {
+          done.linkError = String((err && err.message) || err);
+        });
+        return;
+      }
+      // Fase 2: el arte/metadata se aplican en segundo plano tras el import;
+      // se espera a que el juego tenga arte (o timeout) antes de reabrir.
+      var cur = null;
+      for (var i = 0; i < games.length; i++) if (games[i].id === done.gameId) { cur = games[i]; break; }
+      if (!cur) return;
+      // Reintento del link si quedó pendiente (errores visibles al agotar).
+      if (done.type === 'recomp' && done.recompAppId && !(cur.store && cur.store.name === 'recomp') && (done.linkAttempts || 0) < 4 && Date.now() - (done.linkTriedAt || 0) > 8000) {
+        done.linkAttempts = (done.linkAttempts || 0) + 1;
+        done.linkTriedAt = Date.now();
+        applyLinkTo(cur).catch(function (err) {
+          done.linkError = String((err && err.message) || err);
+          if (done.linkAttempts >= 4) { try { toast(tx(done.linkError), true); } catch (_) {} }
+        });
+      }
+      var hasArt = !!(cur.art && (cur.art.cover || cur.art.wide));
+      var hasInfo = !!(cur.metadata && cur.metadata.summary) || !!(cur.art && cur.art.hero);
+      var waited = Date.now() - (done.foundAt || done.at);
+      if (!((hasArt && hasInfo) || waited > 20000)) return;
+      importPending = null;
+      Promise.resolve().then(function () { try { return reload(); } catch (_) {} }).then(function () {
+        setTimeout(function () {
+          try {
+            var sheet = document.querySelector('.sheet.dlg');
+            if (sheet && typeof openDetail === 'function' && cur.title && sheet.textContent.indexOf(cur.title) >= 0) {
+              window.__danteSuppressNextDetail = false;
+              closeModal(true);
+              openDetail(cur.id);
+            }
+          } catch (_) {}
+        }, 300);
+      }).catch(function () {});
+    }).catch(function () {});
+  }
+
+  function cleanImportQueryIn(sheet) {
+    var qi = sheet.querySelector('#identify-query');
+    if (!qi) return;
+    if (sheet.dataset.danteQVal === qi.value) return;
+    sheet.dataset.danteQVal = qi.value;
+    var cleaned = String(qi.value || '')
+      .replace(/[\s_+\-]*x\s*86\s*64[\s_+\-]*$/i, '')
+      .replace(/[\s_+\-]*\b(x64|win64|amd64|windows|microsoft\s*windows|portable|repack|build|setup)\b[\s_+\-]*.*$/i, '')
+      .replace(/\s{2,}/g, ' ').trim();
+    if (cleaned.length >= 2 && cleaned !== qi.value) {
+      qi.value = cleaned;
+      sheet.dataset.danteQVal = cleaned;
+      var form = sheet.querySelector('#identify-search');
+      if (form) form.dispatchEvent(new Event('submit', {cancelable: true, bubbles: true}));
+    }
+  }
+
+  function autoSelectIdentCard(sheet) {
+    if (!sheet || sheet.dataset.danteAutoSel) return;
+    var qi = sheet.querySelector('#identify-query');
+    var want = (qi && qi.value || '').trim();
+    if (want.length < 2) return;
+    var norm = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); };
+    var wantN = norm(want);
+    sheet.dataset.danteAutoSel = want;
+    var tries = 0;
+    function attempt() {
+      var matches = [];
+      try { matches = IM.matches || []; } catch (_) {}
+      var idx = -1;
+      for (var i = 0; i < matches.length; i++) {
+        var n = norm(matches[i] && matches[i].name);
+        if (n && (n === wantN || n.includes(wantN) || wantN.includes(n))) { idx = i; break; }
+      }
+      if (idx >= 0) {
+        var it = matches[idx], cur = null;
+        try { cur = IM.queue[IM.index]; } catch (_) {}
+        if (cur) { cur.choice = it.key; cur.title = it.name; }
+        var q2 = sheet.querySelector('#identify-query');
+        if (q2) q2.value = it.name;
+        sheet.querySelectorAll('[data-identity]').forEach(function (b) { b.classList.toggle('selected', Number(b.dataset.identity) === idx); });
+        return;
+      }
+      if (++tries < 24) setTimeout(attempt, 350);
+    }
+    attempt();
+  }
+
+  function injectImportType() {
+    var sheet = document.querySelector('.sheet.import-identify');
+    if (!sheet) return;
+    if (sheet.querySelector('[data-dante-import-type]')) { cleanImportQueryIn(sheet); autoSelectIdentCard(sheet); return; }
+    var item = currentImportItem();
+    var guess = item && item.guess;
+    var suggested = 'local';
+    if (guess && guess.port) suggested = 'recomp';
+    else if (guess && guess.candidates && guess.candidates.length && Number(guess.candidates[0].score) >= .7) suggested = 'steam';
+    var chosen = suggested;
+
+    var bar = el('div', 'dp-import-types');
+    bar.setAttribute('data-dante-import-type', '1');
+    var types = [
+      ['steam', t('dante.importType.steam', 'Steam / Repack')],
+      ['recomp', t('dante.importType.recomp', 'Recomp')],
+      ['local', t('dante.importType.local', 'Local')],
+    ];
+    var chipEls = {};
+    types.forEach(function (tp) {
+      var b = btn(tp[1], tp[0] === chosen ? 'btn-primary' : 'btn-ghost');
+      b.classList.add('dp-import-chip');
+      if (tp[0] === chosen) b.classList.add('on');
+      b.dataset.type = tp[0];
+      b.addEventListener('click', function () { selectType(tp[0]); });
+      chipEls[tp[0]] = b;
+      bar.appendChild(b);
+    });
+    var anchor = sheet.querySelector('#identify-search') || sheet.querySelector('.id-file');
+    if (anchor && anchor.parentNode === sheet) sheet.insertBefore(bar, anchor);
+    else sheet.appendChild(bar);
+    var hintEl = el('p', 'note dante-import-hint');
+    bar.parentNode.insertBefore(hintEl, bar.nextSibling);
+    var HINTS = {
+      steam: t('dante.importType.hintSteam', 'Links to Steam: store page, artwork and Steam achievements; local/repack progress is auto-detected.'),
+      recomp: t('dante.importType.hintRecomp', 'Pick the build: real title, platform and artwork are applied automatically.'),
+      local: t('dante.importType.hintLocal', 'Optional metadata/artwork only — no Steam link.'),
+    };
+    hintEl.textContent = HINTS[suggested] || '';
+
+    var panel = el('div', 'dp-import-recomp');
+    panel.hidden = true;
+    var inp = el('input', 'inp');
+    inp.placeholder = t('dante.importType.recompSearch', 'Search the Recomp catalog…');
+    inp.setAttribute('maxlength', '200');
+    panel.appendChild(inp);
+    var res = el('div', 'sa-results');
+    panel.appendChild(res);
+    var hint = el('p', 'note', t('dante.importType.recompHint', 'Pick a build, then press Add — the Recomp link is applied when the game is created.'));
+    panel.appendChild(hint);
+    var resultsBox = sheet.querySelector('#identify-results');
+    if (resultsBox && resultsBox.parentNode === sheet) sheet.insertBefore(panel, resultsBox);
+    else sheet.appendChild(panel);
+
+    var recompTimer = null;
+    function searchRecomp() {
+      var q = (inp.value || '').trim();
+      if (q.length < 2) { res.innerHTML = ''; return; }
+      api('recomp-catalog?q=' + encodeURIComponent(q) + '&limit=8').then(function (data) {
+        res.innerHTML = '';
+        var apps = (data && data.apps) || [];
+        apps.slice(0, 8).forEach(function (grp) {
+          (grp.versions || []).slice(0, 3).forEach(function (v) {
+            var row = el('button', 'sa-item');
+            row.type = 'button';
+            var cover = v.cover || grp.cover || '';
+            row.innerHTML = (cover ? '<img src="' + esc(cover) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '')
+              + '<span><b></b><small></small></span>';
+            row.querySelector('b').textContent = v.name || v.id;
+            row.querySelector('small').textContent = (v.game || grp.game || '') + (v.repo ? ' · ' + v.repo : '');
+            row.addEventListener('click', function () {
+              res.querySelectorAll('.sa-item').forEach(function (r) { r.classList.remove('on'); });
+              row.classList.add('on');
+              if (importPending) importPending.recompAppId = v.id;
+              else armImportPending('recomp', v.id, item && item.path);
+              try { localStorage.setItem('dante-import-recomp', JSON.stringify({ appId: v.id, path: item && item.path || '', at: Date.now(), tries: 0 })); } catch (_) {}
+              startImportRecompWatch();
+              hint.textContent = t('dante.importType.recompPicked', 'Selected: ') + (v.name || v.id) + ' — ' + t('dante.importType.recompHint2', 'press Add to finish.');
+              applyRecompMetadata(v, grp);
+            });
+            res.appendChild(row);
+          });
+        });
+        if (!res.children.length) res.innerHTML = '<p class="note">' + esc(t('dante.importType.recompNone', 'No Recomp builds match that search.')) + '</p>';
+      }).catch(function () {});
+    }
+    inp.addEventListener('input', function () {
+      clearTimeout(recompTimer);
+      recompTimer = setTimeout(searchRecomp, 300);
+    });
+
+    // Al elegir la versión Recomp: título real del juego, plataforma del
+    // origen y metadata auto-seleccionada (match exacto en el grid oculto).
+    function applyRecompMetadata(v, grp) {
+      var gameTitle = v.game || (grp && grp.game) || '';
+      var origin = v.origin || (grp && grp.origin) || '';
+      var qi = sheet.querySelector('#identify-query');
+      if (gameTitle && qi) qi.value = gameTitle;
+      var plat = sheet.querySelector('#identify-platform-key');
+      var platSet = false;
+      if (plat && origin) {
+        for (var i = 0; i < plat.options.length; i++) {
+          if (plat.options[i].value === origin) { plat.value = origin; platSet = true; break; }
+        }
+      }
+      var norm = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); };
+      var want = norm(gameTitle);
+      var prevProfile = item && item.profile;
+      function restoreProfile() {
+        if (!prevProfile || prevProfile === 'shadps4' || prevProfile === 'rpcs3' || prevProfile === 'vita3k') return;
+        var profSel = sheet.querySelector('#identify-profile');
+        if (profSel) {
+          for (var pi = 0; pi < profSel.options.length; pi++) {
+            if (profSel.options[pi].value === prevProfile) { profSel.value = prevProfile; break; }
+          }
+        }
+        if (item) item.profile = prevProfile;
+      }
+      var tries = 0;
+      function attempt() {
+        var matches = [];
+        try { matches = IM.matches || []; } catch (_) {}
+        var idx = -1;
+        for (var i = 0; i < matches.length; i++) {
+          var n = norm(matches[i] && matches[i].name);
+          if (want && n && (n === want || n.includes(want) || want.includes(n))) { idx = i; break; }
+        }
+        if (idx >= 0) {
+          var btnEl = sheet.querySelector('[data-identity="' + idx + '"]');
+          if (btnEl) { restoreProfile(); btnEl.click(); return; }
+        }
+        // Respaldo: buscar la tarjeta por su texto visible.
+        var cards = sheet.querySelectorAll('#identify-results [data-identity]');
+        for (var j = 0; j < cards.length; j++) {
+          var cn = norm(cards[j].textContent);
+          if (want && (cn.includes(want) || want.includes(cn.replace(/[^a-z0-9 ]/g, '')))) { restoreProfile(); cards[j].click(); return; }
+        }
+        if (++tries < 40) setTimeout(attempt, 350);
+      }
+      if (platSet) {
+        plat.dispatchEvent(new Event('change', {bubbles: true}));
+        // El cambio de plataforma puede voltear el perfil al emulador de esa
+        // consola (ej. PS4 -> shadPS4): un Recomp corre como PC, se restaura.
+        restoreProfile();
+      }
+      else {
+        var form = sheet.querySelector('#identify-search');
+        if (form) form.dispatchEvent(new Event('submit', {cancelable: true, bubbles: true}));
+      }
+      attempt();
+    }
+
+    function setGridVisible(vis) {
+      ['#identify-steam', '#identify-results', '#identify-platform-choice'].forEach(function (sel) {
+        var n = sheet.querySelector(sel);
+        if (n) n.style.display = vis ? '' : 'none';
+      });
+    }
+    function selectType(tp) {
+      chosen = tp;
+      hintEl.textContent = HINTS[tp] || '';
+      Object.keys(chipEls).forEach(function (k) {
+        chipEls[k].className = 'btn btn-sm ' + (k === tp ? 'btn-primary on' : 'btn-ghost');
+      });
+      if (tp === 'recomp') {
+        setGridVisible(false);
+        var isf = sheet.querySelector('#identify-search');
+        if (isf) isf.style.display = 'none';
+        panel.hidden = false;
+        armImportPending('recomp', '', item && item.path);
+        if (!inp.value && item && item.title) inp.value = item.title;
+        searchRecomp();
+        try { inp.focus(); } catch (_) {}
+      } else {
+        panel.hidden = true;
+        var isf2 = sheet.querySelector('#identify-search');
+        if (isf2) isf2.style.display = '';
+        setGridVisible(true);
+        armImportPending(tp, '', item && item.path);
+        if (tp === 'steam') {
+          var top = guess && guess.candidates && guess.candidates[0];
+          if (top && Number(top.score) >= .95) {
+            var sb = sheet.querySelector('[data-steam-app]');
+            if (sb) sb.click();
+          }
+        }
+      }
+    }
+
+    sheet.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-steam-app]')) {
+        if (importPending) importPending.steamClicked = true;
+      }
+      if (e.target.closest && e.target.closest('#identify-next')) {
+        window.__danteSuppressNextDetail = true;
+        armImportPending(chosen, importPending && importPending.recompAppId, item && item.path);
+      }
+    }, true);
+
+    if (suggested === 'recomp') selectType('recomp');
+    else if (suggested === 'steam') armImportPending('steam', '', item && item.path);
+    cleanImportQueryIn(sheet);
+    if (suggested !== 'recomp') autoSelectIdentCard(sheet);
+  }
+  // Settings -> Achievements -> Advanced: lista de rutas repacker
+  // auto-detectadas (estilo referencia), con las que faltan marcadas.
+  function injectRepackFolders() {
+    var anchorInput = document.querySelector('input[name="achievementRoot"]');
+    if (!anchorInput) return;
+    var row = anchorInput.closest('label') || anchorInput.parentElement;
+    if (!row || !row.parentNode || row.parentNode.querySelector('.dante-repack-folders')) return;
+    var sec = el('div', 'dante-repack-folders');
+    var head = el('div', 'dante-repack-head');
+    head.appendChild(el('h4', null, t('dante.repackFolders', 'Repack folders (auto-detect achievements)')));
+    var rescan = btn(t('dante.refresh', 'Rescan'));
+    head.appendChild(rescan);
+    sec.appendChild(head);
+    var list = el('div', 'dante-repack-list');
+    list.innerHTML = '<p class="note">' + esc(t('dante.repackFoldersHint', 'Loading…')) + '</p>';
+    sec.appendChild(list);
+    sec.appendChild(el('p', 'note', t('dante.repackFoldersNote', 'Progress is read from these roots by AppID (Goldberg/GSE, CODEX, RUNE, OnlineFix…) even without a Steam link; the folder found is saved on the game.')));
+    row.parentNode.insertBefore(sec, row.nextSibling);
+    function load() {
+      api('dante-repacker-roots').then(function (r) {
+        list.innerHTML = '';
+        ((r && r.roots) || []).forEach(function (x) {
+          var d = el('div', 'dante-repack-row' + (x.exists ? '' : ' missing'));
+          d.appendChild(el('code', null, x.root));
+          var m = el('span', 'dante-repack-meta');
+          if (!x.exists) m.innerHTML = '<em>(Missing)</em>';
+          else m.textContent = x.apps ? (x.withFiles + ' with progress / ' + x.apps + ' games') : 'Empty';
+          d.appendChild(m);
+          list.appendChild(d);
+        });
+        if (!list.children.length) list.innerHTML = '<p class="note">' + esc(t('dante.repackFoldersNone', 'No repack roots detected on this system.')) + '</p>';
+      }).catch(function () {});
+    }
+    rescan.addEventListener('click', load);
+    load();
+  }
+
+  function injectAchPathSuggestion() {
+    var form = document.querySelector('#achievement-config');
+    if (!form || form.dataset.danteAchWatch) return;
+    form.dataset.danteAchWatch = '1';
+    var pathIn = form.elements.path, appIn = form.elements.steamAppId;
+    if (!pathIn || !appIn) return;
+    // Fuentes repack explícitas en el dropdown (además del auto): para que el
+    // usuario pueda marcarlas a mano si la autodetección falla.
+    var prov = form.elements.provider;
+    if (prov && !prov.querySelector('option[value="repacker"]')) {
+      var noneOpt = prov.querySelector('option[value="none"]');
+      [['goldberg', 'Goldberg / GSE'], ['codex', 'CODEX'], ['onlinefix', 'OnlineFix'], ['tenoki', 'Tenoki'], ['repacker', 'Repacker (other)']].forEach(function (o) {
+        var op = document.createElement('option');
+        op.value = o[0];
+        op.textContent = o[1];
+        if (noneOpt) prov.insertBefore(op, noneOpt);
+        else prov.appendChild(op);
+      });
+      var titleEl = form.parentElement && form.parentElement.querySelector('p');
+      var gameTitle = titleEl ? titleEl.textContent.trim() : '';
+      if (gameTitle) {
+        api('state').then(function (st) {
+          var gg = ((st && st.games) || []).find(function (x) { return x.title === gameTitle; });
+          var pv = gg && gg.achievementSettings && gg.achievementSettings.provider;
+          if (pv && prov.querySelector('option[value="' + pv + '"]')) prov.value = pv;
+          syncAchFields();
+        }).catch(function () {});
+      }
+      // Campos condicionales: AppID solo para fuentes con definiciones de
+      // Steam; trophy set solo para consolas PS. El resto no los usa.
+      var appField = appIn.closest('label');
+      var trophyIn = form.elements.trophySet;
+      var trophyField = trophyIn && trophyIn.closest('label');
+      function syncAchFields() {
+        var v = prov.value || 'auto';
+        if (appField) appField.style.display = ['', 'auto', 'local', 'steam', 'repacker', 'goldberg', 'codex', 'onlinefix', 'tenoki'].indexOf(v) >= 0 ? '' : 'none';
+        if (trophyField) trophyField.style.display = ['rpcs3', 'shadps4', 'vita3k'].indexOf(v) >= 0 ? '' : 'none';
+      }
+      prov.addEventListener('change', syncAchFields);
+      syncAchFields();
+    }
+    var autoFilled = '';
+    function suggest() {
+      var appid = (appIn.value || '').trim();
+      if (!appid || !/^\d+$/.test(appid)) return;
+      if (pathIn.value && pathIn.value !== autoFilled) return;
+      api('dante-repacker-path?appid=' + encodeURIComponent(appid)).then(function (r) {
+        if (r && r.path && (appIn.value || '').trim() === appid && (!pathIn.value || pathIn.value === autoFilled)) {
+          autoFilled = r.path;
+          pathIn.value = r.path;
+          pathIn.title = 'Auto: ' + (r.file || r.path);
+          pathIn.dataset.danteAuto = '1';
+        }
+      }).catch(function () {});
+    }
+    appIn.addEventListener('change', function () { autoFilled = ''; suggest(); });
+    suggest();
+  }
+
+  function injectRecompLinkButton() {
+    // Both menus with the game options: the detail gear menu and the
+    // right-click card menu (#card-menu), same item in both.
+    ['#game-options-menu', '#card-menu'].forEach(function (sel) {
+      var menu = document.querySelector(sel);
+      if (!menu || menu.querySelector('[data-dante-recomp-link]')) return;
+      var idNode = menu.querySelector('[data-id]');
+      var gameId = idNode && idNode.getAttribute('data-id');
+      if (!gameId) return;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn-ghost btn-sm';
+      b.setAttribute('data-dante-recomp-link', gameId);
+      b.textContent = t('dante.recompLink.title', 'Link as Recomp');
+      b.addEventListener('click', function () {
+        menu.hidden = true;
+        try { closeCardMenu(); } catch (_) { var cm = document.getElementById('card-menu'); if (cm) cm.remove(); }
+        onRecompLinkMenu(gameId);
+      });
+      var anchor = menu.querySelector('[data-act="steam-link"]');
+      if (anchor && anchor.nextSibling) menu.insertBefore(b, anchor.nextSibling);
+      else menu.appendChild(b);
+      var ggMain = null;
+      try { ggMain = G(gameId); } catch (_) {}
+      var steamLinked = !!(ggMain && ggMain.steamLink && ggMain.steamLink.appId);
+      // Con el link de Steam activo no se muestra "Link Steam game" (queda su
+      // Unlink abajo) y "Link as Recomp" se oculta salvo que ya esté vinculado
+      // como Recomp (ahí queda solo "Unlink Recomp game", abajo).
+      var recompLinked = !!(ggMain && ggMain.store && ggMain.store.name === 'recomp');
+      if (steamLinked || recompLinked) {
+        if (anchor) anchor.style.display = 'none';
+      }
+      if (steamLinked && !recompLinked) b.style.display = 'none';
+      // Link de Steam activo en un juego local (repack puesto como juego de
+      // Steam): desvincular con un clic, igual que Unlink Recomp. La ruta ya
+      // existe (/api/steam-unlink): borra el vínculo y la metadata de Steam;
+      // el progreso local (Tenoki/repacker) sigue leyéndose de disco.
+      if (!menu.querySelector('[data-dante-steam-unlink]')) {
+        if (steamLinked) {
+          var u = document.createElement('button');
+          u.type = 'button';
+          u.className = 'btn btn-ghost btn-sm';
+          u.setAttribute('data-dante-steam-unlink', gameId);
+          u.textContent = t('dante.steamUnlink', 'Unlink Steam game');
+          u.addEventListener('click', function () {
+            menu.hidden = true;
+            try { closeCardMenu(); } catch (_) { var cm = document.getElementById('card-menu'); if (cm) cm.remove(); }
+            api('steam-unlink', { id: gameId }).then(function () {
+              toast(t('dante.steamUnlinked', 'Steam link removed. The game stays as a local/repack copy.'));
+              try { closeModal(true); } catch (_) {}
+            }).catch(function (err) { toast(tx(err.message), true); });
+          });
+          if (b.nextSibling) menu.insertBefore(u, b.nextSibling);
+          else menu.appendChild(u);
+        }
+      }
+      api('store-state?id=' + encodeURIComponent(gameId)).then(function (st) {
+        if (st && st.store === 'recomp') { b.textContent = t('dante.recompLink.unlink', 'Unlink Recomp game'); b.style.display = ''; if (anchor) anchor.style.display = 'none'; }
+      }).catch(function () {});
+    });
+  }
+
+  function onRecompLinkMenu(gameId) {
+    api('store-state?id=' + encodeURIComponent(gameId)).then(function (st) {
+      if (st && st.store === 'recomp') {
+        api('recomp-unlink', { id: gameId }).then(function () {
+          toast(t('dante.recompLink.unlinked', 'Recomp link removed. Files kept.'));
+          try { closeModal(true); } catch (_) {}
+        }).catch(function (err) { toast(tx(err.message), true); });
+        return;
+      }
+      try { closeModal(true); } catch (_) {}
+      openRecompLinkPicker(gameId, st || {});
+    }).catch(function (err) { toast(tx(err.message), true); });
+  }
+
+  function openRecompLinkPicker(gameId, st) {
+    var title = st.title || '';
+    var lead = t('dante.recompLink.lead', 'Choose the Recomp build this game came from. Release cards, updates and uninstall will work as if it had been downloaded from Recomp.');
+    var html = '<div class="sheet dlg recomp-link" role="dialog" aria-modal="true" aria-labelledby="rl-t">'
+      + '<button class="icon-btn close" data-act="close" aria-label="' + esc(t('dante.recompLink.close', 'Close')) + '">\u2715</button>'
+      + '<h2 id="rl-t">' + esc(t('dante.recompLink.title', 'Link as Recomp')) + '</h2>'
+      + '<p class="sa-lead">' + esc(title ? title + ' \u2014 ' : '') + esc(lead) + '</p>'
+      + '<form id="rl-form" class="idsearch"><input class="inp" name="q" value="' + esc(title) + '" maxlength="160" placeholder="' + esc(t('dante.recompLink.search', 'Search the Recomp catalog\u2026')) + '" autocomplete="off"><button class="btn btn-primary btn-sm" type="submit">' + esc(t('dante.recompLink.searchBtn', 'Search')) + '</button></form>'
+      + '<div id="rl-results" class="sa-results"></div>'
+      + '<div style="margin-top:14px;display:grid;gap:10px;">'
+      + '<label style="display:grid;gap:6px;font-size:12px;">' + esc(t('dante.recompLink.folderLabel', 'Game folder')) + '<input class="inp" id="rl-folder" style="width:100%;" placeholder="' + esc(t('dante.recompLink.folder', 'Default: the exe folder')) + '" autocomplete="off"></label>'
+      + '<div><button type="button" class="btn btn-ghost btn-sm" id="rl-browse">' + esc(t('dante.recompLink.browse', 'Browse folder')) + '</button></div>'
+      + '<label style="display:grid;gap:6px;font-size:12px;">' + esc(t('dante.recompLink.versionLabel', 'Installed version (optional)')) + '<input class="inp" id="rl-version" style="width:100%;" placeholder="v0.9.7" autocomplete="off"></label>'
+      + '</div>'
+      + '<p class="note">' + esc(t('dante.recompLink.hint', 'This folder is what Uninstall deletes. If the exe sits in a subfolder (like bin), choose the parent game folder.')) + '</p>'
+      + '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;"><button type="button" class="btn btn-ghost" data-act="close">' + esc(t('dante.recompLink.cancel', 'Cancel')) + '</button><button type="button" class="btn btn-primary" id="rl-link" disabled>' + esc(t('dante.recompLink.link', 'Link as Recomp')) + '</button></div>'
+      + '</div>';
+    modal(html, 'recomp-link');
+    var results = document.getElementById('rl-results');
+    var linkBtn = document.getElementById('rl-link');
+    var selectedId = '';
+    function runSearch(q) {
+      if (!results) return;
+      results.innerHTML = '<p class="note">' + esc(t('dante.recompLink.searching', 'Searching\u2026')) + '</p>';
+      api('recomp-catalog?q=' + encodeURIComponent(q) + '&limit=20').then(function (data) {
+        if (!document.getElementById('rl-results')) return;
+        results.innerHTML = '';
+        var apps = (data && data.apps) || [];
+        if (!apps.length) { results.innerHTML = '<p class="note">' + esc(t('dante.recompLink.none', 'No builds found.')) + '</p>'; return; }
+        apps.forEach(function (a) {
+          // One row per version: a group can hold several builds (e.g. the
+          // Switch 2 Ocarina group), and the user searched for a specific one.
+          (a.versions && a.versions.length ? a.versions : [a]).forEach(function (v) {
+            var repo = v.repo || a.repo || '';
+            var sub = [v.name && a.versions && a.versions.length > 1 ? v.name : '', repo, v.size || a.size || ''].filter(Boolean).join(' \u00b7 ');
+            var item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'sa-item';
+            var span = document.createElement('span');
+            span.appendChild(el('b', null, a.game || a.name));
+            if (sub) span.appendChild(el('small', null, sub));
+            item.appendChild(span);
+            item.addEventListener('click', function () {
+              selectedId = v.id || a.id;
+              linkBtn.disabled = false;
+              Array.prototype.forEach.call(results.querySelectorAll('.sa-item'), function (c) { c.style.outline = ''; });
+              item.style.outline = '1px solid rgba(102,192,244,.8)';
+            });
+            results.appendChild(item);
+          });
+        });
+      }).catch(function (err) { if (results) results.innerHTML = '<p class="note">' + esc(tx(err.message)) + '</p>'; });
+    }
+    var form = document.getElementById('rl-form');
+    if (form) form.onsubmit = function (ev) { ev.preventDefault(); runSearch(ev.target.elements.q.value.trim()); };
+    var browse = document.getElementById('rl-browse');
+    if (browse) browse.addEventListener('click', function () {
+      api('pick', { kind: 'folder' }).then(function (picked) {
+        var dir = picked && picked.paths && picked.paths[0];
+        var folder = document.getElementById('rl-folder');
+        if (dir && folder) folder.value = dir;
+      }).catch(function (err) { toast(tx(err.message), true); });
+    });
+    if (linkBtn) linkBtn.addEventListener('click', function () {
+      if (!selectedId) return;
+      linkBtn.disabled = true;
+      var folder = document.getElementById('rl-folder');
+      var version = document.getElementById('rl-version');
+      api('recomp-link', { id: gameId, appId: selectedId, dir: folder && folder.value.trim() ? folder.value.trim() : undefined, tag: version && version.value.trim() ? version.value.trim() : undefined }).then(function () {
+        try { closeModal(true); } catch (_) {}
+        toast(t('dante.recompLink.done', 'Linked as Recomp. Reopen the game page to see its releases.'));
+      }).catch(function (err) { linkBtn.disabled = false; toast(tx(err.message), true); });
+    });
+    runSearch(title);
+  }
 
   // Custom titlebar: window controls over IPC, maximize state and Fluent/Mica
   // integration. Only exists in the Electron shell (window.danteWindow).

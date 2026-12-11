@@ -12,7 +12,7 @@ import {platformByKey,platformByName} from './platforms.mjs';
 import {editionBase} from './title-match.mjs';
 import {portProfile} from './port-profiles.mjs';
 import {psnTrophies} from './psn.mjs';
-import {achievementRoots,findLocalDefinitions,findLocalProgress,findCustomAchievements,findTenokiAchievements,schemaRows,progressEntries} from './local-achievements.mjs';
+import {achievementRoots,findLocalDefinitions,findLocalProgress,findCustomAchievements,findTenokiAchievements,schemaRows,progressEntries,repackerSaveDirs} from './local-achievements.mjs';
 import {translateText,translateMany} from './translation.mjs';
 import {steamAppIdEvidence} from './identify.mjs';
 import {epicManifests,epicGameInfo,epicAccountIdFromLauncher,parseEpicAccount,gogProductId} from './store-achievements.mjs';
@@ -105,7 +105,7 @@ export class AchievementProviderManager{
   return {...data,achievements,manualAllowed:true,...(any?{progressKnown:true}:{})};
  }
  async read(game,{live=false}={}){
-  const c=this.config(),mode=game.achievementSettings?.provider||'auto',language=c.language||'pt-BR';if(mode==='none')return empty('disabled');if(mode==='rpcs3'||mode==='auto'&&game.profile==='ps3'){const r=readRPCS3(game,c,this.dir);for(const a of r.achievements||[])if(a.date)a.date=trophyTime(a.date);return r;}
+  const c=this.config(),mode=game.achievementSettings?.provider||'auto',isRepackMode=['repacker','goldberg','codex','onlinefix'].includes(mode),language=c.language||'pt-BR';if(mode==='none')return empty('disabled');if(mode==='rpcs3'||mode==='auto'&&game.profile==='ps3'){const r=readRPCS3(game,c,this.dir);for(const a of r.achievements||[])if(a.date)a.date=trophyTime(a.date);return r;}
   if(mode==='vita3k'||mode==='auto'&&(game.profile==='vita3k'||game.platformKey==='vita'))return readVita3K(game,c,this.dir);
   if(mode==='shadps4'||mode==='auto'&&(game.profile==='shadps4'||game.platformKey==='ps4'))return readShadPS4(game,c,this.dir);
   // Port conhecido (Tenkaichi3Decomp, Zelda64Recomp, Ship of Harkinian, sm64ex, OpenGOAL...): conquistas do
@@ -139,20 +139,38 @@ export class AchievementProviderManager{
   const custom=!schema?findCustomAchievements(roots,{env:this.env,language}):null;
   if(custom){schema=custom.schema;base=custom.base;}
    // Tenoki: tenoke.ini (schema en disco + iconos en icons.zip) con progreso en SteamData/user_stats.ini.
-   const tenoki=!schema?findTenokiAchievements(roots,{artDir:path.join(this.dir,'art')}):null;
-   if(tenoki){schema=tenoki.schema;base=tenoki.base;}
+   const tenoki=(!schema||mode==='tenoki')?findTenokiAchievements(roots,{artDir:path.join(this.dir,'art')}):null;
+   if(tenoki){schema=tenoki.schema;base=tenoki.base;if(tenoki.appId&&!game.metadataSteamAppId){game.metadataSteamAppId=tenoki.appId;try{this.onGameChange?.(game);}catch{}appid=appid||tenoki.appId;}}
   if(appid&&!custom&&!tenoki){try{const official=await this.schema(appid,language);if(official)schema=official;}catch(error){if(!schema)throw error;}}
   if(!schema)return empty('unmapped');const chosen=custom||tenoki?null:findLocalProgress(roots,schema,{historicalRoot:c.achievementRoot});let state=custom?custom.state:tenoki?tenoki.state:chosen?.state,progressFile=(custom?custom.file:tenoki?tenoki.file:chosen?.file)||null,fromSteam=false;base||=chosen?.base;
+  const repackDirsAll=[appid,...Object.values(game.bindings||{})].filter((v,i,a)=>v&&a.indexOf(v)===i).flatMap(id=>repackerSaveDirs(id,this.env));
+  const repackDir=!custom&&!tenoki?repackDirsAll.find(d=>{try{return fs.statSync(d).isDirectory();}catch{return false;}})||null:null;
   // Sem arquivo local: se o mesmo jogo também tem progresso gravado pela Steam neste PC, usa esse progresso.
-  if(!state&&appid){const native=nativeUserProgress(c.steamDir,c.account,appid);if(native){state=native.state;progressFile=native.file;fromSteam=true;}}const list=normalizeLocal(schema,state,language,schema.language||schema.locale||'en');if(!list.length)return empty('unmapped');
+  // Excepción repack: si ya existe su carpeta de emulador (GSE/CODEX/...), esa es la fuente de verdad (vacía hasta que el emu escriba el save).
+  if(!state&&appid&&!repackDir&&!isRepackMode){const native=nativeUserProgress(c.steamDir,c.account,appid);if(native){state=native.state;progressFile=native.file;fromSteam=true;}}const list=normalizeLocal(schema,state,language,schema.language||schema.locale||'en');if(!list.length)return empty('unmapped');
 
   // Expose only validated image files through opaque local asset names.
-  for(const a of list)for(const field of ['icon','lockedIcon']){const value=a[field];if(!value)continue;try{const u=new URL(value);if(u.protocol==='https:'&&['shared.fastly.steamstatic.com','shared.steamstatic.com','media.steampowered.com','cdn.akamai.steamstatic.com'].includes(u.hostname))continue;a[field]='';}catch{const root=base||this.roots(game)[0];if(!root){a[field]='';continue;}const f=path.resolve(root,value),rel=path.relative(fs.realpathSync(root),exists(f)?fs.realpathSync(f):f);if(rel.startsWith('..')||path.isAbsolute(rel)||!exists(f)||fs.statSync(f).size>4*1024*1024){a[field]='';continue;}const bytes=fs.readFileSync(f);let ext;if(bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))ext='png';else if(bytes[0]===255&&bytes[1]===216)ext='jpg';else{a[field]='';continue;}const name=digest(bytes)+'.'+ext;saveImage(path.join(this.dir,'art',name),bytes);a[field]='/art/'+name;}}
+  const CDN_HOSTS=['shared.fastly.steamstatic.com','shared.steamstatic.com','media.steampowered.com','cdn.akamai.steamstatic.com'];
+  for(const a of list)for(const field of ['icon','lockedIcon']){const value=a[field];if(!value)continue;let u=null;try{u=new URL(value);}catch{}
+   if(u&&u.protocol==='https:'&&CDN_HOSTS.includes(u.hostname)){
+    // Iconos CDN (Steam): se descargan al caché local /art/ para que se vean
+    // en cualquier preset y sin red; si falla, se conserva la URL original.
+    const _hit=this._iconCache?.get(value);if(_hit){a[field]=_hit;continue;}try{const res=await fetch(value,{signal:AbortSignal.timeout(8000)});if(res.ok){const bytes=Buffer.from(await res.arrayBuffer());let ext;if(bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))ext='png';else if(bytes[0]===255&&bytes[1]===216)ext='jpg';if(ext&&bytes.length<=4*1024*1024){const name=digest(bytes)+'.'+ext;saveImage(path.join(this.dir,'art',name),bytes);a[field]='/art/'+name;(this._iconCache||=new Map()).set(value,'/art/'+name);}}}catch{}
+    continue;
+   }
+   if(u){a[field]='';continue;}
+   const root=base||this.roots(game)[0];if(!root){a[field]='';continue;}const f=path.resolve(root,value),rel=path.relative(fs.realpathSync(root),exists(f)?fs.realpathSync(f):f);if(rel.startsWith('..')||path.isAbsolute(rel)||!exists(f)||fs.statSync(f).size>4*1024*1024){a[field]='';continue;}const bytes=fs.readFileSync(f);let ext;if(bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))ext='png';else if(bytes[0]===255&&bytes[1]===216)ext='jpg';else{a[field]='';continue;}const name=digest(bytes)+'.'+ext;saveImage(path.join(this.dir,'art',name),bytes);a[field]='/art/'+name;}
   if(tenoki?.iconMap)for(const a of list){const m=tenoki.iconMap[String(a.id).toUpperCase()];if(m){if(m.icon)a.icon=m.icon;if(m.lockedIcon)a.lockedIcon=m.lockedIcon;}}
-   return {status:'ok',provider:'local',source:fromSteam?'Steam':custom?custom.label:tenoki?'Tenoki':appid?'Local · Steam':'Local',sourceLanguage:schema.language||schema.locale||'en',progressKnown:!!state,progressFile,metadataAppId:appid||tenoki?.appId||null,achievements:list};
+   const fromRepacker=!fromSteam&&!!progressFile&&repackDirsAll.some(d=>progressFile.toLowerCase().startsWith(path.resolve(d).toLowerCase()+path.sep));
+   // Repack: si el progreso salió de una ruta de emulador (GSE/CODEX/...), se
+   // guarda esa carpeta en el juego (solo si no hay path manual) para que
+   // quede fija aunque luego cambien los defaults o el link de Steam.
+   if(fromRepacker&&progressFile&&!game.achievementSettings?.path){game.achievementSettings={...(game.achievementSettings||{}),path:path.dirname(progressFile)};try{this.onGameChange?.(game);}catch{}try{this.log?.('ruta repacker guardada para '+game.title+': '+path.dirname(progressFile));}catch{}}
+   else if(repackDir&&!game.achievementSettings?.path){game.achievementSettings={...(game.achievementSettings||{}),path:repackDir};try{this.onGameChange?.(game);}catch{}try{this.log?.('ruta repacker guardada para '+game.title+': '+repackDir);}catch{}}
+   return {status:'ok',provider:'local',source:fromSteam?'Steam':custom?custom.label:tenoki?'Tenoki':(fromRepacker||repackDir)?(isRepackMode?({goldberg:'Goldberg/GSE',codex:'CODEX',onlinefix:'OnlineFix'}[mode]||'Repacker (Steam)'):'Repacker (Steam)'):appid?'Local · Steam':'Local',sourceLanguage:schema.language||schema.locale||'en',progressKnown:!!state,progressFile,repacker:fromRepacker||!!repackDir,metadataAppId:appid||tenoki?.appId||null,achievements:list};
  }
  finish(game,input,key,{quiet=false}={}){const old=this.cached(game),data={...input,at:new Date().toISOString()};autoPlatinum(data.achievements);data.total=data.achievements.length;data.unlocked=data.achievements.filter(a=>a.unlocked).length;
-  if(['ok','offline'].includes(data.status)){if(!quiet&&old?.progressKnown!==false&&old?.achievements?.length&&data.progressKnown!==false){const known=new Map(old.achievements.map(a=>[String(a.id),a]));for(const a of data.achievements)if(a.unlocked&&known.has(String(a.id))&&!known.get(String(a.id)).unlocked&&!data.silentIds?.includes(String(a.id)))this.onUnlock?.(game,{...a,title:known.get(String(a.id)).title||a.title,description:known.get(String(a.id)).description||a.description},data.source);}
+  if(['ok','offline'].includes(data.status)){if(!quiet&&old?.progressKnown!==false&&old?.achievements?.length&&data.progressKnown!==false){const known=new Map(old.achievements.map(a=>[String(a.id),a]));for(const a of data.achievements)if(a.unlocked&&known.has(String(a.id))&&!known.get(String(a.id)).unlocked&&!data.silentIds?.includes(String(a.id)))this.onUnlock?.(game,{...a,title:known.get(String(a.id)).title||a.title,description:known.get(String(a.id)).description||a.description},data.source,{unlocked:data.unlocked,total:data.total,provider:data.provider,source:data.source,fromRepacker:!!data.repacker});}
    const c=this.config(),language=c.language||'pt-BR';if(data.achievements.length&&(language!==data.sourceLanguage||data.achievements.some(a=>a.titleLanguage&&a.titleLanguage!==language||a.descriptionLanguage&&a.descriptionLanguage!==language))){const jobkey=digest(key+JSON.stringify(data.achievements.map(a=>[a.id,a.title,a.description]))),translated=json(path.join(this.dir,'cache','achievement-text-'+jobkey+'.json'),null);if(translated&&(translated.complete||Date.now()-Number(translated.at||0)<120000)){for(const a of data.achievements){const text=translated.rows?.[a.id];if(text)Object.assign(a,text);}data.translationStatus=translated.complete?'translated':'partial';}else{data.translationStatus='pending';(this.transFor||=new Map()).set(key,jobkey);this.translate(game,data,key,jobkey,language);}}
    this.latest.set(key,data);(this.latestAt||=new Map()).set(key,{at:Date.now(),sig:this.gameSig(game),file:this.fileMark(data.progressFile)});save(path.join(this.dir,'cache','achievement-'+key+'.json'),{data});
   }return structuredClone(data);

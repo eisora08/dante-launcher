@@ -73,7 +73,7 @@ function __taigaRecompSection(doc,ctx){
     var text=Ft(doc,"div",p.EventBody||"");
     if(rel.html)text.innerHTML=rel.html;
     body.appendChild(text);
-    var hasUpdate=i===0&&data.installedTag&&rel.tag&&tag(rel.tag)!==tag(data.installedTag);
+    var hasUpdate=i===0&&rel.tag&&(!data.installedTag||tag(rel.tag)!==tag(data.installedTag));
     if(hasUpdate){
      var up=Ft(doc,"button","gdl-load-more-activity");
      up.type="button";up.textContent="Update";
@@ -476,6 +476,14 @@ const PATCHES = [
     name: 'install modal sheet footer spacing',
     find: '[data-taiga-modal] .DialogTwoColLayout{display:flex;gap:18px;justify-content:flex-end;margin-top:40px}',
     replace: '[data-taiga-modal] .DialogFooter{margin-top:6px}[data-taiga-modal] .DialogTwoColLayout{display:flex;gap:14px;justify-content:flex-end;margin-top:0}',
+  },
+  {
+    // Dante overlay (Custom): el bundle no debe mostrar además su toast
+    // nativo; la tarjeta custom ya cubre el aviso. backend.mjs marca
+    // dante_overlay_custom en el payload de logros.
+    name: 'skip bundle toast when Dante overlay is custom',
+    find: 'd.simulation_enabled!==!0&&g2(d,t,Math.floor(n/1e3))',
+    replace: '!d.dante_overlay_custom&&d.simulation_enabled!==!0&&g2(d,t,Math.floor(n/1e3))',
   },
 ];
 

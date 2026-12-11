@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dante Overlay</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  body {
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    display: grid; place-items: end center; padding: 0 0 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stack { width: 448px; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+  .card {
+    border-radius: 16px; overflow: hidden; position: relative;
+    background: linear-gradient(180deg, #171b24, #10131b);
+    box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 4px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.09);
+    opacity: 0; transform: translateY(14px) scale(.965); filter: blur(2px);
+    transition: opacity .45s cubic-bezier(.22,1,.36,1), transform .45s cubic-bezier(.22,1,.36,1), filter .45s;
+  }
+  .card.in { opacity: 1; transform: none; filter: none; }
+  .card.out { opacity: 0; transform: translateY(8px) scale(.98); filter: blur(2px); transition-duration: .3s; }
+  .hero { position: relative; height: 132px; overflow: hidden; background: #0c0f16; }
+  .hero img.bg {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 28%;
+    animation: kenburns 7s ease-out forwards;
+  }
+  @keyframes kenburns { from { transform: scale(1.12); } to { transform: scale(1.02); } }
+  .hero::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(9,11,16,.08) 40%, rgba(16,19,27,.94) 100%);
+  }
+  .hero .logo {
+    position: absolute; left: 18px; bottom: 12px; z-index: 2; max-width: 240px; max-height: 64px;
+    object-fit: contain; object-position: left bottom; filter: drop-shadow(0 4px 14px rgba(0,0,0,.65));
+  }
+  .hero .gametitle {
+    position: absolute; left: 18px; bottom: 14px; z-index: 2; color: #fff; font-size: 21px; font-weight: 700;
+    letter-spacing: .2px; text-shadow: 0 3px 12px rgba(0,0,0,.7); max-width: 300px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .hero .eyebrow-top {
+    position: absolute; top: 12px; right: 14px; z-index: 2; color: rgba(255,255,255,.92);
+    font-size: 10.5px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase;
+    background: rgba(8,10,15,.42); border: 1px solid rgba(255,255,255,.16);
+    padding: 4px 9px; border-radius: 999px; backdrop-filter: blur(6px);
+  }
+  .body { padding: 14px 18px 16px; display: flex; gap: 14px; align-items: flex-start; }
+  .ach-icon {
+    width: 58px; height: 58px; border-radius: 12px; flex: none; object-fit: cover;
+    border: 1px solid rgba(255,255,255,.14); box-shadow: 0 6px 18px rgba(0,0,0,.45);
+    background: #1b2029;
+  }
+  .texts { min-width: 0; flex: 1; }
+  .eyebrow {
+    color: #7dd3fc; font-size: 10.5px; font-weight: 700; letter-spacing: 1.8px;
+    text-transform: uppercase; margin-bottom: 3px;
+  }
+  .nowplaying .eyebrow { color: #fbbf24; }
+  .title { color: #fff; font-size: 17.5px; font-weight: 700; line-height: 1.2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .desc { color: rgba(226,232,240,.78); font-size: 12.5px; line-height: 1.35; margin-top: 2px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .meta { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .bar { flex: 1; height: 5px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, #38bdf8, #818cf8); transition: width .6s cubic-bezier(.22,1,.36,1); }
+  .meta .count { color: rgba(226,232,240,.85); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .rarity {
+    color: #fde68a; font-size: 11px; font-weight: 700; white-space: nowrap;
+    background: rgba(251,191,36,.12); border: 1px solid rgba(251,191,36,.28);
+    padding: 2px 8px; border-radius: 999px;
+  }
+  /* Logro compacto: icono protagonista con borde dorado y badge de rareza. */
+  .preset-compact { background: linear-gradient(180deg, #1a1e28, #12151d); }
+  .compact-row { display: flex; align-items: center; gap: 16px; padding: 15px 18px 17px 14px; }
+  .iconwrap { position: relative; flex: none; }
+  .ach-icon-lg {
+    width: 66px; height: 66px; border-radius: 14px; object-fit: cover; display: block;
+    border: 2px solid rgba(251,191,36,.55); background: #1b2029;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 8px 22px rgba(0,0,0,.5);
+  }
+  .ach-placeholder { display: grid; place-items: center; color: #fbbf24; font-size: 28px; }
+  .rarity-badge {
+    position: absolute; left: 50%; transform: translateX(-50%); bottom: -9px; white-space: nowrap;
+    background: #11141b; border: 1px solid rgba(251,191,36,.45); color: #fbbf24;
+    font-size: 10.5px; font-weight: 800; padding: 1px 7px; border-radius: 999px;
+  }
+  .compact-row .texts { padding-bottom: 3px; }
+  .compact-title { color: #fff; font-size: 16px; font-weight: 700; line-height: 1.2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .compact-desc { color: rgba(226,232,240,.75); font-size: 12.5px; line-height: 1.35; margin-top: 2px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .compact-meta { margin-top: 5px; color: #7dd3fc; font-size: 11px; font-weight: 700; letter-spacing: .3px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .compact-shot { width: 112px; height: 63px; object-fit: cover; border-radius: 10px; flex: none;
+    border: 1px solid rgba(255,255,255,.14); box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+  /* Logro minimal: píldora pequeña con icono circular. */
+  .preset-minimal { background: rgba(18,20,27,.94); border-radius: 999px; }
+  .minimal-row { display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 10px; }
+  .ach-icon-sm { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; flex: none;
+    border: 1px solid rgba(255,255,255,.16); background: #1b2029; }
+  .desc-1 { -webkit-line-clamp: 1; }
+  .session .eyebrow { color: #fbbf24; }
+  /* Acento del marco del icono según la categoría/fuente del logro. */
+  .cat-playstation .ach-icon-lg { border-color: rgba(96,165,250,.8); }
+  .cat-xbox .ach-icon-lg { border-color: rgba(74,222,128,.75); }
+  .cat-retro .ach-icon-lg { border-color: rgba(192,132,252,.75); }
+  .cat-rare .ach-icon-lg { border-color: rgba(251,146,60,.9); box-shadow: 0 0 18px rgba(251,146,60,.35), 0 8px 22px rgba(0,0,0,.5); }
+  .cat-platinum .ach-icon-lg { border-color: #e5e7eb; box-shadow: 0 0 22px rgba(229,231,235,.45), 0 8px 22px rgba(0,0,0,.5); }
+  .cat-repacker .ach-icon-lg { border-color: rgba(45,212,191,.75); }
+  .cat-port .ach-icon-lg { border-color: rgba(244,114,182,.75); }
+  .cat-rpcs3 .ach-icon-lg, .cat-rpcs3 .ref-icon { border-color: rgba(96,165,250,.8); }
+  .cat-shadps4 .ach-icon-lg, .cat-shadps4 .ref-icon { border-color: rgba(96,165,250,.8); }
+  .cat-vita3k .ach-icon-lg, .cat-vita3k .ref-icon { border-color: rgba(96,165,250,.8); }
+  .cat-xbox .ref-icon { border-color: rgba(74,222,128,.75); }
+  .cat-retro .ref-icon { border-color: rgba(192,132,252,.75); }
+  .cat-rare .ref-icon { border-color: rgba(251,146,60,.9); }
+  .cat-platinum .ref-icon { border-color: #e5e7eb; box-shadow: 0 0 22px rgba(229,231,235,.45); }
+  .cat-repacker .ref-icon { border-color: rgba(45,212,191,.75); }
+  .cat-port .ref-icon { border-color: rgba(244,114,182,.75); }
+  /* Presets de la referencia (JokerVerse, MIT): Steam y PS5. */
+  .preset-steam { background: linear-gradient(180deg, #30302e, #1a1a17); border-radius: 4px; }
+  .preset-steam .ref-row { display: flex; align-items: center; gap: 16px; padding: 16px 18px 16px 16px; }
+  .preset-steam .ref-icon { width: 68px; height: 68px; flex: none; object-fit: cover; border-radius: 8px; background: #000; border: 1px solid rgba(255,255,255,.08); }
+  .preset-steam .ref-title { color: #fff; font-size: 14px; font-weight: 700; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preset-steam .ref-desc { color: #e2e6ea; font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preset-ps5 { background: linear-gradient(120deg, #0b1220, #16213a 55%, #1d2f52); border-radius: 14px; border-color: rgba(125,211,252,.25); }
+  .preset-ps5 .ref-row { display: flex; align-items: center; gap: 16px; padding: 16px 20px 16px 16px; }
+  .preset-ps5 .ref-icon { width: 62px; height: 62px; flex: none; object-fit: cover; border-radius: 50%; background: #0c1424; border: 2px solid rgba(125,211,252,.65); box-shadow: 0 0 16px rgba(56,189,248,.35); }
+  .preset-ps5 .ref-title { color: #fff; font-size: 15.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preset-ps5 .ref-desc { color: rgba(191,219,254,.85); font-size: 12.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card { transition: opacity .01s; transform: none; filter: none; }
+    .hero img.bg { animation: none; }
+  }
+</style>
+</head>
+<body>
+  <div id="stack"></div>
+  <script src="/overlay.js"></script>
+</body>
+</html>

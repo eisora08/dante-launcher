@@ -261,3 +261,77 @@
 .ps-art-img>img:first-child{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px;border:1px solid rgba(255,255,255,.4);box-shadow:0 24px 50px rgba(0,0,0,.45);animation:ps-float 7s ease-in-out infinite}
 .ps-art-img>img.ps-art-logo{position:absolute;left:14px;bottom:12px;width:auto;max-width:55%;max-height:54px;aspect-ratio:auto;object-fit:contain;border:none;border-radius:0;box-shadow:none;animation:none;filter:drop-shadow(0 3px 10px rgba(0,0,0,.6))}
 @media (prefers-reduced-motion:reduce){.ps-art-img>img:first-child{animation:none}}
+
+/* Overlay section (Native/Custom toast mode + test cards). */
+.dp-overlay{display:flex;flex-direction:column;gap:14px;padding:16px 4px;max-width:620px}
+.dp-overlay-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dp-overlay-check{display:flex;align-items:center;gap:9px;color:var(--text);font-size:13px;cursor:pointer}
+.dp-overlay-check input{width:16px;height:16px;accent-color:var(--accent)}
+.dp-overlay-check input:disabled{opacity:.45}
+.dp-overlay{max-width:780px}
+.dp-ov-sec{border:1px solid var(--line);border-radius:12px;background:var(--bg-2);margin-bottom:12px;overflow:hidden}
+.dp-ov-sec>summary{cursor:pointer;padding:13px 16px;font-weight:600;color:var(--text);display:flex;justify-content:space-between;align-items:center;gap:12px;list-style:none;user-select:none}
+.dp-ov-sec>summary::-webkit-details-marker{display:none}
+.dp-ov-sec>summary::before{content:"▸";color:var(--accent);font-size:12px;transition:transform .18s}
+.dp-ov-sec[open]>summary::before{transform:rotate(90deg)}
+.dp-ov-sum{color:var(--muted,#8a93a5);font-size:12px;font-weight:500;margin-left:auto;text-align:right}
+.dp-ov-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line)}
+.dp-ov-field{display:flex;align-items:center;gap:12px}
+.dp-ov-field>label{flex:0 0 170px;color:var(--text);font-size:13px}
+.dp-ov-select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;min-width:190px;color-scheme:dark}
+.dp-ov-select:disabled{opacity:.45}
+.dp-ov-select option{background:#151a24;color:#e6edf3}
+/* Modal de fuente de logros: etiquetas en bloque (sin solapes). */
+#achievement-config{display:flex;flex-wrap:wrap;column-gap:16px}
+#achievement-config label{display:flex;flex-direction:column;gap:7px;margin-bottom:15px}
+#achievement-config label:nth-of-type(1){order:1;flex:0 1 232px}
+#achievement-config label:nth-of-type(3){order:2;flex:0 1 190px}
+#achievement-config label:nth-of-type(3) .inp{width:100%}
+#achievement-config label:nth-of-type(2){order:3;flex:1 1 100%}
+#achievement-config label:nth-of-type(4){order:4;flex:0 1 100%}
+#achievement-config .note{order:5;flex:1 1 100%}
+#achievement-config .dlg-foot{order:6;flex:1 1 100%}
+#achievement-config .inp{width:auto;max-width:340px}
+#achievement-config select.inp{width:100%;max-width:100%}
+#achievement-config .field-in{display:flex;gap:8px}
+#achievement-config .field-in .inp{flex:1;min-width:0;width:auto}
+/* Dropdowns nativos de Taiga (ej. plataforma en el modal de import): popup oscuro legible. */
+select.inp{color-scheme:dark}
+select.inp option{background:#151a24;color:#e6edf3}
+.dp-ov-range{flex:1;accent-color:var(--accent)}
+.dp-ov-val{color:var(--muted,#8a93a5);font-size:12px;min-width:46px;text-align:right;font-variant-numeric:tabular-nums}
+.dp-ov-soundrow{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.dp-ov-soundrow .dp-ov-select{min-width:170px}
+.dp-ov-vol{flex:1;min-width:90px}
+.dp-ov-test{width:100%;justify-content:center;text-align:center;background:linear-gradient(180deg,var(--accent),color-mix(in srgb,var(--accent) 68%,#000));color:#fff;border:1px solid rgba(255,255,255,.14);font-weight:600;padding:10px 14px}
+.dp-ov-test:hover{filter:brightness(1.12)}
+.dp-ov-test:active{transform:translateY(1px)}
+.dp-import-types{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.dp-import-recomp{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.dp-import-recomp[hidden]{display:none}
+.dp-import-recomp .sa-item.on{outline:2px solid var(--accent);outline-offset:-2px}
+/* Lista de rutas repacker en Settings (estilo referencia: faltantes en naranja). */
+.dante-repack-folders{grid-column:1/-1;width:100%;max-width:none;margin:14px 0 4px;display:flex;flex-direction:column;gap:8px}
+.dante-repack-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dante-repack-head h4{margin:0;font-size:13.5px;color:var(--text)}
+.dante-repack-list{display:flex;flex-direction:column;gap:6px}
+.dante-repack-row{display:flex;align-items:center;gap:12px;width:100%;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 12px}
+.dante-repack-row code{flex:1;min-width:0;color:var(--text);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dante-repack-row.missing{border-color:rgba(245,158,11,.45)}
+.dante-repack-row.missing code{color:var(--muted,#8a93a5)}
+.dante-repack-meta{color:var(--muted,#8a93a5);font-size:11.5px;white-space:nowrap}
+.dante-repack-row.missing .dante-repack-meta em{color:#f59e0b;font-style:normal;font-weight:600}
+/* Pantalla de carga tras agregar (reemplaza al detalle vacío hasta que el
+   arte/metadata/link están aplicados; el watcher la cambia por el detalle). */
+.dante-adding-in{display:flex;flex-direction:column;align-items:center;gap:16px;padding:74px 48px 84px;text-align:center}
+.dante-adding-in h3{color:var(--text);font-size:21px;font-weight:700;margin:0}
+.dante-adding-in p{color:var(--muted,#8a93a5);font-size:13.5px;margin:0}
+.dante-spin{width:44px;height:44px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--accent);animation:dante-spin 0.8s linear infinite}
+@keyframes dante-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.dante-spin{animation-duration:2.2s}}
+.dante-add-loading{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(6,8,12,.74);backdrop-filter:blur(7px)}
+.dante-add-loading-card{display:flex;flex-direction:column;align-items:center;gap:16px;padding:52px 64px;background:var(--bg-2);border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.55);text-align:center}
+.dante-add-loading-card h3{color:var(--text);font-size:20px;font-weight:700;margin:0}
+.dante-add-loading-card p{color:var(--muted,#8a93a5);font-size:13px;margin:0}
+/* Sin doble carga: mientras está la pantalla Dante, se oculta el toast de Taiga. */
+body.dante-add-loading-on #toasts{display:none!important}

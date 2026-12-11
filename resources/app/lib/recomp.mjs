@@ -7,6 +7,13 @@ import path from 'node:path';
 import { atomic, json } from './files.mjs';
 
 const URL = 'https://recomplauncher.com/pc-catalog.json';
+// The website's own lighter catalog copy: a superset of the public export
+// (2848 vs 2509 apps — it also carries the Forgejo-hosted builds and
+// Android-only ones, with per-build download counts). Used add-only as
+// the supplement source: ids not in pc-catalog.json, Windows builds only.
+const SUPPLEMENT_URL = 'https://recomplauncher.com/pc-catalog-web.json';
+const SCORES_URL = 'https://recomplauncher.com/api/play.php?a=scores';
+const TRENDING_URL = 'https://recomplauncher.com/trending.json';
 const TTL = 6 * 60 * 60 * 1000;
 
 const FIELDS = [
@@ -18,6 +25,12 @@ const FIELDS = [
 function pruneApp(app) {
   const out = {};
   for (const key of FIELDS) if (app[key] !== undefined) out[key] = app[key];
+  // Some builds (the Forgejo-hosted ones) carry site-relative media paths
+  // ("/media/..."); absolutize so Steam/Dante pages don't resolve them
+  // against their own origin and 404.
+  for (const key of ['cover', 'hero', 'logo', 'icon']) {
+    if (typeof out[key] === 'string' && out[key].startsWith('/')) out[key] = 'https://recomplauncher.com' + out[key];
+  }
   out.tags = Array.isArray(app.tags) ? app.tags.slice(0, 12) : [];
   out.systems = Array.isArray(app.systems) ? app.systems : [];
   return out;
@@ -113,7 +126,97 @@ export function createRecomp({ dataDir, log = () => {} }) {
 
   function writeDisk(bundle) {
     atomic(catalogFile, JSON.stringify(bundle));
-    atomic(metaFile, JSON.stringify({ at: bundle.at, etag: bundle.etag, updated: bundle.updated }));
+    atomic(metaFile, JSON.stringify({ at: bundle.at, etag: bundle.etag, updated: bundle.updated, supEtag: bundle.supEtag || '' }));
+  }
+
+  // Public catalog + web-catalog supplement (add-only by id, Windows
+  // builds only). Supplement apps with unknown origin ('pc') adopt the
+  // main origin of their game in the public catalog (and its canonical
+  // title), so they group with the existing versions on the Recomp pages
+  // instead of forming a parallel "pc" group.
+  function mergedApps(bundle) {
+    if (!bundle) return [];
+    const pc = Array.isArray(bundle.apps) ? bundle.apps : [];
+    const ids = new Set(pc.map((a) => a.id));
+    const cleanTitle = (s) => normTitle(s).replace(/^the /, '');
+    const originByGame = new Map();
+    const canonicalByGame = new Map();
+    for (const a of pc) {
+      const key = cleanTitle(a.game || a.name);
+      if (!key) continue;
+      const counts = originByGame.get(key) || new Map();
+      counts.set(a.origin || 'pc', (counts.get(a.origin || 'pc') || 0) + 1);
+      originByGame.set(key, counts);
+      if (a.game && !canonicalByGame.has(key)) canonicalByGame.set(key, a.game);
+    }
+    const sup = (Array.isArray(bundle.supplement) ? bundle.supplement : [])
+      .filter((a) => a.id && !ids.has(a.id) && (Array.isArray(a.systems) ? a.systems.includes('windows') : false))
+      .map((a) => {
+        const key = cleanTitle(a.game || a.name);
+        const counts = originByGame.get(key);
+        if (!counts || !counts.size) return a;
+        let bestOrigin = '', bestCount = -1;
+        for (const [origin, count] of counts) if (count > bestCount) { bestOrigin = origin; bestCount = count; }
+        if (!bestOrigin) return a;
+        // Adopt the catalog's canonical game title too: the scraped title
+        // may differ trivially ("Legend of Zelda Ocarina of time" vs
+        // "The Legend of Zelda: Ocarina of Time") and grouping keys on it.
+        const canonical = canonicalByGame.get(key);
+        return { ...a, origin: a.origin && a.origin !== 'pc' ? a.origin : bestOrigin, ...(canonical && canonical !== a.game ? { game: canonical } : {}) };
+      });
+    return [...pc, ...sup];
+  }
+
+  async function fetchSupplement(prev) {
+    try {
+      const headers = {};
+      if (prev?.supEtag) headers['If-None-Match'] = prev.supEtag;
+      const res = await fetch(SUPPLEMENT_URL, { headers, signal: AbortSignal.timeout(30000) });
+      if (res.status === 304 && prev?.supplement) return { apps: prev.supplement, etag: prev.supEtag || '' };
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const raw = await res.json();
+      const apps = (Array.isArray(raw.apps) ? raw.apps : []).map(pruneApp).filter((a) => a.id && a.name);
+      return { apps, etag: res.headers.get('etag') || '' };
+    } catch (e) {
+      log('recomp: suplemento falló (' + e.message + ')');
+      return { apps: prev?.supplement || [], etag: prev?.supEtag || '' };
+    }
+  }
+
+  // Community play scores per build ({id: {score, all, n}}), same public
+  // endpoint the website's version rows read. Pruned to the headline score.
+  async function fetchScores(prev) {
+    try {
+      const res = await fetch(SCORES_URL, { signal: AbortSignal.timeout(30000) });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const j = await res.json();
+      const out = {};
+      for (const [id, s] of Object.entries(j?.pc || {})) {
+        if (s && Number.isFinite(Number(s.score))) out[id] = { score: Number(s.score), all: Number(s.all) || 0, n: Number(s.n) || 0 };
+      }
+      return out;
+    } catch (e) {
+      log('recomp: scores falló (' + e.message + ')');
+      return prev?.scores || null;
+    }
+  }
+
+  // Weekly trending chart ({id: rank}); the best-ranked version of a game
+  // is its "Recommended" pick, mirroring the website's version list.
+  async function fetchTrending(prev) {
+    try {
+      const res = await fetch(TRENDING_URL, { signal: AbortSignal.timeout(30000) });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const j = await res.json();
+      const out = {};
+      for (const e of (Array.isArray(j?.entries) ? j.entries : [])) {
+        if (e && e.id && Number.isFinite(Number(e.rank))) out[e.id] = Number(e.rank);
+      }
+      return out;
+    } catch (e) {
+      log('recomp: trending falló (' + e.message + ')');
+      return prev?.trending || null;
+    }
   }
 
   async function download() {
@@ -124,9 +227,17 @@ export function createRecomp({ dataDir, log = () => {} }) {
     const timer = setTimeout(() => controller.abort(), 60000);
     try {
       const res = await fetch(URL, { headers, signal: controller.signal });
+      const sup = await fetchSupplement(prev);
+      const scores = await fetchScores(prev);
+      const trending = await fetchTrending(prev);
       if (res.status === 304 && prev) {
         prev.at = Date.now();
+        prev.supplement = sup.apps;
+        prev.supEtag = sup.etag;
+        prev.scores = scores;
+        prev.trending = trending;
         writeDisk(prev);
+        cached = prev;
         return prev;
       }
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -139,10 +250,15 @@ export function createRecomp({ dataDir, log = () => {} }) {
         updated: raw.updated || '',
         origins,
         apps,
+        supplement: sup.apps,
+        supEtag: sup.etag,
+        scores,
+        trending,
       };
       writeDisk(bundle);
       cached = bundle;
-      log('recomp: ' + apps.length + ' apps, ' + origins.length + ' origins');
+      const supAdded = sup.apps.filter((a) => !apps.some((p) => p.id === a.id)).length;
+      log('recomp: ' + apps.length + ' apps, ' + origins.length + ' origins, +' + supAdded + ' suplemento');
       return bundle;
     } finally {
       clearTimeout(timer);
@@ -182,10 +298,32 @@ export function createRecomp({ dataDir, log = () => {} }) {
     const bundle = readDisk();
     if (!bundle) return null;
     const needle = normTitle(q);
-    const scoped = origin ? bundle.apps.filter((a) => a.origin === origin) : bundle.apps;
+    const allApps = mergedApps(bundle);
+    const scoped = origin ? allApps.filter((a) => a.origin === origin) : allApps;
     let groups = buildGroups(scoped);
     if (needle) groups = groups.filter((g) => g.versions.some((a) => searchable(a).includes(needle)));
     if (soon) groups = groups.filter((g) => g.soon);
+    // Per-version play score + trending pick (Recommended), mirroring the
+    // website's version list. Copies are made so the cache is not mutated.
+    const scores = bundle.scores || null;
+    const trending = bundle.trending || null;
+    if (scores || trending) {
+      for (const g of groups) {
+        let recId = '';
+        if (trending) {
+          let bestRank = Infinity;
+          for (const v of g.versions) {
+            const rank = trending[v.id];
+            if (rank != null && rank < bestRank) { bestRank = rank; recId = v.id; }
+          }
+        }
+        g.versions = g.versions.map((v) => {
+          const sc = scores && scores[v.id];
+          return { ...v, ...(sc ? { score: sc.score, scoreAll: sc.all, scoreN: sc.n } : {}), ...(recId && v.id === recId ? { recommended: true } : {}) };
+        });
+        if (recId) g.recommendedId = recId;
+      }
+    }
     groups.sort((a, b) => b.downloads - a.downloads || a.name.localeCompare(b.name));
     const from = Math.max(0, Number(offset) || 0);
     const size = Math.min(120, Math.max(1, Number(limit) || 60));
@@ -194,14 +332,14 @@ export function createRecomp({ dataDir, log = () => {} }) {
       cachedAt: bundle.at,
       total: groups.length,
       apps: groups.slice(from, from + size),
-      origins: originCounts(bundle.apps),
+      origins: originCounts(allApps),
     };
   }
 
   function find(id) {
     const bundle = readDisk();
     if (!bundle) return null;
-    return bundle.apps.find((a) => a.id === id) || null;
+    return mergedApps(bundle).find((a) => a.id === id) || null;
   }
 
   return {
@@ -211,7 +349,7 @@ export function createRecomp({ dataDir, log = () => {} }) {
     status() {
       const bundle = readDisk();
       if (!bundle) return null;
-      return { apps: bundle.apps.length, updated: bundle.updated, at: bundle.at };
+      return { apps: mergedApps(bundle).length, updated: bundle.updated, at: bundle.at };
     },
   };
 }
