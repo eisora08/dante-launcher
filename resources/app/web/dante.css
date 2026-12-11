@@ -24,9 +24,20 @@
 .dp-select {
   height: 34px; padding: 0 10px; border-radius: 8px;
   background: var(--surface); border: 1px solid var(--line); color: var(--text);
-  font: inherit; font-size: .84rem;
+  font: inherit; font-size: .84rem; color-scheme: dark;
 }
+.dp-select option { background: #151a24; color: #e6edf3; }
 .dp-select:disabled { opacity: .55; }
+.dp-rc-originbtn { cursor: pointer; }
+.dp-rc-originpop { max-height: 340px; overflow-y: auto; }
+.dp-rc-check { color: #22c55e; flex: 0 0 auto; }
+/* Selects nativos envueltos en popover (ver upgradeSelect en dante.js). */
+.dp-popwrap { display: inline-block; vertical-align: top; }
+.dp-popbtn { width: 100%; text-align: left; cursor: pointer; font: inherit; }
+.dp-popbtn.inp { background: var(--surface); }
+.dp-popbtn:disabled { opacity: .55; cursor: default; }
+.dp-pop { position: fixed; left: 0; right: auto; margin: 0; z-index: 200; }
+#achievement-config .dp-popwrap { width: 100%; }
 
 .dp-more { display: flex; justify-content: center; margin-top: 20px; }
 .dp-sentinel { height: 1px; width: 100%; }
@@ -172,7 +183,8 @@
 .dp-icon-btn svg { width: 15px; height: 15px; pointer-events: none; }
 .dp-icon-btn:hover { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, var(--line)); }
 .dp-icon-btn.armed { color: var(--danger); border-color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
-.dp-icon-btn:disabled { opacity: .45; cursor: default; }
+.dp-icon-btn:disabled { opacity: .3; cursor: default; filter: grayscale(1); }
+.dp-icon-btn:disabled:hover { color: var(--muted); border-color: var(--line); }
 .dp-banner {
   margin: 0 0 14px; padding: 12px 14px; border-radius: 10px;
   background: color-mix(in srgb, #e5a13a 9%, transparent);
@@ -269,7 +281,7 @@
 .dp-overlay-check input{width:16px;height:16px;accent-color:var(--accent)}
 .dp-overlay-check input:disabled{opacity:.45}
 .dp-overlay{max-width:780px}
-.dp-ov-sec{border:1px solid var(--line);border-radius:12px;background:var(--bg-2);margin-bottom:12px;overflow:hidden}
+.dp-ov-sec{border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-bottom:12px;overflow:hidden}
 .dp-ov-sec>summary{cursor:pointer;padding:13px 16px;font-weight:600;color:var(--text);display:flex;justify-content:space-between;align-items:center;gap:12px;list-style:none;user-select:none}
 .dp-ov-sec>summary::-webkit-details-marker{display:none}
 .dp-ov-sec>summary::before{content:"▸";color:var(--accent);font-size:12px;transition:transform .18s}
@@ -301,14 +313,31 @@ select.inp option{background:#151a24;color:#e6edf3}
 .dp-ov-range{flex:1;accent-color:var(--accent)}
 .dp-ov-val{color:var(--muted,#8a93a5);font-size:12px;min-width:46px;text-align:right;font-variant-numeric:tabular-nums}
 .dp-ov-soundrow{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
-.dp-ov-soundrow .dp-ov-select{min-width:170px}
-.dp-ov-vol{flex:1;min-width:90px}
+.dp-ov-soundrow .dp-ov-select{flex:0 0 190px;width:190px}
+.dp-ov-vol{flex:0 1 132px;width:132px;min-width:80px}
+.dp-ov-play{flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--surface-2);color:var(--text);cursor:pointer;font-size:10px;line-height:1;padding:0;text-align:center}
+.dp-ov-play:hover{border-color:var(--accent);color:var(--accent)}
 .dp-ov-test{width:100%;justify-content:center;text-align:center;background:linear-gradient(180deg,var(--accent),color-mix(in srgb,var(--accent) 68%,#000));color:#fff;border:1px solid rgba(255,255,255,.14);font-weight:600;padding:10px 14px}
 .dp-ov-test:hover{filter:brightness(1.12)}
 .dp-ov-test:active{transform:translateY(1px)}
 .dp-import-types{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
 .dp-import-recomp{display:flex;flex-direction:column;gap:8px;margin:10px 0}
 .dp-import-recomp[hidden]{display:none}
+/* Modal "Select the game": alto FIJO (no cambia de tamano entre tabs),
+   solo scrollea la zona de resultados y el footer queda fijo abajo. */
+.sheet.dlg.import-identify{height:min(92vh,880px);width:min(860px,calc(100vw - 48px));display:flex;flex-direction:column}
+.sheet.import-identify>*{min-width:0}
+.sheet.import-identify #identify-results{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.sheet.import-identify #identify-results>h4{flex:0 0 auto}
+.sheet.import-identify .idgrid{flex:1 1 auto;min-height:0;max-height:none}
+.sheet.import-identify .id-others{display:flex;flex-direction:column;min-height:0}
+.sheet.import-identify .id-others>summary{flex:0 0 auto}
+.sheet.dlg.import-identify .dlg-foot{position:static;flex:0 0 auto}
+.dp-import-recomp{flex:1 1 auto;min-height:0}
+.dp-import-recomp>.inp{flex:0 0 auto}
+/* Recomp: 3 filas visibles (76px c/u + gap) y el resto scrollea adentro. */
+.dp-import-recomp .sa-results{max-height:246px;scrollbar-gutter:stable}
+.dp-rc-checkmark{margin-left:auto;color:#22c55e;font-weight:800;font-size:15px;flex:0 0 auto}
 .dp-import-recomp .sa-item.on{outline:2px solid var(--accent);outline-offset:-2px}
 /* Lista de rutas repacker en Settings (estilo referencia: faltantes en naranja). */
 .dante-repack-folders{grid-column:1/-1;width:100%;max-width:none;margin:14px 0 4px;display:flex;flex-direction:column;gap:8px}

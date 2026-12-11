@@ -54,6 +54,178 @@
     try { return TX(text); } catch (_) { return text; }
   }
 
+  // --- popover selects ------------------------------------------------------
+  // Every native <select> in Dante/Taiga is wrapped in the same popover
+  // widget as the Collection Sort and the Recomp origin filter. The native
+  // select stays in the DOM (hidden) as the source of truth: forms, .value
+  // reads and 'change' listeners in app.js keep working untouched.
+  var SELECT_SEL = 'select.inp, select.dp-select, select.dp-ov-select';
+  function findDesc(obj, prop) {
+    var o = obj;
+    while (o) {
+      var d = Object.getOwnPropertyDescriptor(o, prop);
+      if (d) return d;
+      o = Object.getPrototypeOf(o);
+    }
+    return null;
+  }
+  function upgradeSelect(sel) {
+    if (!sel || sel.dataset.dpPop || !sel.parentNode) return;
+    sel.dataset.dpPop = '1';
+    var wrap = el('span', 'sort-wrap dp-popwrap');
+    var btnSel = el('button', 'dp-popbtn ' + (sel.className || ''));
+    btnSel.type = 'button';
+    btnSel.setAttribute('aria-haspopup', 'menu');
+    if (sel.getAttribute('aria-label')) btnSel.setAttribute('aria-label', sel.getAttribute('aria-label'));
+    if (sel.title) btnSel.title = sel.title;
+    var pop = el('div', 'sort-pop dp-rc-originpop dp-pop');
+    pop.setAttribute('role', 'menu');
+    pop.hidden = true;
+    // Portal: el pop vive en <body> con position:fixed para que ningun
+    // overflow:hidden (cards) lo recorte ni empuje el scroll de la pagina.
+    pop._sel = sel;
+    pop._btn = btnSel;
+    pop._wrap = wrap;
+    if (document.body) document.body.appendChild(pop);
+    var valDesc = findDesc(Object.getPrototypeOf(sel), 'value');
+    var disDesc = findDesc(Object.getPrototypeOf(sel), 'disabled');
+    var cur = sel.value;
+    var curDis = !!sel.disabled;
+    function labelOf(v) {
+      var opts = sel.options;
+      for (var i = 0; i < opts.length; i++) if (opts[i].value === v) return opts[i].text;
+      return v || '';
+    }
+    function paintBtn() { btnSel.textContent = labelOf(cur) + ' ▾'; }
+    function paintPop() {
+      pop.innerHTML = '';
+      var opts = sel.options;
+      for (var i = 0; i < opts.length; i++) {
+        (function (opt) {
+          var b = el('button');
+          b.type = 'button';
+          b.setAttribute('role', 'menuitemradio');
+          b.setAttribute('aria-checked', opt.value === cur ? 'true' : 'false');
+          if (opt.value === cur) b.classList.add('on');
+          b.appendChild(el('span', null, opt.text));
+          if (opt.value === cur) b.appendChild(el('span', 'dp-rc-check', '✓'));
+          b.addEventListener('click', function () {
+            pop.hidden = true;
+            btnSel.setAttribute('aria-expanded', 'false');
+            if (opt.value !== cur) {
+              setVal(opt.value);
+              sel.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          });
+          pop.appendChild(b);
+        })(opts[i]);
+      }
+    }
+    function setVal(v) {
+      cur = String(v === undefined || v === null ? '' : v);
+      if (valDesc && valDesc.set) { try { valDesc.set.call(sel, cur); } catch (_) {} }
+      paintBtn();
+      if (!pop.hidden) paintPop();
+    }
+    try {
+      Object.defineProperty(sel, 'value', {
+        configurable: true, enumerable: true,
+        get: function () { return cur; },
+        set: function (v) { setVal(v); },
+      });
+      Object.defineProperty(sel, 'disabled', {
+        configurable: true, enumerable: true,
+        get: function () { return curDis; },
+        set: function (v) {
+          curDis = !!v;
+          if (disDesc && disDesc.set) { try { disDesc.set.call(sel, curDis); } catch (_) {} }
+          btnSel.disabled = curDis;
+          if (curDis) { pop.hidden = true; btnSel.setAttribute('aria-expanded', 'false'); }
+        },
+      });
+    } catch (_) {}
+    function positionPop() {
+      var r = btnSel.getBoundingClientRect();
+      var w = Math.max(250, r.width);
+      var vw = window.innerWidth, vh = window.innerHeight;
+      var left = Math.min(r.left, vw - w - 8);
+      if (left < 8) left = 8;
+      var spaceBelow = vh - r.bottom - 10;
+      var spaceAbove = r.top - 10;
+      var flip = spaceBelow < 200 && spaceAbove > spaceBelow;
+      pop.style.width = w + 'px';
+      pop.style.maxHeight = Math.min(340, Math.max(120, flip ? spaceAbove : spaceBelow)) + 'px';
+      pop.style.left = left + 'px';
+      pop.style.top = flip ? 'auto' : (r.bottom + 6) + 'px';
+      pop.style.bottom = flip ? (vh - r.top + 6) + 'px' : 'auto';
+    }
+    function openPop() {
+      paintPop();
+      pop.hidden = false;
+      positionPop();
+      btnSel.setAttribute('aria-expanded', 'true');
+    }
+    function closePop() {
+      pop.hidden = true;
+      btnSel.setAttribute('aria-expanded', 'false');
+    }
+    pop._close = closePop;
+    btnSel.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (btnSel.disabled) return;
+      if (pop.hidden) openPop();
+      else closePop();
+    });
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    sel.style.display = 'none';
+    wrap.appendChild(btnSel);
+    btnSel.disabled = curDis;
+    paintBtn();
+  }
+  function scanPopSelects(root) {
+    if (!root || root.nodeType !== 1) return;
+    if (root.matches && root.matches(SELECT_SEL)) upgradeSelect(root);
+    if (root.querySelectorAll) root.querySelectorAll(SELECT_SEL).forEach(upgradeSelect);
+  }
+  function startPopSelects() {
+    if (!document.body || window.__dpPopStarted) return;
+    window.__dpPopStarted = true;
+    if (!window.__dpPopOutside) {
+      window.__dpPopOutside = true;
+      document.addEventListener('pointerdown', function (ev) {
+        document.querySelectorAll('.dp-pop').forEach(function (p) {
+          if (p.hidden) return;
+          if ((p._wrap && p._wrap.contains(ev.target)) || p.contains(ev.target)) return;
+          p.hidden = true;
+          if (p._btn) p._btn.setAttribute('aria-expanded', 'false');
+        });
+      }, true);
+      var closeAllPops = function (ev) {
+        document.querySelectorAll('.dp-pop').forEach(function (p) {
+          if (p.hidden || (ev && ev.target === p)) return;
+          p.hidden = true;
+          if (p._btn) p._btn.setAttribute('aria-expanded', 'false');
+        });
+      };
+      document.addEventListener('scroll', closeAllPops, true);
+      window.addEventListener('resize', closeAllPops);
+    }
+    var popObserver = new MutationObserver(function (muts) {
+      muts.forEach(function (m) {
+        for (var i = 0; i < m.addedNodes.length; i++) scanPopSelects(m.addedNodes[i]);
+      });
+      // Un render() destruye el widget: su pop (portal en body) se limpia.
+      document.querySelectorAll('.dp-pop').forEach(function (p) {
+        if (p._sel && !document.contains(p._sel)) p.remove();
+      });
+    });
+    popObserver.observe(document.body, { childList: true, subtree: true });
+    scanPopSelects(document.body);
+  }
+  if (document.body) startPopSelects();
+  else document.addEventListener('DOMContentLoaded', startPopSelects);
+
   // Buttons use Taiga's own classes so height, radius and hover match the app.
   function btn(label, kind) {
     var node = el('button', 'btn ' + (kind || 'btn-ghost') + ' btn-sm', label);
@@ -430,19 +602,66 @@
     lbar.appendChild(tabs);
 
     var tools = el('div', 'ltools');
-    var select = el('select', 'dp-select');
-    select.appendChild(new Option(t('dante.recomp.allSystems', 'All systems'), ''));
-    select.setAttribute('aria-label', t('dante.recomp.allSystems', 'All systems'));
-    select.addEventListener('change', function () {
-      recompState.origin = select.value;
-      if (recompState.tab !== 'catalog') {
-        recompState.tab = 'catalog';
-        paintTabs();
-        applySearch();
-      }
-      loadRecomp(true);
+    // Filtro de sistemas: popover propio (mismas clases que el Sort de
+    // Collection) — el <select> nativo abria el popup blanco del sistema.
+    var originWrap = el('div', 'sort-wrap');
+    var originBtn = el('button', 'dp-select dp-rc-originbtn', t('dante.recomp.allSystems', 'All systems') + ' ▾');
+    originBtn.type = 'button';
+    originBtn.setAttribute('aria-label', t('dante.recomp.allSystems', 'All systems'));
+    originBtn.setAttribute('aria-haspopup', 'menu');
+    var originPop = el('div', 'sort-pop dp-rc-originpop');
+    originPop.setAttribute('role', 'menu');
+    originPop.hidden = true;
+    originWrap.appendChild(originBtn);
+    originWrap.appendChild(originPop);
+    originBtn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      originPop.hidden = !originPop.hidden;
     });
-    tools.appendChild(select);
+    var closeOriginPop = function (ev) {
+      if (originPop.hidden) return;
+      if (ev && originWrap.contains(ev.target)) return;
+      originPop.hidden = true;
+      originBtn.setAttribute('aria-expanded', 'false');
+    };
+    if (recompState._originClose) document.removeEventListener('pointerdown', recompState._originClose, true);
+    recompState._originClose = closeOriginPop;
+    document.addEventListener('pointerdown', closeOriginPop, true);
+    function originLabel(id) {
+      if (!id) return t('dante.recomp.allSystems', 'All systems');
+      var list = recompState._origins || [];
+      for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i].name + ' (' + list[i].count + ')';
+      return id;
+    }
+    function paintOriginPop() {
+      originPop.innerHTML = '';
+      originPop.appendChild(el('small', null, t('dante.recomp.platform', 'Platform')));
+      var items = [['', t('dante.recomp.allSystems', 'All systems')]].concat((recompState._origins || []).map(function (o) { return [o.id, o.name + ' (' + o.count + ')']; }));
+      items.forEach(function (it) {
+        var b = el('button');
+        b.type = 'button';
+        b.setAttribute('role', 'menuitemradio');
+        b.setAttribute('aria-checked', recompState.origin === it[0] ? 'true' : 'false');
+        if (recompState.origin === it[0]) b.classList.add('on');
+        b.appendChild(el('span', null, it[1]));
+        if (recompState.origin === it[0]) b.appendChild(el('span', 'dp-rc-check', '✓'));
+        b.addEventListener('click', function () {
+          recompState.origin = it[0];
+          originBtn.textContent = originLabel(it[0]) + ' ▾';
+          originPop.hidden = true;
+          paintOriginPop();
+          if (recompState.tab !== 'catalog') {
+            recompState.tab = 'catalog';
+            paintTabs();
+            applySearch();
+          }
+          loadRecomp(true);
+        });
+        originPop.appendChild(b);
+      });
+    }
+    paintOriginPop();
+    tools.appendChild(originWrap);
     lbar.appendChild(tools);
     head.appendChild(lbar);
     panel.appendChild(head);
@@ -530,7 +749,7 @@
         });
         tabs.appendChild(button);
       });
-      select.disabled = recompState.tab !== 'catalog';
+      originBtn.disabled = recompState.tab !== 'catalog';
       count.textContent = recompState.tab === 'catalog'
         ? (recompState.total ? recompState.total + ' ' + t('dante.recomp.games', 'games') : '')
         : '';
@@ -589,11 +808,9 @@
     }
 
     function fillOrigins(list) {
-      if (select.options.length > 1) return;
-      list.forEach(function (o) {
-        select.appendChild(new Option(o.name + ' (' + o.count + ')', o.id));
-      });
-      select.value = recompState.origin;
+      recompState._origins = list;
+      paintOriginPop();
+      originBtn.textContent = originLabel(recompState.origin) + ' ▾';
     }
 
     var seq = 0;
@@ -1291,6 +1508,50 @@
     ];
     var PRESETS = [['compact', 'Compact'], ['cinematic', 'Cinematic'], ['minimal', 'Minimal'], ['ref:armsofgod', "ArmsofGod"], ['ref:batman', "Batman"], ['ref:clean', "Clean"], ['ref:default', "Default"], ['ref:epic-games', "Epic Games"], ['ref:game-cover', "Game Cover"], ['ref:laz0rbox', "LAZ0RBOX"], ['ref:modern', "Modern"], ['ref:mudoss', "mudoss"], ['ref:neon-future', "Neon Future"], ['ref:ps4', "PS4"], ['ref:ps5-enhanced', "PS5 Enhanced"], ['ref:ps5-steam', "PS5 Steam"], ['ref:raposo', "Raposo"], ['ref:smooth-pop', "Smooth Pop"], ['ref:steam', "Steam"], ['ref:tigerdx-award', "TigerDX Award"], ['ref:xbox-360', "Xbox 360"], ['ref:xbox-series', "Xbox Series"], ['ref:xbox-series-platinum', "Xbox Series Platinum"], ['ref:xbox-series-purple', "Xbox Series Purple"], ['ref:xbox-series-rare', "Xbox Series Rare"], ['ref:xbox-series-rare-purple', "Xbox Series Rare Purple"], ['ref:xqjan', "xqjan"]];
     var SOUNDS = [['chime', 'Chime'], ['pop', 'Pop'], ['steam', 'Steam'], ['arkham', 'Arkham'], ['epic-games', 'Epic Games'], ['gog-galaxy', 'GOG Galaxy'], ['indiana', 'Indiana'], ['notify', 'Notify'], ['playstation', 'PlayStation'], ['playstation5', 'PlayStation 5'], ['platinum', 'Platinum'], ['ps5-platinum', 'PS5 Platinum'], ['popcorn', 'Popcorn'], ['steam-deck', 'Steam Deck'], ['windows-10', 'Windows 10'], ['windows-8', 'Windows 8'], ['xbox', 'Xbox'], ['xbox-mythic', 'Xbox Mythic'], ['xbox-rare', 'Xbox Rare'], ['xbox-rare-v1', 'Xbox Rare v1'], ['xbox-v1', 'Xbox v1'], ['none', 'Off']];
+    var SOUND_FILES = {steam: '/sounds/steam.wav', arkham: '/sounds/Arkham.wav', 'epic-games': '/sounds/Epic Games.wav', 'gog-galaxy': '/sounds/GOG Galaxy.wav', indiana: '/sounds/Indiana.wav', notify: '/sounds/notify.wav', playstation: '/sounds/playstation.wav', playstation5: '/sounds/Playstation5.wav', platinum: '/sounds/platinum.wav', 'ps5-platinum': '/sounds/Playstation5 Platinum.wav', popcorn: '/sounds/Popcorn.wav', 'steam-deck': '/sounds/Steam Deck.wav', 'windows-10': '/sounds/Windows 10.wav', 'windows-8': '/sounds/Windows 8.wav', xbox: '/sounds/xbox.wav', 'xbox-mythic': '/sounds/Xbox Mythic.wav', 'xbox-rare': '/sounds/Xbox Rare.wav', 'xbox-rare-v1': '/sounds/Xbox Rare.v1.wav', 'xbox-v1': '/sounds/Xbox.v1.wav'};
+    var previewActx = null;
+    function previewSound(kind, volPct) {
+      if (!kind || kind === 'none') return;
+      var vg = Math.max(0, Math.min(1, (volPct === undefined ? 55 : Number(volPct) || 0) / 100));
+      var file = SOUND_FILES[kind];
+      if (file) {
+        try {
+          var au = new Audio(file);
+          au.volume = Math.max(.02, vg * .9);
+          au.play().catch(function () { previewSound('chime', volPct); });
+          return;
+        } catch (_) {}
+      }
+      try {
+        previewActx = previewActx || new (window.AudioContext || window.webkitAudioContext)();
+        if (previewActx.state === 'suspended') previewActx.resume().catch(function () {});
+        var t0 = previewActx.currentTime;
+        var tone = function (freq, at, dur, vol) {
+          var o = previewActx.createOscillator(), g = previewActx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(freq, at);
+          g.gain.setValueAtTime(0.0001, at);
+          g.gain.exponentialRampToValueAtTime(vol * vg, at + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+          o.connect(g).connect(previewActx.destination);
+          o.start(at); o.stop(at + dur + 0.05);
+        };
+        if (kind === 'pop') {
+          var o2 = previewActx.createOscillator(), g2 = previewActx.createGain();
+          o2.type = 'triangle';
+          o2.frequency.setValueAtTime(540, t0);
+          o2.frequency.exponentialRampToValueAtTime(170, t0 + 0.14);
+          g2.gain.setValueAtTime(0.16 * vg, t0);
+          g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+          o2.connect(g2).connect(previewActx.destination);
+          o2.start(t0); o2.stop(t0 + 0.2);
+        } else {
+          tone(1318.5, t0, 0.55, 0.11);
+          tone(1760, t0 + 0.09, 0.7, 0.09);
+          tone(2637, t0 + 0.09, 0.35, 0.03);
+        }
+      } catch (_) {}
+    }
     var CATS = [
       ['steam', 'Achievement Notification'],
       ['rare', 'Rare Notification'],
@@ -1380,13 +1641,14 @@
           save().catch(function () {});
         }, S.mode !== 'custom')));
       var soundRow = el('div', 'dp-ov-soundrow');
-      soundRow.appendChild(select(
+      var soundSel = select(
         isSteam ? SOUNDS : withGeneral(SOUNDS), curSound,
         function (v) {
           if (isSteam) S.sound = v;
           else { S.categories[cat] = S.categories[cat] || {}; S.categories[cat].sound = v; }
           save().catch(function () {});
-        }));
+        });
+      soundRow.appendChild(soundSel);
       var curVol = ov.volume !== undefined ? ov.volume : (S.volume !== undefined ? S.volume : 55);
       var volRange = document.createElement('input');
       volRange.type = 'range';
@@ -1402,6 +1664,15 @@
       });
       soundRow.appendChild(volRange);
       soundRow.appendChild(volVal);
+      var playBtn = el('button', 'dp-ov-play', '▶');
+      playBtn.type = 'button';
+      playBtn.title = t('dante.overlay.preview', 'Preview sound');
+      playBtn.setAttribute('aria-label', t('dante.overlay.preview', 'Preview sound'));
+      playBtn.addEventListener('click', function () {
+        var kind = soundSel.value || S.sound || 'chime';
+        previewSound(kind, Number(volRange.value));
+      });
+      soundRow.appendChild(playBtn);
       body.appendChild(field(t('dante.overlay.sound', 'Sound'), soundRow));
       body.appendChild(field(t('dante.overlay.position', 'Position'), select(
         withGeneral(POSITIONS), ov.position || '',
@@ -1611,6 +1882,8 @@
 
     function paint() {
       paintTabs();
+      pathBox.style.display = pluginsState.tab === 'plugins' ? '' : 'none';
+      if (pluginsState.tab === 'components') noticeBox.style.display = 'none';
       componentsHead.style.display = pluginsState.tab === 'components' ? '' : 'none';
       componentsNote.style.display = 'none';
       componentsBox.style.display = pluginsState.tab === 'components' ? '' : 'none';
@@ -2502,7 +2775,7 @@
         if ((linked || rec.linkDone) && hasArt && hasInfo && !rec.reopened) {
           rec.reopened = true;
           try { localStorage.setItem('dante-import-recomp', JSON.stringify(rec)); } catch (_) {}
-          Promise.resolve().then(function () { try { return reload(); } catch (_) {} }).then(function () {
+          Promise.resolve().then(function () { return api('achievements?id=' + encodeURIComponent(g.id)).catch(function () {}); }).then(function () { try { return reload(); } catch (_) {} }).then(function () {
             setTimeout(function () {
               try {
                 var sheet = document.querySelector('.sheet.dlg');
@@ -2653,7 +2926,7 @@
       var waited = Date.now() - (done.foundAt || done.at);
       if (!((hasArt && hasInfo) || waited > 20000)) return;
       importPending = null;
-      Promise.resolve().then(function () { try { return reload(); } catch (_) {} }).then(function () {
+      Promise.resolve().then(function () { return api('achievements?id=' + encodeURIComponent(cur.id)).catch(function () {}); }).then(function () { try { return reload(); } catch (_) {} }).then(function () {
         setTimeout(function () {
           try {
             var sheet = document.querySelector('.sheet.dlg');
@@ -2716,7 +2989,40 @@
     attempt();
   }
 
+  // Seleccionar una card en "Select the game" no debe crear el juego al
+  // instante: app.js avanza solo ($('#identify-next').click()) tras el click
+  // de la card. Si el click fue del usuario real, frenamos ese avance
+  // programatico (isTrusted=false) hasta que pulse "Add to collection";
+  // asi puede cambiar de card o cancelar. Los clicks artificiales propios
+  // (flujo Recomp, strip de Steam >=.95) no se ven afectados.
+  var identifyBlockOnce = false;
+  function guardIdentifyAutoAdvance() {
+    if (window.__danteIdGuard) return;
+    window.__danteIdGuard = true;
+    document.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t || !t.closest) return;
+      if (ev.isTrusted && t.closest('.dp-import-chip, [data-steam-app]')) identifyBlockOnce = false;
+      if (t.closest('.sheet.import-identify [data-identity]')) {
+        if (ev.isTrusted) identifyBlockOnce = true;
+        return;
+      }
+      if (t.closest('#identify-next')) {
+        if (identifyBlockOnce && !ev.isTrusted) {
+          identifyBlockOnce = false;
+          ev.stopPropagation();
+          ev.preventDefault();
+          var nx = document.getElementById('identify-next');
+          if (nx) nx.focus();
+        } else if (ev.isTrusted) {
+          identifyBlockOnce = false;
+        }
+      }
+    }, true);
+  }
+
   function injectImportType() {
+    guardIdentifyAutoAdvance();
     var sheet = document.querySelector('.sheet.import-identify');
     if (!sheet) return;
     if (sheet.querySelector('[data-dante-import-type]')) { cleanImportQueryIn(sheet); autoSelectIdentCard(sheet); return; }
@@ -2789,6 +3095,8 @@
             row.addEventListener('click', function () {
               res.querySelectorAll('.sa-item').forEach(function (r) { r.classList.remove('on'); });
               row.classList.add('on');
+              res.querySelectorAll('.dp-rc-checkmark').forEach(function (c) { c.remove(); });
+              row.appendChild(el('span', 'dp-rc-checkmark', '✓'));
               if (importPending) importPending.recompAppId = v.id;
               else armImportPending('recomp', v.id, item && item.path);
               try { localStorage.setItem('dante-import-recomp', JSON.stringify({ appId: v.id, path: item && item.path || '', at: Date.now(), tries: 0 })); } catch (_) {}
@@ -2835,6 +3143,17 @@
         if (item) item.profile = prevProfile;
       }
       var tries = 0;
+      // Marcar la metadata SIN clickear la card: un click dispara el avance
+      // automatico de app.js y crea el juego al instante. La creacion queda
+      // para el boton "Add to collection" (asi se puede cambiar de version).
+      function markMatch(list, idx) {
+        restoreProfile();
+        var it = list[idx], curItem = null;
+        try { curItem = IM.queue[IM.index]; } catch (_) {}
+        if (curItem && it) { curItem.choice = it.key; curItem.title = it.name; }
+        if (qi && it) qi.value = it.name;
+        sheet.querySelectorAll('[data-identity]').forEach(function (b) { b.classList.toggle('selected', Number(b.dataset.identity) === idx); });
+      }
       function attempt() {
         var matches = [];
         try { matches = IM.matches || []; } catch (_) {}
@@ -2843,15 +3162,16 @@
           var n = norm(matches[i] && matches[i].name);
           if (want && n && (n === want || n.includes(want) || want.includes(n))) { idx = i; break; }
         }
-        if (idx >= 0) {
-          var btnEl = sheet.querySelector('[data-identity="' + idx + '"]');
-          if (btnEl) { restoreProfile(); btnEl.click(); return; }
-        }
+        if (idx >= 0) { markMatch(matches, idx); return; }
         // Respaldo: buscar la tarjeta por su texto visible.
         var cards = sheet.querySelectorAll('#identify-results [data-identity]');
         for (var j = 0; j < cards.length; j++) {
           var cn = norm(cards[j].textContent);
-          if (want && (cn.includes(want) || want.includes(cn.replace(/[^a-z0-9 ]/g, '')))) { restoreProfile(); cards[j].click(); return; }
+          if (want && (cn.includes(want) || want.includes(cn.replace(/[^a-z0-9 ]/g, '')))) {
+            var fIdx = Number(cards[j].dataset.identity);
+            markMatch(matches, isNaN(fIdx) ? j : fIdx);
+            return;
+          }
         }
         if (++tries < 40) setTimeout(attempt, 350);
       }
