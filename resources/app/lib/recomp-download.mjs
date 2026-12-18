@@ -526,7 +526,7 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
             cb(null, chunk);
           },
         });
-        await pipeline(Readable.fromWeb(res.body), counter, fs.createWriteStream(dest, { flags: resumed ? 'a' : 'w' }));
+        await pipeline(Readable.fromWeb(res.body), counter, fs.createWriteStream(dest, { flags: resumed ? 'a' : 'w' }), { signal });
         return;
       } catch (e) {
         if (signal.aborted) {
@@ -570,8 +570,8 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
       } else {
         const source = fs.createReadStream(zipFile, { start, end: start + entry.packed - 1 });
         const out = fs.createWriteStream(target);
-        if (entry.method === 0) await pipeline(source, out);
-        else if (entry.method === 8) await pipeline(source, createInflateRaw(), out);
+        if (entry.method === 0) await pipeline(source, out, { signal });
+        else if (entry.method === 8) await pipeline(source, createInflateRaw(), out, { signal });
         else throw new Error('Método de compressão ZIP não suportado.');
       }
       done += 1;
@@ -647,6 +647,9 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
 
     (async () => {
       const work = path.join(path.dirname(target), '.' + path.basename(target) + '.download');
+      // Kept on the job so cancel() can drop a paused download's partial files
+      // (a paused job no longer has a controller to abort).
+      job.work = work;
       let archive = '';
       try {
         const info = await resolve(app);
@@ -752,10 +755,23 @@ export function createRecompDownloads({ dataDir, recomp, log = () => {} }) {
 
   function cancel(appId) {
     const job = jobs.get(appId);
-    if (job) job.paused = false;
+    if (!job) return { cancelled: false };
+    const wasPaused = job.status === 'paused';
+    job.paused = false;
     const controller = controllers.get(appId);
-    if (controller) controller.abort();
-    return { cancelled: !!controller };
+    if (controller) { controller.abort(); return { cancelled: true }; }
+    // A paused job was aborted when it paused and its controller is gone, so
+    // there is nothing left to abort: mark it cancelled and drop the partial
+    // download, otherwise "Cancel" from the paused state did nothing at all.
+    if (wasPaused) {
+      job.status = 'cancelled';
+      job.phase = 'cancelled';
+      job.message = 'Cancelled.';
+      touch(job);
+      if (job.work) { try { fs.rmSync(job.work, { recursive: true, force: true }); } catch {} }
+      return { cancelled: true };
+    }
+    return { cancelled: false };
   }
 
   function pause(appId) {

@@ -24,7 +24,18 @@ export const legendaryConfigDir = (env = process.env) => env.LEGENDARY_CONFIG_PA
 export function parseProgress(line, state = {}) {
  const s = String(line || '');
  let m = s.match(/= Progress: ([\d.]+)% \((\d+)\/(\d+)\).*?ETA: (\d\d:\d\d:\d\d)/);
- if (m) { state.phase = 'downloading'; state.percent = Math.min(100, Math.max(0, Number(m[1]))); state.eta = m[4]; }
+ if (m) {
+  state.phase = 'downloading';
+  // On a resumed install Legendary reports the percentage of what is LEFT to
+  // download (its analysis excludes files already on disk), so the raw value
+  // starts back at 0. Map it onto the progress reached before the pause:
+  // overall = base + raw * (100 - base) / 100.
+  const raw = Math.min(100, Math.max(0, Number(m[1])));
+  const base = Math.min(100, Math.max(0, Number(state.resumeFrom) || 0));
+  state.rawPercent = raw;
+  state.percent = base > 0 ? Math.min(100, base + raw * (100 - base) / 100) : raw;
+  state.eta = m[4];
+ }
  m = s.match(/ - Downloaded: ([\d.]+) MiB/); if (m) state.downloadedMiB = Number(m[1]);
  m = s.match(/Download size: ([\d.]+) (MiB|GiB)/); if (m) state.totalMiB = Number(m[1]) * (m[2] === 'GiB' ? 1024 : 1);
  m = s.match(/ - Download\t- ([\d.]+) MiB\/s/); if (m) state.speedMiB = Number(m[1]);
@@ -145,7 +156,12 @@ export class Legendary {
   const running = this.jobs.get(appName); if (running && ['tool', 'preparing', 'downloading', 'finishing'].includes(running.state.phase)) return running.state;
   if (this.active().length) throw Error('Já há um jogo da Epic sendo instalado. Espere terminar ou cancele.');
   const prev = this.jobs.get(appName);
-  const job = {state: {phase: 'preparing', percent: prev?.state?.phase === 'paused' ? prev.state.percent || 0 : 0, startedAt: Date.now()}, child: null, cancelled: false, paused: false, created: prev?.state?.phase === 'paused' ? prev.created || [] : []};
+  const resuming = prev?.state?.phase === 'paused';
+  // Resume must land in the folder the user picked the first time, otherwise
+  // Legendary starts from scratch in the default folder and the progress the
+  // partial files carried is lost.
+  const targetDir = resuming && prev.baseDir ? prev.baseDir : baseDir;
+  const job = {state: {phase: 'preparing', percent: resuming ? prev.state.percent || 0 : 0, resumeFrom: resuming ? prev.state.percent || 0 : 0, startedAt: Date.now()}, child: null, cancelled: false, paused: false, baseDir: targetDir, created: resuming ? prev.created || [] : []};
   this.jobs.set(appName, job);
   (async () => {
    try {
@@ -153,15 +169,15 @@ export class Legendary {
     job.state.phase = 'preparing';
     await this.ensureAuth(auth);
     if (job.cancelled) throw Error('cancelled');
-    fs.mkdirSync(baseDir, {recursive: true});
-    const before = new Set(fs.readdirSync(baseDir).map(n => n.toLowerCase()));
-    const child = spawn(this.exe, ['install', appName, '--base-path', baseDir, '--platform', 'Windows', '--skip-sdl', '--skip-dlcs', '-y'], {windowsHide: true, env: {...this.env, PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1'}});
+    fs.mkdirSync(targetDir, {recursive: true});
+    const before = new Set(fs.readdirSync(targetDir).map(n => n.toLowerCase()));
+    const child = spawn(this.exe, ['install', appName, '--base-path', targetDir, '--platform', 'Windows', '--skip-sdl', '--skip-dlcs', '-y'], {windowsHide: true, env: {...this.env, PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1'}});
     job.child = child;
     let buf = '';
     const feed = d => { buf += String(d); const lines = buf.split(/\r?\n|\r/); buf = lines.pop(); for (const l of lines) parseProgress(l, job.state); };
     child.stdout.on('data', feed); child.stderr.on('data', feed);
     const code = await new Promise(r => { child.on('close', r); child.on('error', () => r(-1)); });
-    try { job.created = [...new Set([...job.created, ...fs.readdirSync(baseDir).filter(n => !before.has(n.toLowerCase())).map(n => path.join(baseDir, n))])]; } catch {}
+    try { job.created = [...new Set([...job.created, ...fs.readdirSync(targetDir).filter(n => !before.has(n.toLowerCase())).map(n => path.join(targetDir, n))])]; } catch {}
     if (job.cancelled) throw Error('cancelled');
     if (job.paused) { job.state.phase = 'paused'; job.child = null; try { onDone({...job.state}); } catch {} return; }
     if (code !== 0) throw Error((job.state.failures || []).join(' ') || job.state.lastError || 'O Legendary parou com o código ' + code + '.');
@@ -181,7 +197,12 @@ export class Legendary {
  async pause(appName) {
   const job = this.jobs.get(appName); if (!job?.child) return false;
   job.paused = true;
+  const child = job.child;
   await this.kill(job);
+  // The paused phase is set when the child finally closes; wait for it (with a
+  // guard) so the play bar flips to "Resume" right away instead of staying on
+  // "Pause" over a dead process.
+  await new Promise(r => { if (child.exitCode !== null || child.signalCode) return r(); const t = setTimeout(r, 1500); child.once('close', () => { clearTimeout(t); r(); }); });
   return true;
  }
  async kill(job) {

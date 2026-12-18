@@ -229,7 +229,33 @@ const PATCHES = [
   {
     name: 'native install button look',
     find: 'o&&(o.style.cssText="display:flex;align-items:stretch;height:52px;"),t.style.cssText="display:flex;align-items:center;gap:12px;padding:0 28px 0 22px;background:linear-gradient(to right,#47bfff 5%,#1a44c2 60%);color:#fff;font-size:22px;font-weight:500;letter-spacing:.03em;text-transform:uppercase;cursor:pointer;border-radius:2px 0 0 2px;";for(let s of Array.from(t.querySelectorAll(":scope > svg")))s.style.width="26px",s.style.height="26px",s.style.fill="currentColor";if(r){r.style.cssText="display:flex;align-items:center;justify-content:center;width:36px;background:#1a44c2;border-left:1px solid rgba(255,255,255,.25);cursor:pointer;border-radius:0 2px 2px 0;";let s=r.querySelector("svg");s&&(s.style.width="12px",s.style.height="12px")}',
-    replace: 'o&&(o.style.cssText="display:flex;align-items:stretch;overflow:hidden;height:46px;");if(t.dataset.taigaAct==="start"){var lb=t.querySelector("._33cnXIqTRgRr49_FNXIHj6"),txt=lb?lb.textContent:Fe("install");t.className="KdVXoRuMVqo- ucMtLnTJ6s4- Focusable";t.removeAttribute("style");t.style.minWidth="164px";t.style.flex="0 0 auto";t.innerHTML=\'<svg xmlns="http://www.w3.org/2000/svg" class="SVGIcon_Button SVGIcon_Download" viewBox="0 0 36 36" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M29 23V27H7V23H2V32H34V23H29Z" fill="currentColor"></path><svg x="0" y="0" width="32" height="25"><path class="DownloadArrow" d="M20 14.1716L24.5858 9.58578L27.4142 12.4142L18 21.8284L8.58582 12.4142L11.4142 9.58578L16 14.1715V2H20V14.1716Z" fill="currentColor"></path></svg></svg><div class="YlC8r-Sh-6g-">\'+txt+\'</div>\';}else{t.style.cssText="display:flex;align-items:center;gap:12px;padding:0 28px 0 22px;background:linear-gradient(to right,#47bfff 5%,#1a44c2 60%);color:#fff;font-size:22px;font-weight:500;letter-spacing:.03em;text-transform:uppercase;cursor:pointer;border-radius:2px 0 0 2px;";}if(r){r.style.cssText="display:flex;align-items:center;justify-content:center;width:34px;border-left:1px solid rgba(255,255,255,.22);cursor:pointer;background:transparent;color:inherit;";let s=r.querySelector("svg");s&&(s.style.width="12px",s.style.height="12px")}',
+    replace: 'o&&(o.style.cssText="display:flex;align-items:stretch;overflow:hidden;height:46px;");if(t.dataset.taigaAct==="start"||t.dataset.taigaAct==="pause"){var lb=t.querySelector("._33cnXIqTRgRr49_FNXIHj6"),ic=t.querySelector("svg"),txt=lb?lb.textContent:(t.dataset.taigaAct==="start"?Fe("install"):Fe("pause"));t.className="KdVXoRuMVqo- ucMtLnTJ6s4- Focusable";t.removeAttribute("style");t.style.minWidth="164px";t.style.flex="0 0 auto";t.innerHTML=(ic?ic.outerHTML:"")+\'<div class="YlC8r-Sh-6g-">\'+txt+\'</div>\';var sv=t.querySelector("svg");sv&&(sv.style.fill="currentColor");}if(r){r.style.cssText="display:flex;align-items:center;justify-content:center;width:34px;border-left:1px solid rgba(255,255,255,.22);cursor:pointer;background:transparent;color:inherit;";let s=r.querySelector("svg");s&&(s.style.width="12px",s.style.height="12px")}',
+  },
+  {
+    // The English table shipped a hashed class in place of the word
+    // "Downloading", so the play bar read "Q-xJecbcT9g-". Replace only the
+    // text entry, never the class of the same name.
+    name: 'downloading label',
+    find: 'downloading:"Q-xJecbcT9g-"',
+    replace: 'downloading:"Downloading"',
+  },
+  {
+    // Rebuilding the whole install block every 0.1% tears the button while it
+    // repaints; one rebuild per whole percent is smooth and still exact for a
+    // 4px bar.
+    name: 'progress rebuild step',
+    find: 'N=[n.state,n.phase,Math.round(p*10),n.store,n.error,n.errorCode,n.sizeBytes||0,Ht()].join("|")',
+    replace: 'N=[n.state,n.phase,Math.round(p),n.store,n.error,n.errorCode,n.sizeBytes||0,Ht()].join("|")',
+  },
+  {
+    // size-on-disk (steam-store-helper) writes its own stat in the same
+    // GameStatsSection. Those writes are not NGL's business: treating them as
+    // external scheduled a bridge fetch + sidebar/playbar render every 180 ms,
+    // which the extension's healer answered by rewriting the stat - an endless
+    // loop that pegged the renderer. Ignore mutations inside that stat.
+    name: 'ignore size-on-disk mutations',
+    find: '[id^="gdl-"], [data-gdl-playbar-achievements], [data-gdl-cloud-status], [data-gdl-playtime], [data-gdl-game-info-button]',
+    replace: '[id^="gdl-"], [data-gdl-playbar-achievements], [data-gdl-cloud-status], [data-gdl-playtime], [data-gdl-game-info-button], #luma-ssh-size-on-disk',
   },
   {
     // The old code bails out as soon as the control already has any background,

@@ -263,7 +263,7 @@ export function installLocalAchievementUI(doc: Document): void {
 		if (!records.length) return;
 		syncOwnership(records);
 		const isExternalMutation = records.some(record => !mutationIsWithinSelector(record,
-			'[id^="gdl-"], [data-gdl-playbar-achievements], [data-gdl-cloud-status], [data-gdl-playtime], [data-gdl-game-info-button]'));
+			'[id^="gdl-"], [data-gdl-playbar-achievements], [data-gdl-cloud-status], [data-gdl-playtime], [data-gdl-game-info-button], #luma-ssh-size-on-disk'));
 		if (isExternalMutation) schedulePollingSync();
 	});
 	state.observer.observe(doc.body, { childList: true, subtree: true });
