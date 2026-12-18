@@ -142,8 +142,19 @@ export function installEarlyLinkedPlaybar(doc: Document): EarlyLinkedPlaybar {
 		if (hasPaintedCloud() || --framesRemaining <= 0 || Date.now() >= settleDeadline) return;
 		frame = view?.requestAnimationFrame(settleBeforePaint) ?? null;
 	}
+	let lastSyncAt = 0;
+	let trailingSync: ReturnType<typeof setTimeout> | null = null;
+	lifecycle.add(() => { if (trailingSync !== null) { clearTimeout(trailingSync); trailingSync = null; } });
 	function sync(): void {
 		if (lifecycle.isDisposed) return;
+		// synchronize() escreve nos mesmos nós que os observers escutam:
+		// sem cooldown, cada escrita realimenta o próximo sync (loop quente).
+		const now = Date.now();
+		if (now - lastSyncAt < 120) {
+			if (trailingSync === null && view) trailingSync = view.setTimeout(() => { trailingSync = null; sync(); }, 120);
+			return;
+		}
+		lastSyncAt = now;
 		synchronize();
 		if (!isShortcutRoute() || hasPaintedCloud()) { cancelSettle(); return; }
 		if (frame !== null || !view?.requestAnimationFrame) return;

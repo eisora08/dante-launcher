@@ -50,6 +50,8 @@ class SteamWebpackRuntime {
 	private states = new WeakMap<Window, SteamWebpackRuntimeState>();
 	private activeWindow: Window | null = null;
 	private fallbackState = this.createState();
+	private lastRegistryRef: any = null;
+	private lastRegistrySize = -1;
 	private registryWindow: Window | null = typeof window !== 'undefined' ? window : null;
 	private registryDocument: Document | null = this.registryWindow?.document || null;
 	private sharedDocuments = new WeakMap<Document, SharedRuntimeAuthorization>();
@@ -133,7 +135,10 @@ class SteamWebpackRuntime {
 
 			// When an explicit document was supplied, never fall through and borrow
 			// another popup's Webpack require. The caller can retry this realm later.
-			if (doc?.defaultView === targetWin) return false;
+			// Exceção ESM: em builds sem webpack o registry importado do host do
+			// Dante (módulos ESM do contexto compartilhado) é a única fonte; sem
+			// ele nenhum resolver encontra módulos da Steam nesses documentos.
+			if (doc?.defaultView === targetWin) return this.captureMillenniumFallback(state);
 		}
 		return false;
 	}
@@ -407,12 +412,25 @@ class SteamWebpackRuntime {
 	}
 
 	private captureMillenniumFallback(state: SteamWebpackRuntimeState): boolean {
-		if (state.document && !this.ownsPluginRegistry(state.document.defaultView, state.document)) return false;
+		const taigaHost = typeof window !== 'undefined' && (window as any).__TAIGA_MILLENNIUM_API__?.__taigaHost;
+		if (state.document && !taigaHost && !this.ownsPluginRegistry(state.document.defaultView, state.document)) return false;
 		try {
+			// O registry do host pode ser grande (módulos ESM importados): se a
+			// referência e o tamanho não mudaram desde a última cópia para este
+			// estado, reutiliza a cópia em vez de recopiar tudo a cada chamada.
+			const registry: any = millenniumWebpackModules;
+			if (registry === this.lastRegistryRef && registry?.size === this.lastRegistrySize
+				&& state.moduleCache.size === registry.size && state.moduleCache.size > 0) {
+				state.inspected = true;
+				if (state.source !== 'millennium') state.source = 'millennium';
+				return true;
+			}
 			const next = new Map<string | number, any>();
 			for (const [id, exports] of millenniumWebpackModules) {
 				if (exports) next.set(id, exports);
 			}
+			this.lastRegistryRef = registry;
+			this.lastRegistrySize = registry?.size ?? -1;
 			const changed = next.size !== state.moduleCache.size || Array.from(next).some(([id, value]) => state.moduleCache.get(id) !== value);
 			state.moduleCache = next;
 			if (changed) state.identity = {};

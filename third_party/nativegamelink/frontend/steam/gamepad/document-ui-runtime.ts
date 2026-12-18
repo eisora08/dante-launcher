@@ -1,5 +1,13 @@
 import type * as React from 'react';
+import BundledReact from 'react';
+import * as ReactDOMAll from 'react-dom';
+import { createRoot as bundledCreateRoot, hydrateRoot as bundledHydrateRoot } from 'react-dom/client';
 import { steamWebpackRuntime } from '../modules/SteamWebpackRuntime';
+
+// React/ReactDOM próprios do pacote: Steam builds sem webpack não expõem
+// SP_REACT/SP_REACTDOM reutilizáveis, então o runtime de documentos cai para
+// as cópias empacotadas quando nenhum React nativo pareado é encontrado.
+const BundledReactDOM: any = { ...ReactDOMAll, createRoot: bundledCreateRoot, hydrateRoot: bundledHydrateRoot };
 import { DocumentRuntimeCache } from './runtime-cache';
 
 export interface DocumentUIComponents {
@@ -75,6 +83,7 @@ export function getDocumentReact(doc: Document): typeof React | null {
 		if (isReact(module.exports)) return module.exports;
 		if (isReact(module.exports?.default)) return module.exports.default;
 	}
+	if (isReact(BundledReact)) return BundledReact;
 	return null;
 }
 
@@ -87,6 +96,7 @@ export function getDocumentRenderer(doc: Document): any | null {
 		&& (typeof value.createRoot === 'function' || (typeof value.render === 'function' && typeof value.unmountComponentAtNode === 'function'));
 	const select = (value: any) => { rendererReactOwners.set(value, react); return value; };
 	if (view.SP_REACT === react) for (const candidate of [view.SP_REACTDOM, view.ReactDOM]) if (matches(candidate)) return select(candidate);
+	if (react === (BundledReact as any) && matches(BundledReactDOM)) return select(BundledReactDOM);
 	bootstrapLocalExports(doc, 'renderer');
 	for (const module of steamWebpackRuntime.getAllModules(doc)) {
 		const exp = module.exports;

@@ -11,13 +11,13 @@ export interface SteamRareAchievementClasses {
 }
 
 export const FALLBACK_RARE_CLASSES: Readonly<SteamRareAchievementClasses> = Object.freeze({
-	wrapper: '_1fEbX-PfpZ2FhkhttWcm-V',
-	glowRoot: '_2HUbCbZUn27MliiC8gRxGB',
-	glowContainer: '_2D_EJk8-jCnfqiwoKkOMVh',
-	glow: '_1Z2eJs9-zNTKcWKy4M-oDE',
-	iconGlow: '_3s4Rq3jnntBVP7HbJj1RMQ',
-	icon: '_2V2sHETNfa62yMoDwSF3_t',
-	noAnimation: '_1a4bwiE4yUR3XXBKI6mKqt',
+	wrapper: 'Ii1w0bG4Pcc-',
+	glowRoot: 'BBTroHQoCyM-',
+	glowContainer: 'iDBkiENX-Ts-',
+	glow: 'u9pUjr0QdPk-',
+	iconGlow: '_9jZJV0arj-M-',
+	icon: 'CpZizjFgqhQ-',
+	noAnimation: 'UCZbKArifMI-',
 });
 
 const RARE_CLASS_MODULE_FALLBACK = {

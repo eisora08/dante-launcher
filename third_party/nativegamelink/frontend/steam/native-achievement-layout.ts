@@ -6,7 +6,7 @@ const STYLE_ID = 'ngl-native-achievement-layout-style';
 const DESKTOP_ATTRIBUTE = 'data-ngl-native-achievement-layout';
 const COMPLETED_ACHIEVEMENT_CLASSES = {
 	AllAchieved: '_2YS0EBJmY2Rvs07zZ90UIJ',
-	HighlightDiv: '_2xTb6N-jUUQ-mIkMB6OVMm',
+	HighlightDiv: 'z6sl2O9fNqw-',
 };
 const installed = new WeakMap<Document, () => void>();
 const AUXILIARY_WINDOW = /shared\s*js\s*context|popup|menu|tooltip|login|overlay|SP BPM|big\s*picture|gamepad/i;

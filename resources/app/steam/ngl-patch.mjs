@@ -137,40 +137,41 @@ const ACH_HOVER_JS = `
 function __taigaAchDate(sec){var d=new Date(sec*1000);if(isNaN(d.getTime()))return"";try{var f=new Intl.DateTimeFormat(void 0,{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}).format(d);return f.replace(/\s*(AM|PM|a\.m\.|p\.m\.)$/i,"")}catch(_){return""}}
 function __taigaAchTip(doc,slot){var tip=doc.getElementById("taiga-ach-tip");if(tip){if(!String(tip.className).includes("AchievementTooltip")){tip.className="_3vg1vYU7iTWqONciv9cuJN HoverPosition _1Ye_0niF2UqB8uQTbm8B6B Ready _3gaFkyJJveAf0h3zzI-l0C AchievementTooltip";tip.removeAttribute("popover");tip.setAttribute("popover","manual");tip.style.cssText="position:fixed;left:0;top:0;right:auto;bottom:auto;margin:0;outline:none;z-index:2147483647;display:none;";}}else{tip=doc.createElement("div");tip.id="taiga-ach-tip";tip.setAttribute("popover","manual");tip.className="_3vg1vYU7iTWqONciv9cuJN HoverPosition _1Ye_0niF2UqB8uQTbm8B6B Ready _3gaFkyJJveAf0h3zzI-l0C AchievementTooltip";tip.style.cssText="position:fixed;left:0;top:0;right:auto;bottom:auto;margin:0;outline:none;z-index:2147483647;display:none;";doc.body.appendChild(tip);}
 // Native HoverPosition portal scope vars (measured: 384px card, 96px icon, tinted background).
-tip.setAttribute("popover","manual");tip.style.width="384px";tip.style.boxSizing="border-box";tip.style.border="none";tip.style.padding="0";tip.style.background="transparent";tip.style.opacity="0";tip.style.setProperty("--icon-size","96px");
+tip.setAttribute("popover","manual");tip.style.width="384px";tip.style.boxSizing="border-box";tip.style.border="none";tip.style.padding="0";tip.style.background="transparent";tip.style.opacity="0";tip.style.transition="opacity .12s ease";tip.style.setProperty("--icon-size","96px");
 var bg="rgb(61, 68, 80)",el=slot;for(var i=0;el&&i<10;i++){var v="";try{v=doc.defaultView.getComputedStyle(el).getPropertyValue("--background")}catch(_){}if(v&&v.trim()){bg=v.trim();break}el=el.parentElement}
 tip.style.setProperty("--background",bg);return tip}
 function __taigaAchFill(doc,tip,slot){
  var img=slot.querySelector("img"),src=img?(img.getAttribute("src")||""):"";
  var name=slot.getAttribute("data-taiga-ach-name")||"",desc=slot.getAttribute("data-taiga-ach-desc")||"";
  var unlock=Number(slot.getAttribute("data-taiga-ach-unlock"))||0,pctRaw=slot.getAttribute("data-taiga-ach-pct"),pct=pctRaw===""||pctRaw==null?null:Number(pctRaw);
- tip.textContent="";
+ tip.textContent="";tip.style.pointerEvents="none";
  var mk=function(tag,cls){var e=doc.createElement(tag);if(cls)e.className=cls;return e};
  var rare=pct!=null&&isFinite(pct)&&pct<10;
- var glowHtml='<div class="_1R1QQtfmrxNkfIGlKSdDqG RareAchievementIconGlowContainerRoot"><div class="kt0NXHlg2kFjVkiN_2eEL RareAchievementIconGlowContainer"><div class="_3vFmYitX2pXuOenxR0blk8 RareAchievementIconGlow"></div></div></div>';
- var iconWrap=function(withGlow,big){
-  var w=mk("div","_1DmdUWkRKPlUYGtbBrrRtx AchievementIconWrapper"),im=mk("img","M5YgSyrfvCXXY_XYhYzcl Icon");im.setAttribute("loading","lazy");if(src)im.setAttribute("src",src);
-  if(big){w.style.cssText="width:96px;height:96px;flex:0 0 auto;";im.style.cssText="width:100%;height:100%;object-fit:cover;display:block";}
-  if(rare&&withGlow){var gh=doc.createElement("div");gh.innerHTML=glowHtml;var gc=gh.firstChild;if(gc)w.appendChild(gc);im.classList.add("_2BCoqu4wd4ehkJkelVhjb3","IconGlow");}
+ // Same structure Steam renders for its own achievement tooltip (captured
+ // from this build): native classes paint it, no old Taiga tooltip markup.
+ // Native rare glow, exactly the library markup: overlay before the image
+ // plus Steam's class on the image. Explicit 96px box so the icon cannot
+ // grow to its natural size and get clipped by the tooltip container.
+ var icon=function(){
+  var w=mk("div","dc7pWlMQLmU-");w.style.cssText="width:96px;height:96px;flex:0 0 auto;position:relative;";
+  if(rare){var ov=mk("div","pZot2CAG0rQ-"),mid=mk("div","tzerkVxSWek-");mid.appendChild(mk("div","rl2nPtOHt2k-"));ov.appendChild(mid);w.appendChild(ov);}
+  var im=mk("img","CK7wluN09Eo-"+(rare?" HTU-WDYrxMw-":""));im.setAttribute("loading","lazy");im.style.cssText="width:100%;height:100%;object-fit:cover;display:block";if(src)im.setAttribute("src",src);
   w.appendChild(im);return w;
  };
- var body=mk("div","_1i6AhxSEgz1FAUyiEt1Xsk Background _3JCkAyd9cnB90tRcDLPp4W Direction qKGAkzRGZQ9oo5pqwWwPX AchievementTooltipBody _3nHL7awgK1Qei1XivGvHMK Flex");body.style.flexDirection="column";
- var leftBg=mk("div","_3KRFp3gRBC8QdMGGNoQKHx AchievementIconBackground");
- var blur=mk("div","kfmKQktUu9e4S7kOjdnxu BlurContainer");
- blur.appendChild(iconWrap(true));leftBg.appendChild(blur);body.appendChild(leftBg);
- var right=mk("div","_2Cp-F0qCW7cAQbmpJCHIuk p-3 _3AocqvUfA7f6sPEQVWiDCC MinWidth _3IiNa2WD-MUmLrad0-RzSC MaxWidth _3JCkAyd9cnB90tRcDLPp4W Direction ja5o2GZTopxfGJArsZgFh Gap _3nHL7awgK1Qei1XivGvHMK Flex");right.style.alignItems="flex-start";
- right.appendChild(iconWrap(true,true));
- var txt=mk("div","_1jkRBcprAG-KoLJ4aRxwVr FlexGrow _3JCkAyd9cnB90tRcDLPp4W Direction _12ampOcrpRamy1y301kEaK Justify ja5o2GZTopxfGJArsZgFh Gap _3nHL7awgK1Qei1XivGvHMK Flex");txt.style.flexDirection="column";
- var nm=mk("span","mGlMCg85s0ULA8kYCZzMB TextSize-4 f6hU22EA7Z8peFWZVBJU Text");nm.textContent=name;
- var ds=mk("span","f6hU22EA7Z8peFWZVBJU Text");ds.textContent=desc;
- txt.appendChild(nm);txt.appendChild(ds);right.appendChild(txt);body.appendChild(right);
+ var root=mk("div","GHgOdVtfrgI- Bj8vGJI7AGo- _2KGKjN-sgQI- PmISXgz3FoQ-");root.style.cssText="--background: var(--color-dull-8); --direction: column; --icon-size: 96px;";
+ var row=mk("div","icJTR-r-wDw- BfBoDdNJ2hc- _6EO-B9227bY- Bj8vGJI7AGo- oln6i1TGpO0- PmISXgz3FoQ-");row.style.cssText="--min-width: calc(4 * var(--icon-size)); --max-width: calc(4 * var(--icon-size)); --direction: row; --gap: var(--spacing-3);";
+ row.appendChild(icon());
+ var txt=mk("div","xuzc3QDXAUA- Bj8vGJI7AGo- _2AVS3LuARvU- oln6i1TGpO0- PmISXgz3FoQ-");txt.style.cssText="--flex-grow: 1; --direction: column; --justify: start; --gap: var(--spacing-3);position:relative;z-index:1;";
+ var nm=mk("span","RIS7imY3rYQ- oDEFTUumdv8-");nm.style.setProperty("--text-color","var(--color-text-body-title)");nm.textContent=name;
+ var ds=mk("span","oDEFTUumdv8-");ds.style.setProperty("--text-color","var(--color-text-body-subtitle)");ds.textContent=desc;
+ txt.appendChild(nm);txt.appendChild(ds);row.appendChild(txt);root.appendChild(row);
  if(unlock>0||pct!=null&&isFinite(pct)){
-  var foot=mk("div","_2Cp-F0qCW7cAQbmpJCHIuk p-3 _3JCkAyd9cnB90tRcDLPp4W Direction ja5o2GZTopxfGJArsZgFh Gap _2qChhX-1VNjV6TirqRTAT6 UnlockInfo _3nHL7awgK1Qei1XivGvHMK Flex");foot.style.flexDirection="column";
-  if(unlock>0){var s1=mk("span","f6hU22EA7Z8peFWZVBJU Text");s1.textContent=v("unlocked","Unlocked")+" "+__taigaAchDate(unlock);foot.appendChild(s1);}
-  if(pct!=null&&isFinite(pct)){var s2=mk("span","f6hU22EA7Z8peFWZVBJU Text");if(rare)s2.style.color="var(--color-amber-10,#ffd60a)";s2.textContent=pct.toFixed(1)+"% "+v("of_players_have_this_achievement","of players have this achievement");foot.appendChild(s2);}
-  body.appendChild(foot);
+  var foot=mk("div","icJTR-r-wDw- Bj8vGJI7AGo- oln6i1TGpO0- okfAhWg-xsA- PmISXgz3FoQ-");foot.style.cssText="--direction: column; --gap: var(--spacing-2);position:relative;z-index:1;";
+  if(unlock>0){var s1=mk("span","oDEFTUumdv8-");s1.style.setProperty("--text-color","var(--color-text-body-subtitle)");s1.textContent=v("unlocked","Unlocked")+" "+__taigaAchDate(unlock);foot.appendChild(s1);}
+  if(pct!=null&&isFinite(pct)){var s2=mk("span","oDEFTUumdv8-");s2.style.setProperty("--text-color","var(--color-text-body-subtitle)");if(rare)s2.style.color="#FFD60A";s2.textContent=pct.toFixed(1)+"% "+v("of_players_have_this_achievement","of players have this achievement");foot.appendChild(s2);}
+  root.appendChild(foot);
  }
- tip.appendChild(body);
+ tip.appendChild(root);
 }
 function __taigaAchShow(doc,tip,slot){var wasHidden=tip.style.display!=="block";tip.style.display="block";try{if(!tip.matches(":popover-open"))tip.showPopover()}catch(_){}var r=slot.getBoundingClientRect(),h=tip.getBoundingClientRect().height||160,w=tip.getBoundingClientRect().width||384,x=Math.round(r.left+r.width/2-w/2),y=Math.round(r.bottom+8);if(y+h>doc.documentElement.clientHeight-8)y=Math.round(r.top-h-8);if(y<8)y=8;if(x<8)x=8;var mx=doc.documentElement.clientWidth-w-8;if(x>mx)x=Math.max(8,mx);tip.style.transform="translate("+x+"px, "+y+"px)";if(wasHidden){tip.style.opacity="0";void tip.offsetWidth;tip.style.opacity="1"}else{tip.style.opacity="1"}}
 function __taigaAchHide(tip){tip.style.opacity="0";try{tip.hidePopover()}catch(_){}tip.style.display="none"}
@@ -192,8 +193,10 @@ function __taigaAchHover(doc){
     if(s===pending)return;
     cancelShow();cancelHide();pending=s;
     var visible=tip&&tip.style.display==="block"&&s!==active;
-    if(visible)tip.style.opacity="0";
-    var delay=visible?240:420;
+    // Moving between icons: fade the old one out, then fade the new one in,
+    // like the native tooltip does.
+    if(visible){cancelShow();tip.style.opacity="0";pending=s;showTimer=setTimeout(function(){showTimer=null;var ps=pending;pending=null;if(ps&&doc.contains(ps))showNow(ps)},180);return;}
+    var delay=420;
     showTimer=setTimeout(function(){showTimer=null;var ps=pending;pending=null;if(ps&&!doc.contains(ps)){try{var el=doc.elementFromPoint(lastX,lastY);ps=el&&el.closest?el.closest("[data-taiga-ach-icon]"):null}catch(_){}}if(ps&&doc.contains(ps))showNow(ps)},delay);
     return;
    }
@@ -216,9 +219,17 @@ function __taigaAchHideFade(tip){tip.style.opacity="0";setTimeout(function(){try
 
 const PATCHES = [
   {
+    // Achievement hover tooltip: define it at module scope (this anchor is
+    // top-level) so any nested code can call it, and expose it on window for
+    // the modal, which opens long before the game-page update cycle runs.
+    name: 'achievement hover tooltip',
+    find: 'var FL=24;',
+    replace: 'var FL=24;' + ACH_HOVER_JS + 'try{window.__taigaAchHover=__taigaAchHover}catch(_){}',
+  },
+  {
     name: 'native install button look',
     find: 'o&&(o.style.cssText="display:flex;align-items:stretch;height:52px;"),t.style.cssText="display:flex;align-items:center;gap:12px;padding:0 28px 0 22px;background:linear-gradient(to right,#47bfff 5%,#1a44c2 60%);color:#fff;font-size:22px;font-weight:500;letter-spacing:.03em;text-transform:uppercase;cursor:pointer;border-radius:2px 0 0 2px;";for(let s of Array.from(t.querySelectorAll(":scope > svg")))s.style.width="26px",s.style.height="26px",s.style.fill="currentColor";if(r){r.style.cssText="display:flex;align-items:center;justify-content:center;width:36px;background:#1a44c2;border-left:1px solid rgba(255,255,255,.25);cursor:pointer;border-radius:0 2px 2px 0;";let s=r.querySelector("svg");s&&(s.style.width="12px",s.style.height="12px")}',
-    replace: 'o&&(o.style.cssText="display:flex;align-items:stretch;height:52px;overflow:hidden;"),t.style.cssText="display:flex;align-items:center;gap:0;cursor:pointer;";(()=>{const nat=e.previousElementSibling;if(!nat)return;const nc=nat.matches(\'[class*="PlayButtonContainer"]\')?nat:(nat.querySelector(\'[class*="PlayButtonContainer"]\')||nat),nb=nc.querySelector(\'[class*="PlayButton"]:not([class*="Container"])\')||nc.querySelector(\'[class*="PlayButton"]\');if(o){o.classList.remove("_1hhB2Wf7iExA15zh_lDQ_y");for(const c of nc.classList)o.classList.add(c);}if(nb)for(const c of nb.classList)t.classList.add(c);t.classList.add("PlayButton","ButtonChild");})();for(let s of Array.from(t.querySelectorAll(":scope > svg")))s.style.width="20px",s.style.height="20px",s.style.fill="currentColor",s.style.marginRight="6px";let lb=t.querySelector("._33cnXIqTRgRr49_FNXIHj6");lb&&(lb.style.fontSize="20px");if(r){r.style.cssText="display:flex;align-items:center;justify-content:center;width:34px;border-left:1px solid rgba(255,255,255,.22);cursor:pointer;background:transparent;color:inherit;";let s=r.querySelector("svg");s&&(s.style.width="12px",s.style.height="12px")}',
+    replace: 'o&&(o.style.cssText="display:flex;align-items:stretch;overflow:hidden;height:46px;");if(t.dataset.taigaAct==="start"){var lb=t.querySelector("._33cnXIqTRgRr49_FNXIHj6"),txt=lb?lb.textContent:Fe("install");t.className="KdVXoRuMVqo- ucMtLnTJ6s4- Focusable";t.removeAttribute("style");t.style.minWidth="164px";t.style.flex="0 0 auto";t.innerHTML=\'<svg xmlns="http://www.w3.org/2000/svg" class="SVGIcon_Button SVGIcon_Download" viewBox="0 0 36 36" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M29 23V27H7V23H2V32H34V23H29Z" fill="currentColor"></path><svg x="0" y="0" width="32" height="25"><path class="DownloadArrow" d="M20 14.1716L24.5858 9.58578L27.4142 12.4142L18 21.8284L8.58582 12.4142L11.4142 9.58578L16 14.1715V2H20V14.1716Z" fill="currentColor"></path></svg></svg><div class="YlC8r-Sh-6g-">\'+txt+\'</div>\';}else{t.style.cssText="display:flex;align-items:center;gap:12px;padding:0 28px 0 22px;background:linear-gradient(to right,#47bfff 5%,#1a44c2 60%);color:#fff;font-size:22px;font-weight:500;letter-spacing:.03em;text-transform:uppercase;cursor:pointer;border-radius:2px 0 0 2px;";}if(r){r.style.cssText="display:flex;align-items:center;justify-content:center;width:34px;border-left:1px solid rgba(255,255,255,.22);cursor:pointer;background:transparent;color:inherit;";let s=r.querySelector("svg");s&&(s.style.width="12px",s.style.height="12px")}',
   },
   {
     // The old code bails out as soon as the control already has any background,
@@ -252,6 +263,14 @@ const PATCHES = [
     replace: achSummary.trim(),
   },
   {
+    // Steam games already render their own native Achievements section.
+    // Never draw Dante's clone on top of it - only paint where Steam has
+    // nothing (non-Steam shortcuts), which is what Dante exists for.
+    name: 'skip clone when native achievements section present',
+    find: 'function Aa(e,t){if(!t||t.total<=0)return;let n=e.getElementById("gdl-achievements-section");if(!n)return;',
+    replace: 'function Aa(e,t){if(!t||t.total<=0)return;try{if([...e.querySelectorAll("span,div")].some(x=>!x.closest(\'[id^="gdl-"]\')&&/You.ve unlocked \\d+ \\/ \\d+|Pinned Achievements \\(\\d+\\)/.test(x.textContent||""))){e.getElementById("gdl-achievements-section")?.remove();return;}}catch(_){}let n=e.getElementById("gdl-achievements-section");if(!n)return;',
+  },
+  {
     // Full achievements page: same idea for the modal opened by the summary.
     // The markup was captured from the client's own achievements page; the
     // modal keeps the existing data loading and lifecycle.
@@ -264,7 +283,7 @@ const PATCHES = [
     // the new section lands right before "End of activity".
     name: 'recomp release history',
     find: 'let d=rx(c.shortcutAppId);dx(c,d),d&&ux(c)}',
-    replace: 'let d=rx(c.shortcutAppId);dx(c,d),d&&ux(c);__taigaRecompSection(e,c);__taigaAchHover(e)}' + RECOMP_NEWS + ACH_HOVER_JS,
+    replace: 'let d=rx(c.shortcutAppId);dx(c,d),d&&ux(c);__taigaRecompSection(e,c);__taigaAchHover(e)}' + RECOMP_NEWS,
   },
   {
     // Uninstall feedback for steam-store-helper: exposes window.__taigaUninstallUI
@@ -333,6 +352,13 @@ const PATCHES = [
     replace: '[data-taiga-modal] .DialogButton{min-width:200px;height:32px;border:none;color:#fff;font-size:14px;padding:0 12px;margin:2px 0;background:#3d4450;cursor:pointer}',
   },
   {
+    // Shortcut checkboxes are unchecked by default in the native dialog;
+    // TN pre-checked both.
+    name: 'install modal shortcuts unchecked by default',
+    find: 'r=!0,s=!0,',
+    replace: 'r=!1,s=!1,',
+  },
+  {
     name: 'install modal themed selected drive',
     find: '[data-taiga-modal] .gkgG-dWgjpwS_aqlcMNTM{background:#1a9fff;color:#fff}',
     replace: '[data-taiga-modal] .gkgG-dWgjpwS_aqlcMNTM{background:var(--color-blue-9,#1a9fff);color:#fff}',
@@ -387,28 +413,6 @@ const PATCHES = [
     replace: 'ea.set(n,i),OL(t,n,i)}catch(t){k("Taiga instalar (página): "+t)}finally{j0=!1}}}\nwindow.__taigaUninstallUI=function(e,r,o){try{var i=Number(e)>>>0,a=Uf();if(!a)return;if(r==="uninstalling"){if(pe(a)!==i)return;ea.set(i,{state:"installing",phase:"uninstalling",percent:0,store:"epic",downloadedMiB:0,totalMiB:0,speedMiB:0,eta:""});OL(a,i,ea.get(i));var s=a.querySelector("[data-taiga-install]");if(s){s.style.pointerEvents="none";var lb=s.querySelector("[data-taiga-progress] > div");lb&&(lb.textContent=(o&&o.label)||"Uninstalling…")}}else{var f=a.querySelector(\'[data-luma-uninstalling]\');if(f){var h=f.getAttribute("data-luma-uninstalling-html");h!=null&&(f.innerHTML=h),f.removeAttribute("data-luma-uninstalling"),f.removeAttribute("data-luma-uninstalling-html"),f.style.opacity="",f.style.pointerEvents=""}Wf(a),ic.delete(i),ea.delete(i),qL().then(()=>Yf(!0))}}catch(_){}};',
   },
   {
-    // Install button colour/size (measured live, no theme): the copied
-    // neighbour is the hidden native PLAY section, whose container carries
-    // the Green variant — that made our INSTALL green like Play. Native
-    // INSTALL has no Green (blue gradient) and is 164x46 (container
-    // min-width 164px, label 20px). Drop Green + its hash class, drop the
-    // forced 52px height, and give the main button the native 164px width
-    // (the chevron menu segment stays after it).
-    name: 'install button drop green variant',
-    find: 'for(const c of nc.classList)o.classList.add(c);',
-    replace: 'for(const c of nc.classList)if(c!=="Green"&&c!=="_3cI5TXsFX3bvpR-7EBOtxq")o.classList.add(c);',
-  },
-  {
-    name: 'install button native height',
-    find: 'o.style.cssText="display:flex;align-items:stretch;height:52px;overflow:hidden;"',
-    replace: 'o.style.cssText="display:flex;align-items:stretch;overflow:hidden;"',
-  },
-  {
-    name: 'install button native width',
-    find: 't.style.cssText="display:flex;align-items:center;gap:0;cursor:pointer;"',
-    replace: 't.style.cssText="display:flex;align-items:center;gap:0;cursor:pointer;min-width:164px;"',
-  },
-  {
     // Install modal wrapper: TN hardcoded 684px; Steam's own dialog is
     // 548px wide (500px inner + 24px padding each side, measured live).
     name: 'install modal native width',
@@ -431,7 +435,10 @@ const PATCHES = [
   {
     name: 'install modal sheet cover size',
     find: '[data-taiga-modal] ._3MJEANCb5PkduXTSJ6o3bq img{height:50px;display:block}',
-    replace: '[data-taiga-modal] ._3MJEANCb5PkduXTSJ6o3bq img{height:40px;display:block}',
+    // The cover wrapper carries an aspect-ratio class (padding-top:100%) and
+    // collapses to 0px wide inside the flex row, so the game icon never
+    // showed. Give it its intrinsic width and let the image size itself.
+    replace: '[data-taiga-modal] ._3MJEANCb5PkduXTSJ6o3bq>div:first-child{width:auto!important;flex:0 0 auto!important;padding:0!important}[data-taiga-modal] ._3MJEANCb5PkduXTSJ6o3bq img{height:40px;width:auto;max-width:none;display:block;position:static!important}',
   },
   {
     name: 'install modal sheet app name size',
@@ -484,6 +491,62 @@ const PATCHES = [
     name: 'skip bundle toast when Dante overlay is custom',
     find: 'd.simulation_enabled!==!0&&g2(d,t,Math.floor(n/1e3))',
     replace: '!d.dante_overlay_custom&&d.simulation_enabled!==!0&&g2(d,t,Math.floor(n/1e3))',
+  },
+  {
+    // Info button (show game details): the fallback was a 40x40 solid grey box.
+    // Native (measured live) is a 32x32 icon button: padding 7, radius 4,
+    // background rgba(172,178,201,.14), icon 18x18 at 50% white. Use the
+    // native classes + wrapper + the client's own info glyph so the native
+    // stylesheet owns it. Keeps the data attribute the GDL code relies on.
+    name: 'info button pointer events',
+    find: '[data-gdl-game-info-button="1"] { cursor:pointer;display:flex !important;',
+    replace: '[data-gdl-game-info-button="1"] { cursor:pointer;pointer-events:auto !important;position:relative !important;z-index:33 !important;display:flex !important;',
+  },
+  {
+    name: 'info button native look',
+    find: 'S.className||(S.className=o.native?`${r.MenuButton||""}`:"gdl-info-button-fallback")',
+    replace: 'S.className||(S.className=o.native?`${r.MenuButton||""}`:"_9bDYflwE-1c- Focusable")',
+  },
+  {
+    name: 'info button native wrapper',
+    find: 'S.innerHTML=`<div class="${o.native&&r.DotDotDot||""}">${J0()}</div>`',
+    replace: 'S.innerHTML=`<div class="${o.native&&r.DotDotDot||"nGfNdi7nHMw-"}">${J0()}</div>`',
+  },
+  {
+    name: 'info button native glyph',
+    find: '<svg class="-eVfE6paXhA- SVGIcon_Information" viewBox="0 0 256 256" aria-hidden="true"><polyline class="I" points="86.883,110.957 152.894,110.957 152.894,181.406 177.117,181.406 177.117,202.485 86.883,202.485 86.883,181.775 109.441,181.775 109.441,130.372 86.883,130.372 "></polyline><circle class="I" cx="128.47" cy="67.607" r="25.517"></circle><circle fill="none" stroke="#000000" stroke-width="14" stroke-miterlimit="10" cx="128" cy="128" r="116.833"></circle></svg>',
+    replace: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none" class="tMwH4OMRDHk-" style="width:18px;height:18px;display:block;color:rgba(255,255,255,.5)"><path fill-rule="evenodd" clip-rule="evenodd" d="M18 3C15.0333 3 12.1332 3.87973 9.66645 5.52796C7.19971 7.17618 5.27712 9.51886 4.14181 12.2597C3.00649 15.0006 2.70944 18.0166 3.28822 20.9264C3.867 23.8361 5.29561 26.5088 7.3934 28.6066C9.49119 30.7044 12.1639 32.133 15.0736 32.7118C17.9834 33.2906 20.9994 32.9935 23.7402 31.8582C26.4811 30.7229 28.8238 28.8003 30.472 26.3336C32.1203 23.8668 33 20.9667 33 18C33 16.0302 32.612 14.0796 31.8582 12.2597C31.1044 10.4399 29.9995 8.78628 28.6066 7.3934C27.2137 6.00052 25.5601 4.89563 23.7402 4.14181C21.9204 3.38799 19.9698 3 18 3ZM20.5 26H15.5V16H20.5V26ZM18 14C17.4067 14 16.8266 13.8241 16.3333 13.4944C15.8399 13.1648 15.4554 12.6962 15.2284 12.1481C15.0013 11.5999 14.9419 10.9967 15.0576 10.4147C15.1734 9.83279 15.4591 9.29824 15.8787 8.87868C16.2982 8.45912 16.8328 8.1734 17.4147 8.05764C17.9967 7.94189 18.5999 8.0013 19.148 8.22836C19.6962 8.45542 20.1648 8.83994 20.4944 9.33329C20.8241 9.82664 21 10.4067 21 11C21 11.7956 20.6839 12.5587 20.1213 13.1213C19.5587 13.6839 18.7956 14 18 14Z" fill="currentColor"></path></svg>',
+  },
+  {
+    // Steam ESM (sem webpack): captureRuntime abandonava documentos explícitos
+    // (popups) porque só havia fallback do Millennium para a janela do próprio
+    // plugin. O registry ESM do host do Dante é a única fonte nesses realms.
+    name: 'esm explicit-doc millennium fallback',
+    find: 'if(t?.defaultView===i)return!1',
+    replace: 'if(t?.defaultView===i)return this.captureMillenniumFallback(a)',
+  },
+  {
+    name: 'esm taiga host registry guard',
+    find: 'captureMillenniumFallback(t){if(t.document&&!this.ownsPluginRegistry(t.document.defaultView,t.document))return!1;',
+    replace: 'captureMillenniumFallback(t){if(t.document&&!(typeof window<"u"&&window.__TAIGA_MILLENNIUM_API__?.__taigaHost)&&!this.ownsPluginRegistry(t.document.defaultView,t.document))return!1;',
+  },
+  {
+    // React próprio injetado como global pelo server (steam/react*.js): os
+    // documentos de popup não têm SP_REACT próprio, então Xe/Xu/Li aceitam o
+    // par global do contexto compartilhado.
+    name: 'esm react global fallback (Xe)',
+    find: 'if($h(t.SP_REACT))return t.SP_REACT;',
+    replace: 'if($h(t.SP_REACT))return t.SP_REACT;if($h(window.SP_REACT))return window.SP_REACT;',
+  },
+  {
+    name: 'esm renderer global fallback (Xu)',
+    find: 'if(t.SP_REACT===n){for(let o of[t.SP_REACTDOM,t.ReactDOM])if(i(o))return a(o)}',
+    replace: 'if(t.SP_REACT===n||window.SP_REACT===n){for(let o of[t.SP_REACTDOM,t.ReactDOM,window.SP_REACTDOM])if(o&&i(o))return a(o)}',
+  },
+  {
+    name: 'esm ui api global fallback (Li)',
+    find: 'let n=t.SP_REACT===Xe(e)?t.MILLENNIUM_API:null',
+    replace: 'let n=t.SP_REACT===Xe(e)||window.SP_REACT===Xe(e)?t.MILLENNIUM_API||window.MILLENNIUM_API:null',
   },
 ];
 

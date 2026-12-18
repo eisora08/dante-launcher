@@ -9,6 +9,7 @@ interface ClassModuleResult {
 
 interface ClassModuleContext {
 	identity: object | null;
+	builtIdentity: object | null;
 	chunkSource: unknown;
 	nextProbeAt: number;
 	candidates: ClassMap[];
@@ -20,7 +21,7 @@ let documentContexts = new WeakMap<Document, ClassModuleContext>();
 let defaultContext: ClassModuleContext | undefined;
 
 function createContext(): ClassModuleContext {
-	return { identity: null, chunkSource: undefined, nextProbeAt: 0, candidates: [], resolved: new Map() };
+	return { identity: null, builtIdentity: null, chunkSource: undefined, nextProbeAt: 0, candidates: [], resolved: new Map() };
 }
 
 function currentContext(doc?: Document): ClassModuleContext {
@@ -63,6 +64,14 @@ export function resolveSteamClassModule(
 			if (context.identity !== identity || !identity || missingFamily || sourceChanged) {
 				context.identity = identity;
 				context.resolved.clear();
+				// Na Steam ESM quase toda família cai no fallback, então
+				// missingFamily é quase sempre verdade: sem esta guarda os
+				// candidatos eram reconstruídos a cada probe (1 s/documento)
+				// para sempre, mesmo com o registry inalterado.
+				if (context.builtIdentity === identity && !sourceChanged && context.candidates.length > 0) {
+					// candidatos já construídos para esta geração: reutiliza
+				} else {
+				context.builtIdentity = identity;
 				context.candidates = [];
 				for (const entry of steamWebpackRuntime.getAllModules(doc)) {
 					try {
@@ -78,6 +87,7 @@ export function resolveSteamClassModule(
 							}
 						}
 					} catch {}
+				}
 				}
 			}
 		} catch {

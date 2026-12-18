@@ -280,7 +280,7 @@ function windowCreated(context: any): void {
 			return;
 		}
 		if (records.length === 0) return;
-		if (isMainWindow && !isBigPictureSurface()) syncLinkedFirstContent(popupDoc);
+		if (isMainWindow && !isBigPictureSurface() && (popupDoc.getElementById('gdl-skeleton') || popupDoc.getElementById('gdl-main-content-stack'))) syncLinkedFirstContent(popupDoc);
 		if (isMainWindow && isPublicSteamLibraryRoute(popupDoc)) {
 			// Steam may reveal its native links row before updating the route URL.
 			// Retire only stale gdl-* nodes and ignore the rest of this mutation.

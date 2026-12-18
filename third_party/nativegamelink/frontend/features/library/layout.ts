@@ -117,13 +117,13 @@ export function restoreNativeLibraryStyles(doc: Document): void {
 }
 
 const DESKTOP_DETAILS_CLASSES = {
-	Container: '_27RcNu8aXKBpYkHcNNrt-X', ColumnContainer: 'OhSdLYuggDtBcWjYP0j_9',
-	LeftColumn: '_1sZgBDTw5NH-yuVDZK1SUU', RightColumn: '_2aor4XVOYzN1PBSREk0UbO',
-	SeekTarget: 'vzLedtsu3TtTlKLEKzIhH',
+	Container: 'e7kJUePEtDg-', ColumnContainer: 'HXrEg6CEJKI-',
+	LeftColumn: '_55I3oyLe33U-', RightColumn: 'LcjeGTqjtIs-',
+	SeekTarget: 'r-tPXWVPjIQ-',
 };
 const NATIVE_SECTION_CLASSES = {
-	AppDetailsSection: '_2r4TK4BAuU-J4FuF_O7v_5',
-	AppDetailsSectionContainer: '_31ptFGGMZrSQc5BCX1e5lm', RightColumnSection: '_3KfxIwlXEvum7FCD_AM2_t',
+	AppDetailsSection: 'pPDrGEY0Zu4-',
+	AppDetailsSectionContainer: 'EbDIB4Z1fD4-', RightColumnSection: 'zWuReAvfrRg-',
 };
 
 function desktopDetailsClasses(doc: Document): typeof DESKTOP_DETAILS_CLASSES {

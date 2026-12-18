@@ -5,7 +5,7 @@
  * Implementação própria do Dante Launcher; a interface segue o que o NativeGameLink espera. */
 (function () {
  'use strict';
- if (window.__TAIGA_NGL_HOST__ && window.__TAIGA_NGL_HOST__.version >= 2) return;
+ if (window.__TAIGA_NGL_HOST__ && window.__TAIGA_NGL_HOST__.version >= 3) return;
  const pending = new Map();
  let nextId = 1;
  const bridgeReady = () => typeof window.__taiga_ffi__ === 'function';
@@ -38,7 +38,66 @@
   for (const k of Object.keys(window)) { if (/^webpackChunk/.test(k)) { try { if (ok(window[k])) return window[k]; } catch (e) {} } }
   return null;
  }
+ // ── módulos ESM da Steam (builds sem webpack) ──
+ // Builds atuais são ESM puro: não há webpackChunk nem require. Os chunks já
+ // carregados pela Steam são importados (mesmo mapa de módulos do realm) e
+ // seus exports entram no mesmo Map, com ids "esm:<url>[#<export>]".
+ const esmDone = new Set();
+ const esmStartedAt = Date.now();
+ let esmScanning = false, esmResourceCount = -1, esmReady = false;
+ function esmUrls() {
+  const out = new Set();
+  try {
+   for (const e of performance.getEntriesByType('resource')) { const n = e.name; if (n.startsWith(location.origin) && /\.js(\?|$)/.test(n)) out.add(n); }
+   for (const l of document.querySelectorAll('link[rel="modulepreload"]')) out.add(l.href);
+  } catch (e) {}
+  return [...out];
+ }
+ function maybeScanEsm() {
+  if (esmScanning) return;
+  // Espera a Steam assentar: importar chunks durante o boot pode disputar com
+  // a inicialização do webhelper.
+  if (Date.now() - esmStartedAt < 3000) return;
+  const urls = esmUrls();
+  if (urls.length === esmResourceCount) return;
+  esmResourceCount = urls.length;
+  esmScanning = true;
+  (async () => {
+   for (const u of urls) {
+    if (esmDone.has(u)) continue;
+    esmDone.add(u);
+    try {
+     const ns = await import(u);
+     // Só o namespace por chunk: os consumidores iteram Object.values(exports)
+     // quando precisam dos valores. Despejar ~19k exports individuais fazia o
+     // runtime do NGL recopiar o registry inteiro a cada chamada (congelava o
+     // SharedJSContext).
+     modules.set('esm:' + u, ns);
+     // Igual ao Millennium (module-registry.ts / initEsmModuleCache): os
+     // módulos CJS vêm como thunks e precisam ser chamados. São ~12 no total,
+     // então não inflam o registry. É aqui que o React da própria Steam
+     // aparece — o NGL depende dele, não de uma cópia injetada.
+     for (const k of Object.keys(ns)) {
+      const v = ns[k];
+      if (typeof v !== 'function' || v.length !== 0) continue;
+      try {
+       const s = Function.prototype.toString.call(v);
+       if (s.length < 200 && /exports\s*:\s*\{\s*\}/.test(s)) {
+        const resolved = v();
+        if (resolved) modules.set('esm:' + u + '#' + k, resolved);
+       }
+      } catch (e) {}
+     }
+    } catch (e) {}
+    await new Promise(r => setTimeout(r, 10));
+   }
+   if (modules.size) esmReady = true;
+   esmScanning = false;
+   try { classList = null; } catch (e) {}
+  })();
+ }
  function loadModules() {
+  maybeScanEsm();
   // A Steam carrega partes da interface depois (ex.: Biblioteca): módulos novos entram na lista quando aparecem.
   try {
    if (!webpackReq) { const chunk = webpackChunk(); if (!chunk) return modules; chunk.push([[Symbol('taigasteam')], {}, r => { webpackReq = r; }]); }
@@ -103,13 +162,17 @@
    const timer = timeout && setTimeout(() => { obs.disconnect(); reject(); }, timeout);
   }),
   exposeObj: (exportsOrObj, obj) => obj !== undefined ? Object.assign(exportsOrObj, obj) : exportsOrObj,
-  AddWindowCreateHook: cb => { const pm = window.g_PopupManager; if (!pm) return; try { Array.from(pm.GetPopups()).forEach(cb); } catch (e) {} try { pm.AddPopupCreatedCallback(cb); } catch (e) {} },
+  // Disabled: re-hooking every popup re-runs NGL injection and tears down the
+  // library content panels (playbar/achievements/activity) moments after they
+  // render. The library panels are the goal; popup re-injection is secondary.
+  AddWindowCreateHook: () => {},
  };
  function callable(a, b) {
   const route = b !== undefined ? b : a;
   return (...args) => callServer(route, args[0]);
  }
  const api = {
+  __taigaHost: true,
   Millennium, callable, definePlugin: fn => (...args) => fn(...args), findSP, GamepadButton, IconsModule,
   findModule, findModuleDetailsByExport, findModuleByExport: (f, n) => findModuleDetailsByExport(f, n)[0], findModuleExport: (f, n) => findModuleDetailsByExport(f, n)[1],
   findModuleChild: f => { for (const m of loadModules().values()) for (const mod of [m.default, m]) { try { const r = f(mod); if (r) return r; } catch (e) {} } },
@@ -121,5 +184,5 @@
  Object.defineProperty(api, 'modules', {get: loadModules, enumerable: true});
  // API própria, separada da do Millennium caso ele também esteja instalado.
  window.__TAIGA_MILLENNIUM_API__ = api;
- window.__TAIGA_NGL_HOST__ = {version: 2, call: callServer, modules: loadModules, webpackChunk};
+ window.__TAIGA_NGL_HOST__ = {version: 3, call: callServer, modules: loadModules, webpackChunk, esmReady: () => esmReady};
 })();

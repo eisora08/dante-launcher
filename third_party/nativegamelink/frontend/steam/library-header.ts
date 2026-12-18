@@ -4,12 +4,12 @@ import { elementsWithCssModuleClass, hasCssModuleClass } from './native-dom';
 
 // Steam Desktop's current AppDetails/header modules. Keep these fallbacks for
 // the early route commit, before its webpack CSS exports become available.
-const HEADER_FALLBACK: CssClasses = { Header: '_2gZXhRmKUk68pA28-5ZmGQ', HeaderLoaded: 'tXlLvuTxOVL1w3aVPX4bm' };
+const HEADER_FALLBACK: CssClasses = { Header: 'tBc3IiNaaho-', HeaderLoaded: 'OyGUXCyow0Y-' };
 const HERO_FALLBACK: CssClasses = {
-	TopCapsule: 'NZMJ6g2iVnFsOOp-lDmIP',
-	HeaderBackgroundImage: '_1IX7FPSY9Jb82KhBVBSkZa',
-	TitleLogo: '_3NBxSLAZLbbbnul8KfDFjw',
-	ImgContainer: 'QlR9EFwTdUNm_J5vx54_Z',
+	TopCapsule: 'i9KcRmbfbvg-',
+	HeaderBackgroundImage: 'rzNYjeGJ-u8-',
+	TitleLogo: 'MDlRNe2WCnA-',
+	ImgContainer: '_1SO3fzpXZMg-',
 };
 const DESCRIPTIVE_SURFACES = '[class*="AppDetailsHeader"], [class*="appdetailsheader"], [class*="HeaderContainer"], [class*="TopCapsule"], [class*="HeroContainer"], [class*="HeroAndLogo"], [class*="PlayBar"], [class*="playbar"], [class*="PlayButton"], [class*="playButton"], [class*="GameStatsSection"]';
 let headerClasses = HEADER_FALLBACK, heroClasses = HERO_FALLBACK, nextResolveAt = 0;

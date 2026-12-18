@@ -6,8 +6,8 @@ import { routedSteamAppId } from './native-route';
 const STYLE_ID = 'gdl-early-linked-notice-style';
 const ROUTE_ATTRIBUTE = 'data-gdl-linked-route';
 const FALLBACK = {
-	Container: '_2jPMy2QZr8bWi6yrk5ZzHA',
-	Shortcut: '_2K2bYzcKrhqLqDp0Jy6Ksz',
+	Container: '_1Xf7shL-iHY-',
+	Shortcut: 'LiA21oInTVQ-',
 	Body: '_1TGl52GwsFQg3CXUYvThP-',
 };
 

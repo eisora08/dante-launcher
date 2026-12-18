@@ -1276,8 +1276,9 @@ export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,l
  // O pacote do NativeGameLink usa o React da Steam (window.SP_REACT) logo ao carregar. Logo depois de a Steam abrir, o
  // contexto principal já existe mas o React ainda não: carregar nessa hora quebrava o pacote e a página nunca aparecia.
  // Como o Millennium, espera webpack, React, janelas e lojas da Steam ficarem prontos antes de carregar o plugin.
+ // React se toma de los módulos ESM propios de Steam (ver steam/ngl-host.js), nunca una copia inyectada.
  function nglLoader(bundle,boot){return `;(function(){'use strict';
- if(window.__TAIGA_NGL_LOADER__===2)return;window.__TAIGA_NGL_LOADER__=2;
+ if(window.__TAIGA_NGL_LOADER__===3)return;window.__TAIGA_NGL_LOADER__=3;
  var log=function(m){try{if(typeof window.__taiga_ffi__==='function')window.__taiga_ffi__(JSON.stringify({id:0,method:'fe_log',args:{msg:String(m).slice(0,4000)}}));}catch(e){}};
  // Peças da Steam que o plugin precisa. Versões novas da Steam nem sempre deixam o React (SP_REACT/SP_REACTDOM) como
  // variável global: como o Decky e o Millennium, ele é procurado nos módulos webpack da própria Steam.
@@ -1286,12 +1287,12 @@ export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,l
  var api=function(){return window.__TAIGA_MILLENNIUM_API__;};
  var host=function(){return window.__TAIGA_NGL_HOST__;};
  var fill=function(){
-  if(!host()||!host().webpackChunk||!host().webpackChunk())return;
+  if(!host())return;
   try{if(!isReact(window.SP_REACT)){var R=api().findModule(isReact);if(R)window.SP_REACT=R;}}catch(e){}
-  try{if(!isDom(window.SP_REACTDOM)){var D=api().findModule(isDom);if(D){var C=null;try{C=api().findModule(function(m){return m&&m!==D&&typeof m.createRoot==='function'&&typeof m.hydrateRoot==='function';});}catch(e){}window.SP_REACTDOM=C&&typeof D.createRoot!=='function'?Object.assign({},D,{createRoot:C.createRoot,hydrateRoot:C.hydrateRoot}):D;}}}catch(e){}
+  try{if(!isDom(window.SP_REACTDOM)){var D=api().findModule(isDom);if(D){var C=null;try{C=api().findModule(function(m){return m&&m!==D&&typeof m.createRoot==='function';});}catch(e){}window.SP_REACTDOM=C&&typeof D.createRoot!=='function'?Object.assign({},D,{createRoot:C.createRoot,hydrateRoot:C.hydrateRoot}):D;}}}catch(e){}
  };
- var missing=function(optional){var m=[];if(!(host()&&host().webpackChunk&&host().webpackChunk()))m.push('webpack');if(!isReact(window.SP_REACT))m.push('SP_REACT');if(!window.g_PopupManager)m.push('g_PopupManager');if(!window.SteamClient)m.push('SteamClient');
-  if(optional){if(!isDom(window.SP_REACTDOM))m.push('SP_REACTDOM');if(!(window.appStore||window.AppStore||window.SteamUIStore))m.push('appStore');}return m;};
+ var missing=function(optional){var m=[];if(!window.g_PopupManager)m.push('g_PopupManager');if(!window.SteamClient)m.push('SteamClient');
+  if(optional){if(!isReact(window.SP_REACT))m.push('SP_REACT');if(!isDom(window.SP_REACTDOM))m.push('SP_REACTDOM');if(!(window.appStore||window.AppStore||window.SteamUIStore))m.push('appStore');}return m;};
  var ready=function(){fill();window.__TAIGA_NGL_MISSING__=missing(true);if(missing(false).length)return false;
   // Peças opcionais (o próprio NativeGameLink também as procura): espera até 20 s por elas e depois segue.
   return !window.__TAIGA_NGL_MISSING__.length||Date.now()-start>20000;};

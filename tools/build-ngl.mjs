@@ -6,8 +6,10 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const req=createRequire(import.meta.url);
 let esbuild;for(const p of [process.env.ESBUILD_PATH,'esbuild','/opt/npm-tools/node_modules/esbuild'].filter(Boolean)){try{esbuild=req(p);break;}catch{}}
 if(!esbuild)throw Error('esbuild não encontrado (defina ESBUILD_PATH).');
-const globals={react:'window.SP_REACT','react-dom':'window.SP_REACTDOM','@steambrew/client':'window.__TAIGA_MILLENNIUM_API__'};
-const globalsPlugin={name:'globals',setup(b){b.onResolve({filter:/^(react|react-dom|@steambrew\/client)$/},a=>({path:a.path,namespace:'g'}));b.onLoad({filter:/.*/,namespace:'g'},a=>({contents:`module.exports=${globals[a.path]};`,loader:'js'}));}};
+// React/ReactDOM vão no pacote (a Steam nova é ESM e não expõe SP_REACT/SP_REACTDOM globais;
+// os módulos webpack-removidos não existem mais). Só @steambrew/client segue externo, via host.
+const globals={'@steambrew/client':'window.__TAIGA_MILLENNIUM_API__'};
+const globalsPlugin={name:'globals',setup(b){b.onResolve({filter:/^@steambrew\/client$/},a=>({path:a.path,namespace:'g'}));b.onLoad({filter:/.*/,namespace:'g'},a=>({contents:`module.exports=${globals[a.path]};`,loader:'js'}));}};
 const prod=!process.argv.includes('--dev');
 const out=path.join(root,'resources/app/steam/ngl.bundle.js');
 const result=await esbuild.build({entryPoints:[path.join(root,'third_party/nativegamelink/frontend/index.tsx')],bundle:true,format:'iife',globalName:'__TAIGA_NGL_MODULE__',platform:'browser',target:'chrome110',jsx:'transform',jsxFactory:'React.createElement',jsxFragment:'React.Fragment',minify:prod,legalComments:'none',charset:'utf8',plugins:[globalsPlugin],write:false,logLevel:'warning',define:{'process.env.NODE_ENV':'"production"'}});

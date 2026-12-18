@@ -29,24 +29,24 @@ export interface NativeAppDetailsClasses {
 type NativeClassFamily = keyof NativeAppDetailsClasses;
 
 const signatures: Record<NativeClassFamily, readonly string[]> = {
-	Section: ['AppDetailsSection', 'AppDetailsSectionContainer', 'RightColumnSection', 'Body', 'Highlight'],
-	SectionHeader: ['SectionHeader', 'PadLeft', 'Label', 'LabelText'],
-	Activity: ['ActivityFeedContainer', 'InnerContainer', 'NoActivity', 'EndofFeed', 'EndRule'],
-	ActivityEvent: ['Event', 'PartnerEvent', 'PartnerEventMediumImage_Container', 'PartnerEventTextOnly_Container', 'PartnerEventType'],
-	Achievement: ['AchievementCarouselItem', 'CarouselIcon', 'AchivementCarouselItemDetails', 'BasicAppDetailsAchievementsSectionBody'],
-	Community: ['CommunityContentContainer', 'AppOverviewRow', 'CommunityItem', 'PreviewContainer', 'ChildItem'],
-	TradingCard: ['TradingCardCarouselItem', 'CardWrapper', 'Card', 'CardImage', 'Title', 'EmptyCircle'],
-	GameInfo: ['Container', 'InnerContainer', 'SectionContainer', 'FeaturesList', 'Description', 'GameDescription', 'Stats', 'AssociationList', 'Release', 'Portrait', 'BoxArt'],
-	GameInfoFrame: ['AppGameInfoContainer', 'GameInfoShadow', 'Glassy', 'SuppressTransition'],
-	Friends: ['FriendsSection', 'FriendsContainer', 'GamepadFriendSectionItem', 'AvatarAndLabel'],
-	Media: ['ScreenshotsSection', 'Screenshots', 'Thumbnail', 'NoRecent'],
+	Section: ['pPDrGEY0Zu4-', 'EbDIB4Z1fD4-', 'zWuReAvfrRg-', 'Body', 'Highlight'],
+	SectionHeader: ['dAbleiHmMlo-', 'PadLeft', 'Label', 'LabelText'],
+	Activity: ['zt9a8XZk-Pw-', '-Dy3OOBrTUo-', 'htWNfomNmC8-', 'EndofFeed', 'EndRule'],
+	ActivityEvent: ['Event', 'mODD0iSWLEQ-', 'PartnerEventMediumImage_Container', 'AD0M8ncMUIw-', 'A7rEq-tpG-s-'],
+	Achievement: ['lmIWrepvPEk-', 'ILLA4DXJCjk-', 'tzYgvkkhCME-', 'BasicAppDetailsAchievementsSectionBody'],
+	Community: ['kd02BYd1OWw-', 'S-dhVmiJMOA-', 'gBdJVA30Ado-', 'lOSmd9wxJfg-', 'ChildItem'],
+	TradingCard: ['U19RDRfPCgk-', '-Eg4Kk-lyFI-', 'Card', 'CardImage', 'Title', 'bCvRBO8JSLE-'],
+	GameInfo: ['Container', '-Dy3OOBrTUo-', 'hl0d3nd8kys-', 'rwAR5Wjn4Ho-', 'bx7i3QFcHWk-', 'xftA50eui60-', 'Stats', 'ZAmWxH6K-8w-', 'Release', 'Portrait', 'BoxArt'],
+	GameInfoFrame: ['_4kRDxEI2EMY-', 'bj4N-kC5Y8E-', 'Glassy', 'nFKwFhN8yDg-'],
+	Friends: ['FriendsSection', 'WQSNLMBAcS4-', '_5cERSY9Z42U-', 'E6PH4y7-F5w-'],
+	Media: ['C7Z0ls42HrA-', '_0aqDBuJsqt4-', 'Thumbnail', 'NoRecent'],
 	Feature: ['Container', 'Icon', 'ExtraMargin', 'Label'],
-	Links: ['LinksSection', 'LinksSectionBody', 'Links', 'Anchor', 'Link', 'Text'],
-	Review: ['ReviewMetadata', 'ReviewDescription', 'ReviewPresentGroup', 'ButtonsGroup'],
-	Notes: ['NoteLink', 'Untitled', 'ViewAllLink'],
-	QuickLinks: ['GameInfoQuickLinks', 'GameInfoCollections', 'AppDetailsContent', 'GameInfoContainer'],
-	FocusRing: ['FocusRingRoot', 'FocusRing', 'blinker', 'growOutline', 'fadeOutline', 'flash'],
-	PostTextEntry: ['PostTextEntry', 'PostTextEntryArea', 'Controls', 'PostButton'],
+	Links: ['dK5e9X-GnA8-', 'vUFJxjNDCIM-', 'Links', 'Anchor', 'Link', 'Text'],
+	Review: ['cbeveVxa3i0-', '_4hclIgXs-18-', 'tcJQlLeW4r4-', 'qsj2LB8fnYo-'],
+	Notes: ['NoteLink', 'Untitled', '_5peTJrMiu7Y-'],
+	QuickLinks: ['xc0Can-I23Y-', '-NafhA2h6Fc-', '_1Kd8Fj2p4IA-', '_072Cjg6r-Qw-'],
+	FocusRing: ['_-5HDHEcJvzI-', 'FocusRing', 'blinker', 'Q-xCl052CVg-', 'IDn1jhAgIEw-', 'flash'],
+	PostTextEntry: ['Mxxx6HdqW6Q-', '_3hcvNUmPUSU-', 'Controls', '_4zOfrIgara8-'],
 };
 
 interface NativeClassState {
@@ -132,12 +132,12 @@ export function resolveNativeAppDetailsClasses(doc?: Document): NativeAppDetails
 	const cache = realm?.state.cache || new Map<NativeClassFamily, NativeClassModule | null>();
 	return {
 		Section: cache.get('Section') || null,
-		SectionHeader: cache.get('SectionHeader') || null,
+		SectionHeader: cache.get('dAbleiHmMlo-') || null,
 		Activity: cache.get('Activity') || null,
 		ActivityEvent: cache.get('ActivityEvent') || null,
 		Achievement: cache.get('Achievement') || null,
 		Community: cache.get('Community') || null,
-		TradingCard: cache.get('TradingCard') || null,
+		TradingCard: cache.get('lqgc9H7veXM-') || null,
 		GameInfo: cache.get('GameInfo') || null,
 		GameInfoFrame: cache.get('GameInfoFrame') || null,
 		Friends: cache.get('Friends') || null,
@@ -147,7 +147,7 @@ export function resolveNativeAppDetailsClasses(doc?: Document): NativeAppDetails
 		Review: cache.get('Review') || null,
 		Notes: cache.get('Notes') || null,
 		QuickLinks: cache.get('QuickLinks') || null,
-		PostTextEntry: cache.get('PostTextEntry') || null,
+		PostTextEntry: cache.get('Mxxx6HdqW6Q-') || null,
 		FocusRing: cache.get('FocusRing') || null,
 	};
 }
@@ -160,12 +160,12 @@ export const FALLBACK_FOCUS_RING_CLASSES: Readonly<{
 	fadeOutline: string;
 	blinker: string;
 }> = {
-	FocusRingRoot: '_3FIjYetykQsFYR08l1v7Ls',
-	FocusRing: '_1wPplsegQqCoe06wXPhzKT',
-	flash: '_1RqM3Kl3-lPbdsdw6xcEm9',
-	growOutline: '_2o99ScTho-Rc-AQV-VR68h',
-	fadeOutline: 'zn08hWW7ylBIurz-os7CM',
-	blinker: '_1aef_iRVYLxUpMGfUnxIdh',
+	FocusRingRoot: '_-5HDHEcJvzI-',
+	FocusRing: 'bXqaBMkoZYQ-',
+	flash: 'F4iMazsk4Ow-',
+	growOutline: 'Q-xCl052CVg-',
+	fadeOutline: 'IDn1jhAgIEw-',
+	blinker: 'TVMTQqTl2sY-',
 };
 
 /** Steam's AppDetails carousel is not the public Millennium Carousel. */
