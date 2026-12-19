@@ -603,7 +603,7 @@
     const m = location.pathname.match(/\/achievements\/(\d+)/), appid = m ? m[1] : '';
     STATE.achFallback = (d.games || []).filter(g => g.steamAppId).map(g => String(g.steamAppId));
     const g = (d.games || []).find(x => [x.appId, x.steamAppId, x.shortcutAppId].filter(Boolean).some(v => String(v) === appid));
-    if (g) await showAchievements(g.uuid, true); else closeAchievements();
+    closeAchievements(); // steam-store-helper owns the achievements page (header + list)
    }
    // O número de jogos da portada também é da extensão (um único dono por superfície).
    if (r === 'games') {
