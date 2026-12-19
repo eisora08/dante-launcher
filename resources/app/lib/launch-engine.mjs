@@ -15,7 +15,7 @@ export function splitArguments(text){
 }
 // Registro das aberturas (pasta logs): o que foi aberto, como e quanto tempo ficou aberto, para achar a causa
 // quando um jogo "abre e fecha" pela Steam.
-export function launchLog(dir,line){try{const f=path.join(dir,'logs','launch.log');fs.mkdirSync(path.dirname(f),{recursive:true});try{if(fs.statSync(f).size>512*1024)fs.renameSync(f,f+'.old');}catch{}fs.appendFileSync(f,new Date().toISOString()+' '+line+'\n');}catch{}}
+export function launchLog(dir,line){try{if(fs.existsSync(path.join(process.env.LOCALAPPDATA||'','LumaForge','runtime','logs.off')))return;const f=path.join(dir,'logs','launch.log');fs.mkdirSync(path.dirname(f),{recursive:true});try{if(fs.statSync(f).size>512*1024)fs.renameSync(f,f+'.old');}catch{}fs.appendFileSync(f,new Date().toISOString()+' '+line+'\n');}catch{}}
 // Abre pelo Windows (ShellExecute), como um clique duplo: funciona quando o Windows nega a abertura direta
 // (EPERM/EACCES: programa que pede administrador, antitrapaça que só aceita ser aberto pelo Explorer, etc.).
 export async function shellStart(exe,args,cwd){

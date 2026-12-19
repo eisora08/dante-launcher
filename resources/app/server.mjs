@@ -549,7 +549,7 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
  // NativeGameLink for Steam (MIT) rodando dentro da Steam com o backend do Dante Launcher.
  const nglLog=[];const nglLogFile=path.join(dataDir,'logs','steam-integracao.log');const nglNote=m=>{const line=new Date().toISOString()+' '+m;nglLog.push(line);if(nglLog.length>400)nglLog.splice(0,nglLog.length-400);if(process.env.TAIGA_DEBUG)console.log('[ngl]',m);
   // Registro em arquivo (sobrevive ao fechamento do programa): é o que mostra por que a página não apareceu.
-  try{fs.mkdirSync(path.dirname(nglLogFile),{recursive:true});try{if(fs.statSync(nglLogFile).size>1048576)fs.renameSync(nglLogFile,nglLogFile+'.1');}catch{}fs.appendFileSync(nglLogFile,line+'\n');}catch{}};
+  try{if(fs.existsSync(path.join(process.env.LOCALAPPDATA||'','LumaForge','runtime','logs.off')))return;fs.mkdirSync(path.dirname(nglLogFile),{recursive:true});try{if(fs.statSync(nglLogFile).size>1048576)fs.renameSync(nglLogFile,nglLogFile+'.1');}catch{}fs.appendFileSync(nglLogFile,line+'\n');}catch{}};
  const artUrl=name=>name&&/^[a-f0-9]+\.(png|jpg|ico)$/.test(String(name))?`http://127.0.0.1:${port}/art/${name}`:'';
  const shortcutGame=id=>{const n=Number(id)>>>0;return n?db.games.find(g=>!g.demo&&!g.hidden&&(Number(g.bindings?.[config.account])>>>0)===n)||null:null;};
  // Build Recomp instalada que corresponde a um jogo (mesmo exe ou mesma pasta).
