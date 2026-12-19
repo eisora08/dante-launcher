@@ -1496,6 +1496,7 @@
   "dante.plugins.feature.sidebar": "Sidebar and downloads",
   "dante.plugins.feature.manageMenu": "Manage menu",
   "dante.plugins.feature.sizeOnDisk": "Size on disk",
+  "dante.plugins.feature.hltb": "How Long To Beat",
   "dante.plugins.feature.recompTab": "Recomp tab",
   "dante.plugins.feature.profileGames": "Profile games",
   "dante.plugins.feature.profileAchievements": "Profile achievements",
