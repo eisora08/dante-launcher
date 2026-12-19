@@ -103,14 +103,16 @@ function __taigaRecompSection(doc,ctx){
    }
    feed.insertBefore(frag,feed.firstChild);
   };
+  var idle=function(fn){if(typeof requestIdleCallback==="function")return requestIdleCallback(fn,{timeout:600});return setTimeout(fn,0);};
+  var paintSoon=function(data){idle(function(){paint(data);});};
   var hit=cache[ctx.shortcutAppId];
-  if(hit&&Date.now()-hit.at<300000){paint(hit.data);return;}
+  if(hit&&Date.now()-hit.at<300000){paintSoon(hit.data);return;}
   (0,ve.callable)("dante_recomp_releases")({shortcut_app_id:ctx.shortcutAppId}).then(function(res){
    var data=null;
    try{data=JSON.parse(res||"{}");}catch(_){return;}
    if(!data||!data.releases||!data.releases.length)return;
    cache[ctx.shortcutAppId]={at:Date.now(),data:data};
-   paint(data);
+   paintSoon(data);
   }).catch(function(){});
  }catch(_){}
 }
@@ -246,6 +248,36 @@ const PATCHES = [
     name: 'progress rebuild step',
     find: 'N=[n.state,n.phase,Math.round(p*10),n.store,n.error,n.errorCode,n.sizeBytes||0,Ht()].join("|")',
     replace: 'N=[n.state,n.phase,Math.round(p),n.store,n.error,n.errorCode,n.sizeBytes||0,Ht()].join("|")',
+  },
+  {
+    // Community activity scraping for a Non-Steam shortcut can only fail (no
+    // steamcommunity.com/app/<id> page exists). Skip it entirely when a
+    // shortcutAppId is present, leaving the local backend activity path intact.
+    name: 'skip community scrape for shortcuts',
+    find: 'async function B8(e,t){try{let n=R8(),i=await N2(e,n);',
+    replace: 'async function B8(e,t){try{if(on().getCurrentInjectedShortcutAppId())return[];let n=R8(),i=await N2(e,n);',
+  },
+  {
+    // With no activity to show, the bundle retried the whole loader every 5 s
+    // for the selected game, re-running the failed fetches forever. Use the
+    // 5-minute cooldown instead (j_ default) - the local bridge still pushes
+    // fresh activity when it exists.
+    name: 'activity empty retry throttle',
+    find: 'O_(t,5e3),k("Activity: no renderable events for "+t)',
+    replace: 'O_(t),k("Activity: no renderable events for "+t)',
+  },
+  {
+    // Linked-achievements refresh polled every 5 s and re-ran on every DOM
+    // mutation (180 ms debounce), competing with Steam's React render right
+    // after a game click. Both are background refreshes: slow them down.
+    name: 'achievements refresh poll throttle',
+    find: 'l.timer===null&&(l.timer=window.setInterval(()=>{m()},5e3)),m()',
+    replace: 'l.timer===null&&(l.timer=window.setInterval(()=>{m()},15e3)),m()',
+  },
+  {
+    name: 'achievements refresh debounce',
+    find: 'l.syncTimer=window.setTimeout(()=>{l.syncTimer=null,g()},180)',
+    replace: 'l.syncTimer=window.setTimeout(()=>{l.syncTimer=null,g()},600)',
   },
   {
     // size-on-disk (steam-store-helper) writes its own stat in the same
