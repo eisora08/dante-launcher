@@ -2111,6 +2111,50 @@
     return row;
   }
 
+  // One switch per feature declared by the plugin manifest. Saves immediately
+  // and keeps the panel open (no list repaint) so several can be flipped.
+  function featureRow(plugin, feature) {
+    var wrap = el('div', 'dp-feature');
+    var text = el('div', 'dp-feature-text');
+    text.appendChild(el('span', 'dp-feature-label',
+      t('dante.plugins.feature.' + feature.id, feature.label || feature.id)));
+    if (feature.description) text.appendChild(el('small', 'dp-feature-desc', feature.description));
+    wrap.appendChild(text);
+
+    var sw = el('label', 'dp-switch');
+    var input = el('input');
+    input.type = 'checkbox';
+    input.checked = feature.enabled !== false;
+    var track = el('span', 'dp-switch-track');
+    sw.appendChild(input);
+    sw.appendChild(track);
+    wrap.appendChild(sw);
+
+    var note = el('small', 'dp-feature-note');
+    note.hidden = true;
+    wrap.appendChild(note);
+
+    input.addEventListener('change', function () {
+      var wanted = input.checked;
+      input.disabled = true;
+      note.hidden = true;
+      api('dante-plugins/feature', { id: plugin.id, feature: feature.id, enabled: wanted }).then(function (data) {
+        input.disabled = false;
+        feature.enabled = wanted;
+        var index = pluginsState.list.findIndex(function (p) { return p.id === plugin.id; });
+        if (index >= 0 && data.plugin) pluginsState.list[index] = data.plugin;
+        note.textContent = t('dante.plugins.featureSaved', 'Saved. Applies on the next Steam start or page reload.');
+        note.hidden = false;
+      }).catch(function (err) {
+        input.disabled = false;
+        input.checked = !wanted;
+        note.textContent = err.message;
+        note.hidden = false;
+      });
+    });
+    return wrap;
+  }
+
   function pluginRow(plugin, actions) {
     var key = 'plugin:' + plugin.id;
     var busy = actions.busy(key);
@@ -2135,6 +2179,15 @@
     if (plugin.targetUrl) meta.appendChild(el('span', 'dp-tag muted', plugin.targetUrl));
     if (plugin.permissions.length) meta.appendChild(el('span', 'dp-tag muted', plugin.permissions.join(', ')));
     if (meta.children.length) main.appendChild(meta);
+
+    var features = Array.isArray(plugin.features) ? plugin.features : [];
+    var featurePanel = null;
+    if (features.length) {
+      featurePanel = el('div', 'dp-features');
+      featurePanel.hidden = true;
+      features.forEach(function (feature) { featurePanel.appendChild(featureRow(plugin, feature)); });
+      main.appendChild(featurePanel);
+    }
 
     row.appendChild(main);
 
@@ -2169,6 +2222,12 @@
     }
 
     if (!plugin.broken) {
+      if (featurePanel) {
+        var cfgBtn = btn(t('dante.plugins.config', 'Config'));
+        cfgBtn.title = t('dante.plugins.configTitle', 'Enable or disable individual features of this plugin.');
+        cfgBtn.addEventListener('click', function () { featurePanel.hidden = !featurePanel.hidden; });
+        side.appendChild(cfgBtn);
+      }
       var switchWrap = el('label', 'dp-switch');
       var input = el('input');
       input.type = 'checkbox';

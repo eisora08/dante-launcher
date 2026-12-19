@@ -1356,6 +1356,11 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
      if(typeof body.id!=='string'||!body.id)throw Error('Plugin inválido.');
      return send({plugin:plugins.setEnabled(body.id,body.enabled!==false)});
     }
+    if(route==='/api/dante-plugins/feature'){
+     if(typeof body.id!=='string'||!body.id)throw Error('Plugin inválido.');
+     if(typeof body.feature!=='string'||!body.feature)throw Error('Feature inválida.');
+     return send({plugin:plugins.setFeature(body.id,body.feature,body.enabled!==false)});
+    }
     if(route==='/api/dante-plugins/install'){
      if(typeof body.id!=='string'||!body.id)throw Error('Plugin inválido.');
      return send(await plugins.install(body.id));

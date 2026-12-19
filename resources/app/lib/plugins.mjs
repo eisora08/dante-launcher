@@ -92,6 +92,17 @@ function describe(dir) {
     };
   }
   const config = readJson(path.join(dir, 'extension-config.json')) || {};
+  const featureValues = config.features && typeof config.features === 'object' ? config.features : {};
+  const features = Array.isArray(manifest.features)
+    ? manifest.features
+      .filter((f) => f && typeof f.id === 'string' && f.id)
+      .map((f) => ({
+        id: f.id,
+        label: f.label || f.id,
+        description: f.description || '',
+        enabled: featureValues[f.id] !== false && f.default !== false,
+      }))
+    : [];
   const activation = manifest.activation || {};
   const injectScript = activation.injectScript || 'inject.js';
   const hasInject = fs.existsSync(path.join(dir, injectScript));
@@ -119,6 +130,7 @@ function describe(dir) {
     targetUrl: activation.targetUrl || '',
     runtimeTargetUrl: activation.runtimeTargetUrl || '',
     permissions: Array.isArray(manifest.permissions) ? manifest.permissions.map((p) => p.id).filter(Boolean) : [],
+    features,
     modified: stat ? stat.mtime.toISOString() : '',
     installed: true,
     broken: false,
@@ -142,6 +154,7 @@ function placeholder(known) {
     permissions: [],
     targetUrl: '',
     modified: '',
+    features: [],
   };
 }
 
@@ -192,26 +205,48 @@ export function createPlugins({ log = () => {} } = {}) {
     return out.sort((a, b) => String(a.name).localeCompare(String(b.name)));
   }
 
-  function setEnabled(id, enabled) {
+  function findDir(id) {
     const dir = root();
     if (!fs.existsSync(dir)) throw new Error('Pasta de plugins não encontrada.');
-    let target = null;
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const full = path.join(dir, entry.name);
       const manifest = readJson(path.join(full, 'manifest.json'));
       if (manifest && !manifest.__error && String(manifest.id || entry.name) === String(id)) {
-        target = full;
-        break;
+        return full;
       }
     }
-    if (!target) throw new Error('Plugin não encontrado.');
+    throw new Error('Plugin não encontrado.');
+  }
+
+  function setEnabled(id, enabled) {
+    const target = findDir(id);
     const configPath = path.join(target, 'extension-config.json');
     const current = readJson(configPath) || {};
     if (current.__error) throw new Error('extension-config.json inválido: ' + current.__error);
     current.enabled = !!enabled;
     save(configPath, current);
     log('plugin ' + id + ' -> ' + (enabled ? 'ligado' : 'desligado'));
+    return describe(target);
+  }
+
+  // Per-feature switch: writes `features.<featureId>` in extension-config.json.
+  // Only ids declared in the plugin manifest are accepted.
+  function setFeature(id, featureId, enabled) {
+    const target = findDir(id);
+    const manifest = readJson(path.join(target, 'manifest.json'));
+    if (!manifest || manifest.__error) throw new Error('manifest.json inválido: ' + (manifest?.__error || 'ausente'));
+    const known = Array.isArray(manifest.features)
+      ? manifest.features.some((f) => f && String(f.id) === String(featureId))
+      : false;
+    if (!known) throw new Error('Feature desconhecida: ' + featureId);
+    const configPath = path.join(target, 'extension-config.json');
+    const current = readJson(configPath) || {};
+    if (current.__error) throw new Error('extension-config.json inválido: ' + current.__error);
+    if (!current.features || typeof current.features !== 'object') current.features = {};
+    current.features[featureId] = !!enabled;
+    save(configPath, current);
+    log('plugin ' + id + ' feature ' + featureId + ' -> ' + (enabled ? 'ligada' : 'desligada'));
     return describe(target);
   }
 
@@ -240,8 +275,27 @@ export function createPlugins({ log = () => {} } = {}) {
       if (!base) throw new Error('O arquivo não contém manifest.json.');
 
       fs.mkdirSync(dir, { recursive: true });
+      // Keep the user's switches across updates: the release zip replaces the
+      // whole folder, but extension-config.json holds enabled + features.
+      const configPath = path.join(target, 'extension-config.json');
+      const preserved = fs.existsSync(configPath) ? fs.readFileSync(configPath, 'utf8') : null;
       if (fs.existsSync(target)) fs.rmSync(target, { recursive: true, force: true });
       copyDir(base, target);
+
+      if (preserved) {
+        const nextPath = path.join(target, 'extension-config.json');
+        try {
+          const prev = JSON.parse(preserved) || {};
+          const next = fs.existsSync(nextPath) ? JSON.parse(fs.readFileSync(nextPath, 'utf8')) || {} : {};
+          if (prev.enabled !== undefined) next.enabled = prev.enabled;
+          if (prev.features && typeof prev.features === 'object') {
+            next.features = { ...(next.features || {}), ...prev.features };
+          }
+          fs.writeFileSync(nextPath, JSON.stringify(next, null, 2));
+        } catch {
+          fs.writeFileSync(nextPath, preserved);
+        }
+      }
 
       if (!fs.existsSync(path.join(target, 'manifest.json'))) {
         throw new Error('Instalação incompleta: manifest.json ausente.');
@@ -266,5 +320,5 @@ export function createPlugins({ log = () => {} } = {}) {
     return { ok: true, message: known.name + ' removed.' };
   }
 
-  return { dir: root, list, setEnabled, install, uninstall };
+  return { dir: root, list, setEnabled, setFeature, install, uninstall };
 }

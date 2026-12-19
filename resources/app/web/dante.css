@@ -96,6 +96,17 @@
 .dp-plugin-version { font-size: .72rem; color: var(--muted); }
 .dp-plugin-desc { margin-top: 4px; font-size: .8rem; line-height: 1.5; color: var(--muted); }
 .dp-plugin-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* Per-feature switches (extension-config.json -> features) */
+.dp-features {
+  display: flex; flex-direction: column; gap: 8px;
+  margin-top: 10px; padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+.dp-feature { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dp-feature-text { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 2px; }
+.dp-feature-label { font-size: .78rem; font-weight: 600; color: var(--text); }
+.dp-feature-desc { font-size: .72rem; color: var(--muted); }
+.dp-feature-note { flex-basis: 100%; font-size: .7rem; color: var(--muted); }
 .dp-components-head { margin-top: 10px; }
 .dp-components-head .dp-section-title { margin: 0 0 4px; }
 .dp-tools { margin-top: 4px; }
