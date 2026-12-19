@@ -348,7 +348,19 @@ export function createNglBackend(host) {
  function collapse(list) { const two = Date.now() / 1000 - 14 * 86400; let zero = list.find(s => s.started_at === 0), latest = list.reduce((a, s) => !a || s.ended_at > a.ended_at ? s : a, null); const stale = list.filter(s => s.ended_at < two && s !== latest && s !== zero); if (!zero && stale.length) { zero = {started_at: 0, ended_at: 0}; list.unshift(zero); } for (const s of stale) { zero.ended_at += Math.max(0, s.ended_at - s.started_at); list.splice(list.indexOf(s), 1); } }
  function playtimeFor(req) {
   const id = ptKey(req), g = id ? host.shortcutGame(Number(id)) : null, now = Math.floor(Date.now() / 1000), two = now - 14 * 86400;
-  if (g) { const p = host.playtime(g) || {}, offset = Number(loadPt().offsets[id] || 0), total = Math.max(0, Number(p.seconds || 0) + offset), last = p.lastPlayed ? dateSeconds(p.lastPlayed) : 0, recent = last && last > two ? Math.min(total, Number(p.recentSeconds ?? p.seconds ?? 0)) : 0; return {ok: true, seconds_forever: total, seconds_last_two_weeks: recent, minutes_forever: Math.round(total / 60), minutes_last_two_weeks: Math.round(recent / 60), last_played_at: last || undefined, source: 'taigasteam'}; }
+  if (g) {
+    const mode = g.playtimeMode === 'steam' ? 'steam' : 'auto';
+    const steamId = Number(g.steamLink?.appId || g.achievementSettings?.steamAppId || g.metadataSteamAppId || 0) || Number(id);
+    if (mode === 'steam') {
+      // "Base on Steam": stop reporting Dante's own count, report what Steam tracks.
+      const sp = host.steamPlaytime?.(steamId) || null;
+      const sm = sp && Number.isFinite(Number(sp.playtime)) ? Math.max(0, Math.round(Number(sp.playtime))) : 0;
+      const slast = sp ? Number(sp.lastPlayed) || 0 : 0;
+      return {ok: true, seconds_forever: sm * 60, seconds_last_two_weeks: 0, minutes_forever: sm, minutes_last_two_weeks: 0, last_played_at: slast || undefined, source: 'steam'};
+    }
+    const p = host.playtime(g) || {}, offset = Number(loadPt().offsets[id] || 0), legacy = Math.max(0, Number(g.legacyPlaytime) || 0) * 60, total = Math.max(0, Number(p.seconds || 0) + offset + legacy), last = p.lastPlayed ? dateSeconds(p.lastPlayed) : 0, recent = last && last > two ? Math.min(total, Number(p.recentSeconds ?? p.seconds ?? 0)) : 0;
+    return {ok: true, seconds_forever: total, seconds_last_two_weeks: recent, minutes_forever: Math.round(total / 60), minutes_last_two_weeks: Math.round(recent / 60), last_played_at: last || undefined, source: 'taigasteam'};
+  }
   const list = id ? loadPt().sessions[id] || [] : []; let all = 0, recent = 0, last = 0;
   for (const s of list) { const d = Math.max(0, (s.ended_at ?? s.started_at) - s.started_at); all += d; if (s.started_at > two || s.ended_at > two) recent += d; if (s.started_at !== 0 && s.ended_at > last) last = s.ended_at; }
   if (id && req.title) { loadPt().aliases['title:' + normalizeTitle(req.title)] = id; }

@@ -72,7 +72,7 @@ export function createCommunity({language = () => 'pt-BR', artOrigin = () => '',
    if (sp) { minutes = Math.max(minutes, Number(sp.playtime) || 0); last = Math.max(last, Number(sp.lastPlayed) || 0); }
   } catch {}
   return {uuid: g.uuid, title: g.title, shortcutAppId: String(sid), appId: String(steamAppIdOf(g) || virtualAppIdOf(g.uuid) || ''), steamAppId: steamAppIdOf(g) || null,
-   minutes, minutesTwoWeeks: Math.round((Number(p.seconds_last_two_weeks) || 0) / 60), lastPlayed: last,
+   minutes: minutes, minutesTwoWeeks: Math.round((Number(p.seconds_last_two_weeks) || 0) / 60), lastPlayed: last,
    recent: !!last && last * 1000 > Date.now() - 14 * 86400000};
  }
  let rebuilding = null, filling = null;
