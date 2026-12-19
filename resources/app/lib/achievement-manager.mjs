@@ -141,13 +141,21 @@ export class AchievementProviderManager{
    // Tenoki: tenoke.ini (schema en disco + iconos en icons.zip) con progreso en SteamData/user_stats.ini.
    const tenoki=(!schema||mode==='tenoki')?findTenokiAchievements(roots,{artDir:path.join(this.dir,'art')}):null;
    if(tenoki){schema=tenoki.schema;base=tenoki.base;if(tenoki.appId&&!game.metadataSteamAppId){game.metadataSteamAppId=tenoki.appId;try{this.onGameChange?.(game);}catch{}appid=appid||tenoki.appId;}}
-  if(appid&&!custom&&!tenoki){try{const official=await this.schema(appid,language);if(official)schema=official;}catch(error){if(!schema)throw error;}}
+  // El esquema oficial de Steam se consulta también cuando el repack trae el
+  // suyo (Tenoki/custom): de ahí sale el % global (rareza), que esos ficheros
+  // no incluyen. Si el esquema es propio solo se copia el porcentaje, nunca
+  // los textos ni los iconos del repack.
+  let officialPct = null;
+  if(appid){try{const official=await this.schema(appid,language);if(official){if(custom||tenoki){officialPct=new Map();for(const a of normalizeLocal(official,null,language,language)){if(a.globalPercent!==null&&a.globalPercent!==undefined)officialPct.set(String(a.id).toLowerCase(),a.globalPercent);}}else schema=official;}}catch(error){if(!schema)throw error;}}
   if(!schema)return empty('unmapped');const chosen=custom||tenoki?null:findLocalProgress(roots,schema,{historicalRoot:c.achievementRoot});let state=custom?custom.state:tenoki?tenoki.state:chosen?.state,progressFile=(custom?custom.file:tenoki?tenoki.file:chosen?.file)||null,fromSteam=false;base||=chosen?.base;
   const repackDirsAll=[appid,...Object.values(game.bindings||{})].filter((v,i,a)=>v&&a.indexOf(v)===i).flatMap(id=>repackerSaveDirs(id,this.env));
   const repackDir=!custom&&!tenoki?repackDirsAll.find(d=>{try{return fs.statSync(d).isDirectory();}catch{return false;}})||null:null;
   // Sem arquivo local: se o mesmo jogo também tem progresso gravado pela Steam neste PC, usa esse progresso.
   // Excepción repack: si ya existe su carpeta de emulador (GSE/CODEX/...), esa es la fuente de verdad (vacía hasta que el emu escriba el save).
   if(!state&&appid&&!repackDir&&!isRepackMode){const native=nativeUserProgress(c.steamDir,c.account,appid);if(native){state=native.state;progressFile=native.file;fromSteam=true;}}const list=normalizeLocal(schema,state,language,schema.language||schema.locale||'en');if(!list.length)return empty('unmapped');
+  // Rareza: el % global del esquema oficial se copia por id (sin distinguir
+  // mayúsculas) solo donde el repack no lo trae.
+  if(officialPct&&officialPct.size)for(const a of list){if(a.globalPercent===null||a.globalPercent===undefined){const p=officialPct.get(String(a.id).toLowerCase());if(p!==undefined)a.globalPercent=p;}}
 
   // Expose only validated image files through opaque local asset names.
   const CDN_HOSTS=['shared.fastly.steamstatic.com','shared.steamstatic.com','media.steampowered.com','cdn.akamai.steamstatic.com'];
