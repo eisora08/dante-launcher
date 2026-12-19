@@ -1123,7 +1123,7 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
        playtime2wks:Math.round((Number(p.seconds_last_two_weeks)||0)/60),
        lastPlayed:Math.max(Number(p.last_played_at)||0,Number(lp?.lastPlayed)||0),
        achUnlocked:list.filter(a=>a.unlocked).length,achTotal:list.length,
-       achIcons:list.filter(a=>a.unlocked&&a.icon).slice(-5).map(a=>({icon:a.icon,name:a.title||'',desc:a.description||'',unlocked:Math.floor(Date.parse(a.date||'')/1000)||0,pct:Number.isFinite(Number(a.globalPercent))?Number(a.globalPercent):null})),
+       achIcons:list.filter(a=>a.unlocked&&a.icon).slice(-5).map(a=>({icon:a.icon,name:a.title||'',desc:a.description||'',unlocked:(()=>{const v=a.date;if(v===null||v===undefined||v==='')return 0;const n=Number(v);if(Number.isFinite(n)&&n>0)return Math.floor(n>1e12?n/1000:n);const p=Date.parse(String(v));return Number.isFinite(p)?Math.floor(p/1000):0;})(),pct:Number.isFinite(Number(a.globalPercent))?Number(a.globalPercent):null})),
        store:g.store?.name||'',installedReal:!g.notInstalled&&isFile(g.path)});
      }
      const sid=win.accounts(config.steamDir).find(a=>a.id===config.account)?.steamId||'';
@@ -1138,7 +1138,7 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
      const sid=g?Number(g.bindings?.[config.account])>>>0:0,p=g?(nglBackend.playtimeFor({shortcut_app_id:String(sid)})||{}):{};
      return send({ok:!!g,appId:String(n),name:g?.title||'',achieved:list.filter(a=>a.unlocked).length,total:list.length,
       playtime:Math.round((Number(p.seconds_forever)||0)/60),playtime2wks:Math.round((Number(p.seconds_last_two_weeks)||0)/60),lastPlayed:Number(p.last_played_at)||0,
-      achievements:list.map(a=>({id:String(a.name||a.id||''),name:a.title||'',desc:a.description||'',icon:a.icon||'',lockedIcon:a.lockedIcon||a.icon||'',achieved:!!a.unlocked,unlocked:Math.floor(Date.parse(a.date||'')/1000)||0,pct:Number.isFinite(Number(a.globalPercent))?Number(a.globalPercent):null}))});
+      achievements:list.map(a=>({id:String(a.name||a.id||''),name:a.title||'',desc:a.description||'',icon:a.icon||'',lockedIcon:a.lockedIcon||a.icon||'',achieved:!!a.unlocked,unlocked:(()=>{const v=a.date;if(v===null||v===undefined||v==='')return 0;const n=Number(v);if(Number.isFinite(n)&&n>0)return Math.floor(n>1e12?n/1000:n);const p=Date.parse(String(v));return Number.isFinite(p)?Math.floor(p/1000):0;})(),pct:Number.isFinite(Number(a.globalPercent))?Number(a.globalPercent):null}))});
     }
     if(route.startsWith('/art/')){const name=route.slice(5);if(!/^[a-f0-9]+\.(png|jpg|ico)$/.test(name))throw Error('Imagem inválida');const f=path.join(dataDir,'art',name);if(!fs.existsSync(f)){res.writeHead(404);return res.end();}const stat=fs.statSync(f),etag='"'+stat.size+'-'+stat.mtimeMs+'"';res.setHeader('Cache-Control','private, max-age=0, must-revalidate');res.setHeader('ETag',etag);if(req.headers['if-none-match']===etag){res.writeHead(304);return res.end();}res.writeHead(200,{'Content-Type':name.endsWith('.jpg')?'image/jpeg':name.endsWith('.ico')?'image/x-icon':'image/png'});return res.end(fs.readFileSync(f));}
    if(!route.startsWith('/api/')){
