@@ -170,7 +170,7 @@ function __taigaAchFill(doc,tip,slot){
  if(unlock>0||pct!=null&&isFinite(pct)){
   var foot=mk("div","icJTR-r-wDw- Bj8vGJI7AGo- oln6i1TGpO0- okfAhWg-xsA- PmISXgz3FoQ-");foot.style.cssText="--direction: column; --gap: var(--spacing-2);position:relative;z-index:1;";
   if(unlock>0){var s1=mk("span","oDEFTUumdv8-");s1.style.setProperty("--text-color","var(--color-text-body-subtitle)");s1.textContent=v("unlocked","Unlocked")+" "+__taigaAchDate(unlock);foot.appendChild(s1);}
-  if(pct!=null&&isFinite(pct)){var s2=mk("span","oDEFTUumdv8-");s2.style.setProperty("--text-color","var(--color-text-body-subtitle)");if(rare)s2.style.color="#FFD60A";s2.textContent=pct.toFixed(1)+"% "+v("of_players_have_this_achievement","of players have this achievement");foot.appendChild(s2);}
+  if(pct!=null&&isFinite(pct)){var s2=mk("span","oDEFTUumdv8-");s2.style.setProperty("--text-color","var(--color-text-body-subtitle)");if(rare)s2.style.setProperty("--text-color","var(--color-amber-10)");s2.textContent=pct.toFixed(1)+"% "+v("of_players_have_this_achievement","of players have this achievement");foot.appendChild(s2);}
   root.appendChild(foot);
  }
  tip.appendChild(root);
@@ -421,6 +421,13 @@ const PATCHES = [
     name: 'install menu hover colours',
     find: 'c.style.background="#dcdedf",c.style.color="#3d4450"',
     replace: 'c.style.background="rgba(255,255,255,.08)",c.style.color="#fff"',
+  },
+  {
+    // Legacy achievements modal stylesheet (hardcoded colors, backdrop blur,
+    // fixed geometry). The modal now uses native Steam classes; stop injecting it.
+    name: 'disable legacy achievements modal styles',
+    pattern: /function yo\(e\)\{ol\(e,"gdl-achievement-modal-style",`[\s\S]*?`\)\}/,
+    replace: 'function yo(e){}',
   },
   {
     name: 'native achievements summary',

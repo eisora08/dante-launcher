@@ -8,36 +8,16 @@ async function wa(e,t){
   let n=Tt(e);if(!n||String(t.metadata_appid||t.appid)!==n.steamAppId)return;
   let i={};Dr.set(e,i);xg.add(e);
   let a=()=>Dr.get(e)===i&&!!(e.body&&!e.defaultView?.closed)&&ci(e,n);
-  yo(e),e.getElementById("gdl-local-achievement-modal")?.remove();
+  e.getElementById("gdl-local-achievement-modal")?.remove();
   let o=A2(t),r;
   try{r=await Zp(o.appid)}catch(F){throw Dr.get(e)===i&&Vi(e),F}
   if(!a()){Dr.get(e)===i&&Vi(e);return}
-  yo(e),e.getElementById("gdl-local-achievement-modal")?.remove();
-  const u=e.createElement("div");u.id="gdl-local-achievement-modal";u.dataset.nglBuild="v7";u.style.position="fixed";u.style.zIndex="1000";u.style.inset="auto";
-  // Native card metrics: 1198 wide, up to 1114 tall, rounded corners, floating
-  // inside the Steam content area (measured from Steam's own achievements page).
-  // Solid base so the card is never see-through at its edges.
-  // ONE card only: this shell is invisible (just a positioning box). The
-  // captured native page is the card (background, radius and shadow are set
-  // on it below). A legacy Dante stylesheet forces a translucent background +
-  // backdrop blur on this id with !important, so it is countered inline.
-  u.style.setProperty("background","transparent","important");
-  u.style.setProperty("backdrop-filter","none","important");
-  u.style.setProperty("-webkit-backdrop-filter","none","important");
-  u.style.setProperty("box-shadow","none","important");
-  // Legacy sheet also adds 56px top padding to this id (the empty strip above
-  // the card). The shell must be exactly the card box.
-  u.style.setProperty("padding","0","important");
-  // Dark backdrop behind the card, also the "click outside closes" target.
-  const ov=e.createElement("div");ov.id="gdl-ach-overlay";ov.style.position="fixed";ov.style.zIndex="999";ov.style.background="rgba(0,0,0,.45)";
-  const f=()=>{let F=d6(e);const W=Math.min(F.width-40,1198),H=Math.min(F.height-40,1114);
-    ov.style.left=F.left+"px";ov.style.top=F.top+"px";ov.style.width=F.width+"px";ov.style.height=F.height+"px";
-    u.style.left=(F.left+(F.width-W)/2)+"px";u.style.top=(F.top+(F.height-H)/2)+"px";
-    u.style.width=W+"px";u.style.height=H+"px";
-    // Pin the card to the exact same box (no inherited margins/offsets).
-    const c=u.querySelector('[style*="--gamepad-page-content-max-width"]');
-    if(c){c.style.position="absolute";c.style.left="0";c.style.top="0";c.style.margin="0";c.style.width=W+"px";c.style.height=H+"px";}
-  };
+  e.getElementById("gdl-local-achievement-modal")?.remove();
+  // Native Steam achievements overlay shell: Zq-h9GbGs8Y- (overlay container)
+  // > VYkhSm5FPfE- (content frame) > captured native page + gXgENsjUNSk- (close).
+  // Every visual property comes from Steam's own stylesheet/theme variables.
+  const u=e.createElement("div");u.id="gdl-local-achievement-modal";u.dataset.nglBuild="v8";u.className="Zq-h9GbGs8Y-";u.style.position="fixed";u.style.inset="auto";u.style.zIndex="1000";
+  const f=()=>{let F=d6(e);u.style.left=F.left+"px";u.style.top=F.top+"px";u.style.width=F.width+"px";u.style.height=F.height+"px";};
   const esc=x=>String(x??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\x22/g,"&quot;");
   const pct=mr(o),ach=o.achievements||[];
   const un=ach.filter(g=>g.earned).sort(al),lk=ach.filter(g=>!g.earned).sort(Ld);
@@ -50,20 +30,26 @@ async function wa(e,t){
     h=h.split("__TITLE__").join(esc(g.display_name||g.name||""));
     h=h.split("__DESC__").join(esc(g.description||""));
     h=h.split(isL?"__ICON_L__":"__ICON__").join(esc((isL?(g.icon_gray||g.icon):g.icon)||""));
-    h=h.split("__DATE__").join(g.earned_time?esc(v("unlocked","Unlocked")+" "+date24(g.earned_time)):"");
     const gpv=gpOf(g),pctTxt=gpv!=null&&gpKnown(g)?kn(gpv)+"%":"";
-    // Colour comes from Steam's own rare class (added after mount), not inline.
-    h=h.replace('data-taiga-pct="">__PCT__</span>','data-taiga-pct="'+esc(pctTxt)+'" style="font-weight:700">'+esc(pctTxt)+'</span>');
-    // The globe block always stays visible (native shows it too); only the
-    // percentage text is empty when the source has no global data.
+    h=h.replace('data-taiga-pct="">__PCT__</span>','data-taiga-pct="'+esc(pctTxt)+'">'+esc(pctTxt)+'</span>');
+    // Native row progress: only for locked achievements, same classes as the client.
     const cur=Number(g.progress)||0,max=Number(g.max_progress)||0;
-    if(max>0){const pr=Math.max(0,Math.min(cur,max));h=h.replace('<div data-taiga-global-section=',`<div style="display:flex;align-items:center;gap:8px;margin-right:10px;"><span style="font-size:11px;color:var(--color-text-body-description);white-space:nowrap;">${pr} / ${max}</span><div class="_1SYKvWwSL8VCFp-KXZyjXf ProgressRow" style="width:120px;"><div class="_2YzOLNBx6TonKU0Zmp20l4 Box _3A_c3YHYd4YIjA8Y-olnPl Reset _6MT2UJrz5bk1FX-saHB-i ProgressBar"><div class="_1u7tlq5OcUVR8p7-ic_ZVw Height _2RYinm9bxw0vanLueNM8f- Radius-lg _1i6AhxSEgz1FAUyiEt1Xsk Background _2TSlFWDDfIzDdGWNXFfeFV Overflow _16FZUyKiH6Z7trthKypJwf Columns _2IVd64AHN6R428cgcPqW7M Grid" style="--height: 8px; --background: var(--color-dull-1); --overflow: hidden; --grid-columns: ${pr}fr ${Math.max(0,max-pr)}fr;"><div class="_2YzOLNBx6TonKU0Zmp20l4 Box _3A_c3YHYd4YIjA8Y-olnPl Reset _3WOeX9PHv29FSw4EKlG77h Unlocked"></div><div class="_2YzOLNBx6TonKU0Zmp20l4 Box _3A_c3YHYd4YIjA8Y-olnPl Reset"></div></div></div></div></div><div data-taiga-global-section=`);}
+    if(max>0&&!g.earned){
+      const pr=Math.max(0,Math.min(cur,max));
+      const prog=`<div class="Bj8vGJI7AGo- rC6xro2ZWbk- oln6i1TGpO0- PmISXgz3FoQ-" style="--direction: column; --gap: var(--spacing-1); --align: end;"><span class="oDEFTUumdv8-">${pr} / ${max}</span><div class="HIX9b7ATPfU- EuYeqeoEgCU- X8EQ5tMtlHk-" style="--percent: ${pr/max};"></div></div>`;
+      h=h.replace(/<span class="NQUG6IKBYxM- oDEFTUumdv8-"[^>]*>__DATE__<\/span>/,prog);
+    }else{
+      h=h.split("__DATE__").join(g.earned?esc(v("unlocked","Unlocked")+" "+date24(g.earned_time)):"");
+    }
+    // Native rare class paints the globe + percentage with --color-rare.
+    if(rare(g))h=h.replace('class="Bj8vGJI7AGo- rC6xro2ZWbk- AwByPYmuf2E- _8bMU-c7g7HI- PmISXgz3FoQ-"','class="Bj8vGJI7AGo- rC6xro2ZWbk- AwByPYmuf2E- _8bMU-c7g7HI- _8i39kgRalrM- PmISXgz3FoQ-"');
     const q=esc(String((g.display_name||g.name||"")+" "+(g.description||"")).toLowerCase());
     // Hover nativo (mismo formato que el resumen): el listener delegado del bundle lee estos attrs.
     h=h.replace('data-taiga-icon-slot="1"','data-taiga-ach-icon="1" data-taiga-ach-name="'+esc(g.display_name||g.name||"")+'" data-taiga-ach-desc="'+esc(g.description||"")+'" data-taiga-ach-unlock="'+(g.earned?(g.earned_time||0):0)+'" data-taiga-ach-pct="'+(gpKnown(g)&&gpOf(g)!=null?gpOf(g):"")+'"'+(gpKnown(g)&&gpOf(g)!=null&&gpOf(g)<10?' data-taiga-rare="1"':''));
     return h.replace("<div ","<div data-taiga-earned=\""+(g.earned?"1":"0")+"\" data-taiga-search=\""+q+"\" ");
   };
-  const head=(txt,n)=>`<div style="padding:16px 4px 6px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-body-subtitle);">${esc(txt)} (${n})</div>`;
+  // Native section header: f$ + Yh (heavy description text, uppercase title).
+  const head=(txt,n)=>`<div class="JI70sNXU-F0- el0rQTeK5JM-"><span class="onLSYXBtvEU- oDEFTUumdv8-" style="--text-weight: var(--font-weight-heavy); --text-color: var(--color-text-body-description);">${esc(String(txt).toUpperCase())} (${n})</span></div>`;
   const rows=(un.length?head(v("unlocked_achievements","Unlocked achievements"),un.length)+un.map(g=>fill(__TAIGA_ACH_T__.rowU,g,false)).join(""):"")+(lk.length?head(v("locked_achievements","Locked achievements"),lk.length)+lk.map(g=>fill(__TAIGA_ACH_T__.rowL,g,true)).join(""):"");
   const rareCount=ach.filter(rare).length;
   const pt=o.playtime||{},pfm=m=>{m=Math.max(0,Number(m)||0);return m>=60?(m/60).toFixed(1)+" h":m+" min";};
@@ -74,63 +60,30 @@ async function wa(e,t){
     .split("__HERO__").join(esc(r.heroImage||r.headerImage||""))
     .split("__ACH_LABEL__").join(esc(E("AppDetails_Achievements","Achievements")+": "+o.unlocked+" / "+o.total))
     .split("__PLAYTIME__").join(esc(playTxt))
-    .split("__UNLOCKED_LABEL__").join(esc(o.unlocked+"/"+o.total+" achievements unlocked")+' <span style="color:var(--color-text-body-description)">('+pct+'%)</span>')
+    .split("__UNLOCKED_LABEL__").join(esc(o.unlocked+"/"+o.total+" achievements unlocked")+' <span class="oDEFTUumdv8-" style="--text-color: var(--color-text-body-description);">('+pct+'%)</span>')
     .split("__RARE__").join(rareCount?esc(rareCount+" rare"):"")
     .split("__GRID__").join(o.unlocked+"fr "+Math.max(0,o.total-o.unlocked)+"fr")
     .split("__ROWS__").join(rows);
-  u.innerHTML=page;e.body.appendChild(ov);e.body.appendChild(u);f();
-  // Native rare-achievement glow (same markup steam-store-helper uses):
-  // Steam's gold class on the image + its shine overlay, and the rare class
-  // on the footer percentage. Class-only, painted by Steam's stylesheet.
-  u.querySelectorAll('[data-taiga-rare="1"]').forEach(W=>{const im=W.querySelector("img");if(im)im.classList.add("HTU-WDYrxMw-");if(!W.querySelector(".pZot2CAG0rQ-")){const ovg=e.createElement("div");ovg.className="pZot2CAG0rQ-";ovg.innerHTML='<div class="tzerkVxSWek-"><div class="rl2nPtOHt2k-"></div></div>';W.insertBefore(ovg,W.firstChild);}});
-  u.querySelectorAll('[data-taiga-pct]').forEach(P=>{const pn=parseFloat(P.textContent);if(isFinite(pn)&&pn<10){P.style.color="#FFD60A";P.style.textShadow="0 0 6px rgba(255,214,10,.45)";const sv=P.closest('[data-taiga-global-section]')?.querySelector('svg');if(sv)sv.style.color="#FFD60A";}});
-  const st=e.createElement("style");
-  st.textContent=`@keyframes taigaGlobalIn{from{opacity:0;transform:translateX(6px)}to{opacity:1;transform:none}}
-#gdl-local-achievement-modal .CloseButton{position:absolute;top:0;right:0;width:50px;height:50px;border-radius:50%;background:#44444B;border:none;box-shadow:none;padding:8px;margin:0 0 8px;display:flex;align-items:center;justify-content:center;z-index:10;cursor:pointer;color:#fff;transition:background .15s;box-sizing:border-box;}
-#gdl-local-achievement-modal .CloseButton svg{width:21px;height:21px;display:block;}
-#gdl-local-achievement-modal .CloseButton svg line{stroke:#A9ADB4;}
-#gdl-local-achievement-modal .CloseButton:hover{background:#44444B;}
-#gdl-local-achievement-modal .CloseButton:hover svg line{stroke:#E8EAEC;}
-/* Native row: "Unlocked <date>" right-aligned, never running under the globe group. */
-#gdl-local-achievement-modal [data-taiga-search] .NQUG6IKBYxM-{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-#gdl-local-achievement-modal [data-taiga-search] [data-taiga-global-section]{flex:0 0 auto;}
-#gdl-local-achievement-modal [data-taiga-earned]{background:#1b212a;}
-#gdl-local-achievement-modal [data-taiga-global-section]{display:flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap;flex:0 0 auto;min-width:max-content;}
-  #gdl-local-achievement-modal [data-taiga-global-section] *{max-width:none!important;overflow:visible!important;}
-  /* The globe wrapper ships with opacity:0 (it expects a parent state we do
-     not reproduce) and the percentage inherits a 24px display size. Native
-     shows a small globe next to the date with a regular-size number. */
-  #gdl-local-achievement-modal [data-taiga-global-section]{margin-left:8px;}
-  #gdl-local-achievement-modal [data-taiga-global-section] > div:first-child{opacity:1!important;width:20px!important;min-width:0!important;max-width:20px!important;height:20px!important;flex:0 0 auto!important;overflow:hidden!important;transform:none!important;}
-  #gdl-local-achievement-modal [data-taiga-global-section] svg{width:20px!important;height:20px!important;display:block;overflow:hidden!important;}
-
-
-
-#gdl-local-achievement-modal .HeaderImage img{filter:brightness(.55) saturate(.9);}
-#gdl-local-achievement-modal [data-taiga-earned] svg{width:16px;height:16px;flex:0 0 auto;}
-#gdl-local-achievement-modal [style*="--overflow: auto"]::-webkit-scrollbar{width:10px;}
-#gdl-local-achievement-modal [style*="--overflow: auto"]::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25);border-radius:5px;}
-#gdl-local-achievement-modal [style*="--overflow: auto"]::-webkit-scrollbar-track{background:transparent;}`;
-  u.appendChild(st);
-  u.style.overflow="hidden";
-  const pc=u.querySelector('[style*="--gamepad-page-content-max-width"]'),gp=u.querySelector(".GamepadPage"),pn=u.querySelector('[style*="--overflow: auto"]');
-  // The native page IS the card and must fill the shell exactly (it used to
-  // sit 56px lower with a 20px gap at the bottom): pin it to the shell box.
-  // The native classes ship max-height: calc(100% - 20px), which left a 20px
-  // see-through strip at the bottom of the card. Clear it so the card fills
-  // the shell exactly.
-  pc&&(pc.style.position="absolute",pc.style.inset="0",pc.style.margin="0",pc.style.width="100%",pc.style.height="100%",pc.style.minHeight="0");
+  const closeSvg='<svg version="1.1" xmlns="http://www.w3.org/2000/svg" class="SVGIcon_Button SVGIcon_X_Line" width="256" height="256" viewBox="0 0 256 256" fill="none"><line fill="none" stroke-width="45" stroke-miterlimit="10" x1="212" y1="212" x2="44" y2="44"></line><line fill="none" stroke-width="45" stroke-miterlimit="10" x1="44" y1="212" x2="212" y2="44"></line></svg>';
+  u.innerHTML='<div class="VYkhSm5FPfE-">'+page+'<div class="gXgENsjUNSk-" role="button" aria-label="'+esc(E("Close","Close"))+'">'+closeSvg+'</div></div>';
+  e.body.appendChild(u);f();
+  // Native "show global progress" state: reveals the globe + percentage via
+  // Steam's own eEtCL8zfSBU- selector instead of inline overrides.
+  u.querySelectorAll(".mO--At6y9Bk-").forEach(x=>x.classList.add("eEtCL8zfSBU-"));
+  // Native rare-achievement glow (same markup Steam uses): gold shadow class
+  // on the image + its shine overlay. Class-only, painted by Steam's stylesheet.
+  u.querySelectorAll('[data-taiga-rare="1"]').forEach(W=>{const im=W.querySelector("img");if(im)im.classList.add("HTU-WDYrxMw-");if(!W.querySelector(".pZot2CAG0rQ-")){const ovg=e.createElement("div");ovg.className="pZot2CAG0rQ-";ovg.innerHTML='<div class="tzerkVXSWek-"><div class="rl2nPtOHt2k-"></div></div>';W.insertBefore(ovg,W.firstChild);}});
+  const pc=u.querySelector('[style*="--gamepad-page-content-max-width"]'),pn=u.querySelector('[style*="--overflow: auto"]');
+  // Native page root has max-height: calc(100% - 20px) !important; clear it so
+  // the card fills the native VYkhSm5FPfE- frame exactly.
   pc&&pc.style.setProperty("max-height","none","important");
-  // Solid base, rounded corners, shadow: single opaque container.
-  pc&&(pc.style.setProperty("background","#14171d","important"),pc.style.borderRadius="8px",pc.style.overflow="hidden",pc.style.boxShadow="0 18px 60px rgba(0,0,0,.6)");
-  gp&&(gp.style.width="100%",gp.style.height="100%",gp.style.minHeight="0");
-  const cv=u.querySelector('[style*="--grid-area: capsule"] img');cv&&(cv.style.objectFit="contain");
+  const cv=u.querySelector('[style*="--grid-area: capsule"] img');
   const ART_BASE=window.__TAIGA_ART_BASE__||'http://127.0.0.1:48767';
   const swapArt=(el,kind,suffix)=>{if(!el)return;const orig=el.getAttribute('src')||'';const chain=[ART_BASE+'/art-app/'+o.appid+'/'+kind,'/customimages/'+o.appid+'_'+suffix+'.jpg',orig].filter(Boolean);let i=0;el.onerror=()=>{i++;if(i<chain.length)el.src=chain[i];else el.onerror=null;};el.src=chain[0];};
   swapArt(cv,'cover','library_600x900');
-  swapArt(u.querySelector('[class*="HeaderImage"] img'),'hero','hero');
+  swapArt(u.querySelector('[class*="HeaderImage"] img')||u.querySelector('.LGdQvqwvKH0- img'),'hero','hero');
   pn&&(pn.style.maxHeight="100%",pn.style.overflowY="auto");
-  // Height chain: the extracted page subtree relies on ancestors we did not
+  // Height chain: the captured page subtree relies on ancestors we did not
   // capture (flex column with a definite height), so the scroll panel
   // collapsed to a fraction of the page. Restore the chain explicitly.
   (function(){
@@ -140,37 +93,34 @@ async function wa(e,t){
     mid&&(mid.style.display="flex",mid.style.flexDirection="column",mid.style.height="100%",mid.style.minHeight="0");
     pn&&(pn.style.flex="1 1 auto",pn.style.minHeight="0",pn.style.height="auto");
   })();
-  if(!u.querySelector(".CloseButton")){const cb2=e.createElement("div");cb2.className="gXgENsjUNSk- CloseButton";cb2.innerHTML='<svg version="1.1" xmlns="http://www.w3.org/2000/svg" class="SVGIcon_Button SVGIcon_X_Line" viewBox="0 0 256 256"><line fill="none" stroke="#FFFFFF" stroke-width="45" stroke-miterlimit="10" x1="212" y1="212" x2="44" y2="44"></line><line fill="none" stroke="#FFFFFF" stroke-width="45" stroke-miterlimit="10" x1="44" y1="212" x2="212" y2="44"></line></svg>';u.appendChild(cb2);}
-  // CloseButton's offsetParent is the page container, so pin it in THAT
-  // coordinate space (the old code mixed u-relative and pc-relative rects).
-  const placeClose=()=>{const c=u.querySelector(".CloseButton");if(!c)return;c.style.setProperty("top","0px","important");c.style.setProperty("right","0px","important");c.style.setProperty("left","auto","important");c.style.setProperty("bottom","auto","important");};
-  placeClose();
-  const S=e.defaultView,resize=()=>{f();placeClose();};
+  const S=e.defaultView,resize=()=>{f();};
   S?.addEventListener("resize",resize);
-  let ee=()=>{S?.removeEventListener("resize",resize);u.remove();ov.remove();Dr.get(e)===i&&(Dr.delete(e),xg.delete(e));};
+  let ee=()=>{S?.removeEventListener("resize",resize);u.remove();Dr.get(e)===i&&(Dr.delete(e),xg.delete(e));};
   $d.set(e,ee);
-  u.querySelector(".CloseButton")?.addEventListener("click",ee);
-  ov.addEventListener("click",ee);
+  u.querySelector(".gXgENsjUNSk-")?.addEventListener("click",ee);
   u.addEventListener("click",F=>{F.target===u&&ee()});
   u.addEventListener("keydown",F=>{F.key==="Escape"&&ee()});
   const M=u.querySelector('input[type="text"]');
   let mode="all";
   const apply=()=>{const q=(M?.value||"").trim().toLowerCase();u.querySelectorAll("[data-taiga-search]").forEach(R=>{const ok=(!q||R.dataset.taigaSearch.includes(q))&&(mode==="all"||(mode==="un")===(R.dataset.taigaEarned==="1"));R.style.display=ok?"":"none"})};
   M&&M.addEventListener("input",apply);
+  const makeMenu=(attr,names,onPick)=>{
+    const menu=e.createElement("div");menu.setAttribute(attr,"1");menu.className="_9nmdNVdaIPc-";menu.style.display="none";
+    const list=e.createElement("div");list.className="Jc04tpt1nbM-";menu.appendChild(list);
+    names.forEach((nm,idx)=>{
+      const it=e.createElement("div");it.className="Z-c0hmPI-Ps-";it.setAttribute("role","option");it.textContent=nm;
+      it.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();onPick(idx,nm);menu.style.display="none";});
+      list.appendChild(it);
+    });
+    u.appendChild(menu);
+    return menu;
+  };
+  const openMenu=(menu,cb,ev)=>{ev.preventDefault();ev.stopPropagation();if(menu.style.display!=="none"){menu.style.display="none";return;}const r=cb.getBoundingClientRect(),ur=u.getBoundingClientRect();menu.style.left=Math.round(r.left-ur.left)+"px";menu.style.top=Math.round(r.bottom-ur.top)+"px";menu.style.display="block";setTimeout(()=>e.addEventListener("click",()=>{menu.style.display="none";},{once:true}),0);};
   const cb=u.querySelector('[role="combobox"]');
   if(cb){
     const lab=cb.querySelector("span"),names=[E("Achievements_Filter_All","All Achievements"),E("Achievements_Filter_Unlocked","Unlocked Achievements"),E("Achievements_Filter_Locked","Locked Achievements")],modes=["all","un","lock"];
-    const menu=e.createElement("div");menu.setAttribute("data-taiga-ach-menu","1");menu.style.cssText="position:absolute;display:none;z-index:1001;min-width:220px;padding:5px 0;border-radius:6px;background:rgba(62,70,82,.98);box-shadow:0 8px 28px rgba(0,0,0,.55);font-size:13px;font-weight:600;color:#fff;";
-    names.forEach((nm,idx)=>{
-      if(idx){const sep=e.createElement("div");sep.style.cssText="height:1px;margin:4px 8px;background:rgba(255,255,255,.18);";menu.appendChild(sep);}
-      const it=e.createElement("div");it.textContent=nm;it.style.cssText="padding:8px 16px;cursor:pointer;white-space:nowrap;";
-      it.addEventListener("mouseenter",()=>{it.style.background="rgba(255,255,255,.12)";});
-      it.addEventListener("mouseleave",()=>{it.style.background="";});
-      it.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();mode=modes[idx];lab&&(lab.textContent=names[idx]);apply();menu.style.display="none";});
-      menu.appendChild(it);
-    });
-    u.appendChild(menu);
-    cb.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();if(menu.style.display!=="none"){menu.style.display="none";return;}const r=cb.getBoundingClientRect(),ur=u.getBoundingClientRect();menu.style.left=Math.round(r.left-ur.left)+"px";menu.style.top=Math.round(r.bottom-ur.top+4)+"px";menu.style.display="block";setTimeout(()=>e.addEventListener("click",()=>{menu.style.display="none";},{once:true}),0);});
+    const menu=makeMenu("data-taiga-ach-menu",names,(idx,nm)=>{mode=modes[idx];lab&&(lab.textContent=names[idx]);apply();});
+    cb.addEventListener("click",ev=>openMenu(menu,cb,ev));
   }
   // Sort dropdown (second combobox): Unlock Date / Rarity, reordering rows
   // within their container. Native menu look, same open/close behaviour.
@@ -179,7 +129,6 @@ async function wa(e,t){
   if(sortCb){
     const lab=sortCb.querySelector("span");
     const names=[E("Achievements_Sort_UnlockDate","Unlock Date"),E("Achievements_Sort_Rarity","Rarity")],modes=["date","rarity"];
-    const menu=e.createElement("div");menu.setAttribute("data-taiga-sort-menu","1");menu.style.cssText="position:absolute;display:none;z-index:1001;min-width:180px;padding:5px 0;border-radius:6px;background:rgba(62,70,82,.98);box-shadow:0 8px 28px rgba(0,0,0,.55);font-size:13px;font-weight:600;color:#fff;";
     const sortRows=kind=>{
       const rows=[...u.querySelectorAll('[data-taiga-earned]')];
       if(!rows.length)return;
@@ -193,20 +142,12 @@ async function wa(e,t){
       });
       sorted.forEach(R=>parent.appendChild(R));
     };
-    names.forEach((nm,idx)=>{
-      if(idx){const sep=e.createElement("div");sep.style.cssText="height:1px;margin:4px 8px;background:rgba(255,255,255,.18);";menu.appendChild(sep);}
-      const it=e.createElement("div");it.textContent=nm;it.style.cssText="padding:8px 16px;cursor:pointer;white-space:nowrap;";
-      it.addEventListener("mouseenter",()=>{it.style.background="rgba(255,255,255,.12)";});
-      it.addEventListener("mouseleave",()=>{it.style.background="";});
-      it.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();lab&&(lab.textContent=nm);sortRows(modes[idx]);menu.style.display="none";});
-      menu.appendChild(it);
-    });
-    u.appendChild(menu);
-    sortCb.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();if(menu.style.display!=="none"){menu.style.display="none";return;}const r=sortCb.getBoundingClientRect(),ur=u.getBoundingClientRect();menu.style.left=Math.round(r.left-ur.left)+"px";menu.style.top=Math.round(r.bottom-ur.top+4)+"px";menu.style.display="block";setTimeout(()=>e.addEventListener("click",()=>{menu.style.display="none";},{once:true}),0);});
+    const menu=makeMenu("data-taiga-sort-menu",names,(idx,nm)=>{lab&&(lab.textContent=nm);sortRows(modes[idx]);});
+    sortCb.addEventListener("click",ev=>openMenu(menu,sortCb,ev));
   }
   const secs=[...u.querySelectorAll('[class*="GlobalProgressSection"]:not([data-taiga-global-section])')];
   const rowSecs=[...u.querySelectorAll('[data-taiga-global-section]')];
-  const applyGlobal=on=>{secs.forEach(R=>{R.style.display=on?"":"none"});rowSecs.forEach(R=>{R.style.display=on?"":"none";R.style.animation=on?"taigaGlobalIn .22s ease-out":"";});};
+  const applyGlobal=on=>{secs.forEach(R=>{R.style.display=on?"":"none"});rowSecs.forEach(R=>{R.style.display=on?"":"none"});};
   const sws=[...u.querySelectorAll('[role="switch"]')];
   // No memory: the switch starts off every time, exactly like Steam, and only
   // the current session reflects the user's click.
