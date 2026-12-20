@@ -219,6 +219,113 @@ function __taigaAchHover(doc){
 function __taigaAchHideFade(tip){tip.style.opacity="0";setTimeout(function(){try{tip.hidePopover()}catch(_){}tip.style.display="none"},260)}
 `;
 
+// Layout-only styles for the GDL link bar. The bar itself now emits Steam's
+// native links markup so themes can paint it; this only keeps the flex layout,
+// overflow menu behaviour and the settled gate functional.
+const PRIMARY_LINKS_CSS = `
+		#gdl-link-bar:not([data-gdl-links-settled="1"]) {
+			visibility: hidden !important;
+			opacity: 0 !important;
+			pointer-events: none !important;
+		}
+		#gdl-link-bar {
+			margin: 11px 20px var(--gdl-native-links-bottom-gap, 36px) 20px !important;
+			width: calc(100% - 40px) !important;
+			box-sizing: border-box !important;
+			position: relative !important;
+			display: block !important;
+			min-width: 0 !important;
+			min-height: 0 !important;
+			max-height: none !important;
+			height: auto !important;
+			padding: 0 !important;
+			gap: 0 !important;
+			overflow: visible !important;
+			flex: 0 0 auto !important;
+			container-type: inline-size !important;
+			scrollbar-width: none !important;
+		}
+		#gdl-link-bar::-webkit-scrollbar { display: none !important; }
+		#gdl-link-bar > .Panel,
+		#gdl-link-bar .Links.Panel {
+			display: flex !important;
+			flex-wrap: wrap !important;
+			align-items: center !important;
+			gap: 8px !important;
+			width: auto !important;
+			min-width: 0 !important;
+			box-sizing: border-box !important;
+		}
+		#gdl-link-bar .gdl-link-bar-fallback { display: contents !important; }
+		#gdl-link-bar .gdl-primary-link {
+			position: relative !important;
+			left: auto !important;
+			top: auto !important;
+			display: inline-flex !important;
+			align-items: center !important;
+			min-width: 0 !important;
+			cursor: pointer !important;
+		}
+		#gdl-link-bar .gdl-primary-link > [role="link"] {
+			display: flex !important;
+			align-items: center !important;
+			justify-content: center !important;
+			cursor: pointer !important;
+			text-decoration: none !important;
+			user-select: none !important;
+		}
+		#gdl-link-bar .gdl-primary-more { display:none;position:relative;margin-left:auto;flex:0 0 34px;min-width:34px;max-width:34px;z-index:4; }
+		#gdl-link-bar .gdl-primary-more summary { list-style:none;display:flex;align-items:center;justify-content:center;width:34px;height:26px;font-size:18px;letter-spacing:1px;cursor:pointer;user-select:none; }
+		#gdl-link-bar .gdl-primary-more summary::-webkit-details-marker { display:none; }
+		#gdl-link-bar .gdl-primary-more-menu { position:fixed;inset:auto;margin:0;min-width:115px;padding:4px 0;background:#3d4450;border:0;border-radius:0;box-shadow:0 5px 12px rgba(0,0,0,.5);width:max-content;box-sizing:border-box; }
+		#gdl-link-bar .gdl-primary-overflow-link { display:block;padding:8px 16px;color:#dcdedf;text-decoration:none;font-size:14px;line-height:18px;white-space:nowrap;box-sizing:border-box; }
+		#gdl-link-bar .gdl-primary-overflow-link:hover,
+		#gdl-link-bar .gdl-primary-overflow-link:focus-visible { color:#fff;background:#4b5361;outline:none; }
+	`;
+
+// Only the collapse/expand animation and the custom feature-row geometry are
+// kept here. The game-info panel now always emits Steam's native game info
+// classes, so Steam's own stylesheet and the active theme own its paint.
+const INFO_PANEL_CSS = `
+		[data-gdl-game-info-button="1"] { cursor:pointer;pointer-events:auto !important;position:relative !important;z-index:33 !important;display:flex !important;align-items:center !important;justify-content:center !important;visibility:visible !important;opacity:1 !important;flex:0 0 auto !important; }
+		[data-gdl-game-info-button="1"] svg.SVGIcon_Arrow,
+		[data-gdl-game-info-button="1"] .gdl-scroll-top-icon { width: 16px; height: 16px; }
+		#gdl-game-info-panel {
+			transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.28s ease-in-out, transform 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+			overflow: hidden !important;
+			box-sizing: border-box !important;
+		}
+		#gdl-game-info-panel.gdl-info-collapsed {
+			height: 0px !important;
+			max-height: 0px !important;
+			opacity: 0 !important;
+			pointer-events: none !important;
+			padding-top: 0 !important;
+			padding-bottom: 0 !important;
+			margin-top: 0 !important;
+			margin-bottom: 0 !important;
+		}
+		#gdl-game-info-panel.gdl-info-collapsing {
+			pointer-events: none !important;
+			overflow: hidden !important;
+		}
+		#gdl-game-info-panel.gdl-info-expanded {
+			opacity: 1;
+			pointer-events: auto !important;
+		}
+		#gdl-game-info-panel .gdl-info-portrait { overflow: hidden; }
+		#gdl-game-info-panel .gdl-info-portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
+		#gdl-game-info-panel .gdl-info-associations { display: flex !important; flex-direction: column !important; gap: 8px !important; }
+		#gdl-game-info-panel .gdl-info-feature { display: flex; flex-flow: row; height: 24px; align-items: center; width: 100%; }
+		#gdl-game-info-panel .gdl-info-feature svg,
+		#gdl-game-info-panel .gdl-info-feature img,
+		#gdl-game-info-panel .gdl-info-feature .gdl-feature-icon { box-sizing: border-box; width: 32px; height: 32px; padding: 6px 0; opacity: .5; flex: 0 0 32px; object-fit: contain; }
+		#gdl-game-info-panel .gdl-info-feature span { font-size: 13px; margin-inline-start: 5px; line-height: 24px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+	`;
+
+const qfReplacement = 'function qf(e){zt(e,"gdl-primary-links-styles",' + JSON.stringify(PRIMARY_LINKS_CSS) + ')}';
+const ilReplacement = 'function IL(e){zt(e,"gdl-info-panel-styles",' + JSON.stringify(INFO_PANEL_CSS) + ')}';
+
 const PATCHES = [
   {
     // Achievement hover tooltip: define it at module scope (this anchor is
@@ -605,6 +712,78 @@ const PATCHES = [
     name: 'esm ui api global fallback (Li)',
     find: 'let n=t.SP_REACT===Xe(e)?t.MILLENNIUM_API:null',
     replace: 'let n=t.SP_REACT===Xe(e)||window.SP_REACT===Xe(e)?t.MILLENNIUM_API||window.MILLENNIUM_API:null',
+  },
+  {
+    // Link bar: stop drawing a hardcoded copy and emit Steam's native links
+    // markup (LinksSection > Links + LinkInner/Anchor/Link/Label) so the active
+    // theme styles it like the rest of the client.
+    name: 'primary links bar native classes',
+    find: 'qf(e);let a=e.getElementById("gdl-link-bar"),o=a||e.createElement("div");a||(o.id="gdl-link-bar",o.className="gdl-link-bar-inner",o.dataset.gdlLinksSettled="0");',
+    replace: 'qf(e);let kc=Ap()||{},ls=kc.LinksSection||"dK5e9X-GnA8-",lb=kc.LinksSectionBody||"vUFJxjNDCIM-",lk=kc.Links||"_7f4Zwi0wQiQ-",li=kc.LinkInner||"uvXRQ054wNo-",an=kc.Anchor||"BkYwzsc5k-w-",ln=kc.Link||"_3SZtknmYAk4-",tx=kc.Text||"ZoCZEWLduxk-",ld="gdl-link-bar-inner "+[ls,lb].filter(Boolean).join(" ");let a=e.getElementById("gdl-link-bar"),o=a||e.createElement("div");a||(o.id="gdl-link-bar",o.dataset.gdlLinksSettled="0");o.className=ld;',
+  },
+  {
+    name: 'primary links native markup',
+    find: 'let l=r.map(([d,u],m)=>`<a class="gdl-primary-link" data-gdl-primary-index="${m}" href="${C(u)}" data-gdl-open-url="${C(u)}">${C(d)}</a>`).join(""),c=',
+    replace: 'let l=r.map(([d,u],m)=>`<div class="${li} gdl-primary-link" data-gdl-primary-index="${m}"><div role="link" tabindex="0" class="${an} Panel" data-gdl-open-url="${C(u)}" data-gdl-primary-index="${m}"><div class="${ln}"><span class="${tx}">${C(d)}</span></div></div></div>`).join(""),c=',
+  },
+  {
+    name: 'primary links wrapped panel',
+    find: 'o.innerHTML=`${l}<details class="gdl-primary-more"><summary aria-haspopup="menu" aria-expanded="false" aria-label="${C(v("more_links","More links"))}">•••</summary><div class="gdl-primary-more-menu" popover="manual" role="menu">${c}</div></details>`',
+    replace: 'o.innerHTML=`<div class="${lk} Panel">${l}<details class="gdl-primary-more"><summary aria-haspopup="menu" aria-expanded="false" aria-label="${C(v("more_links","More links"))}">•••</summary><div class="gdl-primary-more-menu" popover="manual" role="menu">${c}</div></details></div>`',
+  },
+  {
+    name: 'primary links styles minimal',
+    pattern: /function qf\(e\)\{zt\(e,"gdl-primary-links-styles",`[\s\S]*?`\)\}/,
+    replace: qfReplacement,
+  },
+  {
+    name: 'primary links keyboard activation',
+    find: 'o.addEventListener("scroll",l,!0);let g=0',
+    replace: 'o.addEventListener("scroll",l,!0);let kb=h=>{if(h.key!=="Enter"&&h.key!==" ")return;let A=h.target?.closest?.("[data-gdl-open-url]");if(!A||!e.contains(A))return;h.preventDefault(),h.stopPropagation(),A.click()};o.addEventListener("keydown",kb,!0);let g=0',
+  },
+  {
+    name: 'primary links keyboard cleanup',
+    find: 'o.removeEventListener("scroll",l,!0),_?.disconnect()',
+    replace: 'o.removeEventListener("scroll",l,!0),o.removeEventListener("keydown",kb,!0),_?.disconnect()',
+  },
+  {
+    // Game info panel: always use the native Steam game-info classes even when
+    // the live module lookup fails, so the active theme paints the panel.
+    name: 'game info native layout forced',
+    find: 'let s=jy(),l=Sp(),c=s.native&&l.native;',
+    replace: 'let s=jy(),l=Sp(),c=!0;',
+  },
+  {
+    name: 'game info native classes always',
+    find: 'let s=o.dataset.gdlNativeLayout==="1"&&r.native,l=o.dataset.expanded==="1";',
+    replace: 'let s=o.dataset.gdlNativeLayout==="1",l=o.dataset.expanded==="1";',
+  },
+  {
+    name: 'game info styles minimal',
+    pattern: /function IL\(e\)\{zt\(e,"gdl-info-panel-styles",`[\s\S]*?`\)\}/,
+    replace: ilReplacement,
+  },
+  {
+    // The details button was doubling as a Back-to-top button while the game
+    // page scroller was down, so opening the panel needed several clicks.
+    name: 'game info button always toggles',
+    find: 'if(b.preventDefault(),b.stopPropagation(),h.dataset.gdlScrollTopActive==="1"){e7(e,void 0,a);return}',
+    replace: 'b.preventDefault(),b.stopPropagation();',
+  },
+  {
+    name: 'game info disable scroll top mode',
+    find: 'M=(L?et(L,ke().InPage):!1)?!w&&b:b',
+    replace: 'M=!1',
+  },
+  {
+    name: 'game info button visible containers',
+    find: 'd=g=>{if(!qe(e,g))return!1;let p=g.getBoundingClientRect();return p.bottom>0&&p.top<c&&p.right>0}',
+    replace: 'd=g=>{if(!qe(e,g))return!1;let p=g.getBoundingClientRect(),v=g.ownerDocument.defaultView?.getComputedStyle(g);return p.width>0&&p.height>0&&p.bottom>0&&p.top<c&&p.right>0&&p.left<(g.ownerDocument.defaultView?.innerWidth||1e9)&&v&&v.display!=="none"&&v.visibility!=="hidden"&&v.opacity!=="0"}',
+  },
+  {
+    name: 'game info visible buttons only',
+    find: 'u=l.filter(d),m=u.length>0?u:l;for(let g of m){',
+    replace: 'u=l.filter(d),m=u.length>0?u:l;for(let z of Array.from(e.querySelectorAll(\'[data-gdl-game-info-button="1"]\'))){if(!m.some(g=>g.contains(z))){let _=th.get(z);_&&z.removeEventListener("click",_.click),th.delete(z),z.remove()}}for(let g of m){',
   },
 ];
 
