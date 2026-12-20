@@ -8,16 +8,19 @@ async function wa(e,t){
   let n=Tt(e);if(!n||String(t.metadata_appid||t.appid)!==n.steamAppId)return;
   let i={};Dr.set(e,i);xg.add(e);
   let a=()=>Dr.get(e)===i&&!!(e.body&&!e.defaultView?.closed)&&ci(e,n);
-  e.getElementById("gdl-local-achievement-modal")?.remove();
+  const rm=()=>{const m=e.getElementById("gdl-local-achievement-modal");if(m)(m.parentElement&&m.parentElement.classList.contains("_94dqu89EqN0-")?m.parentElement:m).remove();};
+  rm();
   let o=A2(t),r;
   try{r=await Zp(o.appid)}catch(F){throw Dr.get(e)===i&&Vi(e),F}
   if(!a()){Dr.get(e)===i&&Vi(e);return}
-  e.getElementById("gdl-local-achievement-modal")?.remove();
-  // Native Steam achievements overlay shell: Zq-h9GbGs8Y- (overlay container)
-  // > VYkhSm5FPfE- (content frame) > captured native page + gXgENsjUNSk- (close).
-  // Every visual property comes from Steam's own stylesheet/theme variables.
-  const u=e.createElement("div");u.id="gdl-local-achievement-modal";u.dataset.nglBuild="v8";u.className="Zq-h9GbGs8Y-";u.style.position="fixed";u.style.inset="auto";u.style.zIndex="1000";
-  const f=()=>{let F=d6(e);u.style.left=F.left+"px";u.style.top=F.top+"px";u.style.width=F.width+"px";u.style.height=F.height+"px";};
+  rm();
+  // Native Steam achievements overlay: _94dqu89EqN0- (TransitionGroup wrapper,
+  // its direct child gets the native blurred/dimmed backdrop-filter) >
+  // Zq-h9GbGs8Y- (overlay shell) > VYkhSm5FPfE- (frame) > captured native page
+  // + gXgENsjUNSk- (close). Every visual property comes from Steam's CSS/theme.
+  const wrap=e.createElement("div");wrap.className="_94dqu89EqN0-";wrap.style.position="fixed";wrap.style.inset="auto";wrap.style.zIndex="1000";
+  const u=e.createElement("div");u.id="gdl-local-achievement-modal";u.dataset.nglBuild="v8";u.className="Zq-h9GbGs8Y-";
+  const f=()=>{let F=d6(e);wrap.style.left=F.left+"px";wrap.style.top=F.top+"px";wrap.style.width=F.width+"px";wrap.style.height=F.height+"px";};
   const esc=x=>String(x??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\x22/g,"&quot;");
   const pct=mr(o),ach=o.achievements||[];
   const un=ach.filter(g=>g.earned).sort(al),lk=ach.filter(g=>!g.earned).sort(Ld);
@@ -51,7 +54,8 @@ async function wa(e,t){
   // Native section header: f$ + Yh (heavy description text, uppercase title).
   const head=(txt,n)=>`<div class="JI70sNXU-F0- el0rQTeK5JM-"><span class="onLSYXBtvEU- oDEFTUumdv8-" style="--text-weight: var(--font-weight-heavy); --text-color: var(--color-text-body-description);">${esc(String(txt).toUpperCase())} (${n})</span></div>`;
   const rows=(un.length?head(v("unlocked_achievements","Unlocked achievements"),un.length)+un.map(g=>fill(__TAIGA_ACH_T__.rowU,g,false)).join(""):"")+(lk.length?head(v("locked_achievements","Locked achievements"),lk.length)+lk.map(g=>fill(__TAIGA_ACH_T__.rowL,g,true)).join(""):"");
-  const rareCount=ach.filter(rare).length;
+  const rareUnlocked=ach.filter(g=>g.earned&&rare(g)).length;
+  const rareTxt=rareUnlocked?rareUnlocked+" rare":"";
   const pt=o.playtime||{},pfm=m=>{m=Math.max(0,Number(m)||0);return m>=60?(m/60).toFixed(1)+" h":m+" min";};
   const playTxt=pt.ok?E("Achievements_HeaderStats_Playtime_Label","Play time")+": "+pfm(pt.minutes_forever)+" · "+v("last_two_weeks","Last 2 weeks")+": "+pfm(pt.minutes_last_two_weeks):(o.minutes?E("Achievements_HeaderStats_Playtime_Label","Play time")+": "+pfm(o.minutes):"");
   let page=__TAIGA_ACH_T__.page
@@ -61,15 +65,12 @@ async function wa(e,t){
     .split("__ACH_LABEL__").join(esc(E("AppDetails_Achievements","Achievements")+": "+o.unlocked+" / "+o.total))
     .split("__PLAYTIME__").join(esc(playTxt))
     .split("__UNLOCKED_LABEL__").join(esc(o.unlocked+"/"+o.total+" achievements unlocked")+' <span class="oDEFTUumdv8-" style="--text-color: var(--color-text-body-description);">('+pct+'%)</span>')
-    .split("__RARE__").join(rareCount?esc(rareCount+" rare"):"")
+    .split("__RARE__").join(rareTxt?'<span class="RIS7imY3rYQ- oDEFTUumdv8- hyh2usV4JzY-" style="--white-space: nowrap;">'+esc(rareTxt)+'</span>':"")
     .split("__GRID__").join(o.unlocked+"fr "+Math.max(0,o.total-o.unlocked)+"fr")
     .split("__ROWS__").join(rows);
   const closeSvg='<svg version="1.1" xmlns="http://www.w3.org/2000/svg" class="SVGIcon_Button SVGIcon_X_Line" width="256" height="256" viewBox="0 0 256 256" fill="none"><line fill="none" stroke-width="45" stroke-miterlimit="10" x1="212" y1="212" x2="44" y2="44"></line><line fill="none" stroke-width="45" stroke-miterlimit="10" x1="44" y1="212" x2="212" y2="44"></line></svg>';
   u.innerHTML='<div class="VYkhSm5FPfE-">'+page+'<div class="gXgENsjUNSk-" role="button" aria-label="'+esc(E("Close","Close"))+'">'+closeSvg+'</div></div>';
-  e.body.appendChild(u);f();
-  // Native "show global progress" state: reveals the globe + percentage via
-  // Steam's own eEtCL8zfSBU- selector instead of inline overrides.
-  u.querySelectorAll(".mO--At6y9Bk-").forEach(x=>x.classList.add("eEtCL8zfSBU-"));
+  wrap.appendChild(u);e.body.appendChild(wrap);f();
   // Native rare-achievement glow (same markup Steam uses): gold shadow class
   // on the image + its shine overlay. Class-only, painted by Steam's stylesheet.
   u.querySelectorAll('[data-taiga-rare="1"]').forEach(W=>{const im=W.querySelector("img");if(im)im.classList.add("HTU-WDYrxMw-");if(!W.querySelector(".pZot2CAG0rQ-")){const ovg=e.createElement("div");ovg.className="pZot2CAG0rQ-";ovg.innerHTML='<div class="tzerkVXSWek-"><div class="rl2nPtOHt2k-"></div></div>';W.insertBefore(ovg,W.firstChild);}});
@@ -95,7 +96,7 @@ async function wa(e,t){
   })();
   const S=e.defaultView,resize=()=>{f();};
   S?.addEventListener("resize",resize);
-  let ee=()=>{S?.removeEventListener("resize",resize);u.remove();Dr.get(e)===i&&(Dr.delete(e),xg.delete(e));};
+  let ee=()=>{S?.removeEventListener("resize",resize);wrap.remove();Dr.get(e)===i&&(Dr.delete(e),xg.delete(e));};
   $d.set(e,ee);
   u.querySelector(".gXgENsjUNSk-")?.addEventListener("click",ee);
   u.addEventListener("click",F=>{F.target===u&&ee()});
@@ -133,21 +134,34 @@ async function wa(e,t){
       const rows=[...u.querySelectorAll('[data-taiga-earned]')];
       if(!rows.length)return;
       const parent=rows[0].parentElement;
-      const pctOf=R=>{const p=R.querySelector('[data-taiga-pct]');const t=p?(p.textContent||'').trim():'';const n=parseFloat(t);return isFinite(n)?n:999;};
-      const dateOf=R=>Number(R.getAttribute('data-taiga-ach-unlock')||0)||0;
-      const sorted=rows.slice().sort((a,b)=>{
-        const ea=a.dataset.taigaEarned==='1',eb=b.dataset.taigaEarned==='1';
-        if(ea!==eb)return ea?-1:1;
-        return kind==='date'?dateOf(b)-dateOf(a):pctOf(a)-pctOf(b);
+      const slotOf=R=>R.querySelector('[data-taiga-ach-icon]');
+      const pctOf=R=>{const s=slotOf(R),a=s?s.getAttribute('data-taiga-ach-pct'):'';if(a!=null&&a!==""){const n=Number(a);if(isFinite(n))return n;}const p=R.querySelector('[data-taiga-pct]');const t=p?(p.textContent||'').trim():'';const n=parseFloat(t);return isFinite(n)?n:999;};
+      const dateOf=R=>{const s=slotOf(R);return Number(s?s.getAttribute('data-taiga-ach-unlock'):0)||0;};
+      const cmp=(a,b)=>kind==='date'?dateOf(b)-dateOf(a):pctOf(a)-pctOf(b);
+      const sections=[];let cur=null;
+      [...parent.children].forEach(ch=>{
+        if(ch.matches('.JI70sNXU-F0-')){cur={head:ch,rows:[]};sections.push(cur);}
+        else if(ch.matches('[data-taiga-earned]')){if(!cur){cur={head:null,rows:[]};sections.push(cur);}cur.rows.push(ch);}
       });
-      sorted.forEach(R=>parent.appendChild(R));
+      sections.forEach(s=>{
+        s.rows.sort(cmp);
+        if(s.head)parent.appendChild(s.head);
+        s.rows.forEach(R=>parent.appendChild(R));
+      });
+      stagger();
     };
     const menu=makeMenu("data-taiga-sort-menu",names,(idx,nm)=>{lab&&(lab.textContent=nm);sortRows(modes[idx]);});
     sortCb.addEventListener("click",ev=>openMenu(menu,sortCb,ev));
   }
   const secs=[...u.querySelectorAll('[class*="GlobalProgressSection"]:not([data-taiga-global-section])')];
-  const rowSecs=[...u.querySelectorAll('[data-taiga-global-section]')];
-  const applyGlobal=on=>{secs.forEach(R=>{R.style.display=on?"":"none"});rowSecs.forEach(R=>{R.style.display=on?"":"none"});};
+  const tables=[...u.querySelectorAll('.mO--At6y9Bk-')];
+  // Native "show global progress" state: eEtCL8zfSBU- on the table container
+  // reveals globe+percentage through Steam's own max-width/opacity transitions.
+  const applyGlobal=on=>{secs.forEach(R=>{R.style.display=on?"":"none"});tables.forEach(x=>x.classList.toggle("eEtCL8zfSBU-",!!on));};
+  // Native stagger: reproduce Steam's nth-child --transition-delay sequence
+  // (0s, 25ms, 50ms... capped at .5s) on each row.
+  const stagger=()=>u.querySelectorAll('[data-taiga-earned]').forEach((R,i)=>R.style.setProperty("--transition-delay",(Math.min(500,i*25)/1000)+"s"));
+  stagger();
   const sws=[...u.querySelectorAll('[role="switch"]')];
   // No memory: the switch starts off every time, exactly like Steam, and only
   // the current session reflects the user's click.
