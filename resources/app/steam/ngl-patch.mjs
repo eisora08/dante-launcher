@@ -785,6 +785,84 @@ const PATCHES = [
     find: 'u=l.filter(d),m=u.length>0?u:l;for(let g of m){',
     replace: 'u=l.filter(d),m=u.length>0?u:l;for(let z of Array.from(e.querySelectorAll(\'[data-gdl-game-info-button="1"]\'))){if(!m.some(g=>g.contains(z))){let _=th.get(z);_&&z.removeEventListener("click",_.click),th.delete(z),z.remove()}}for(let g of m){',
   },
+  {
+    // Achievements tile had its own hardcoded stylesheet (blue fill, fixed icon
+    // size). Clear it so the native Steam classes and the active theme own the
+    // tile; keep the <style> tag so the old rules are removed from live docs.
+    name: 'playbar achievements clear hardcoded styles',
+    pattern: /function Dx\(e\)\{ol\(e,"gdl-achievement-playbar-style",`[\s\S]*?`\)\}/,
+    replace: 'function Dx(e){ol(e,"gdl-achievement-playbar-style","")}',
+  },
+  {
+    name: 'playbar achievements native root class',
+    find: 'S.className=`${i.GameStat||""} ${i.MiniAchievements||i.Playtime||""} gdl-local-playbar`',
+    replace: 'S.className=`${i.GameStat||""} ${i.MiniAchievements||i.Playtime||""}`',
+  },
+  {
+    name: 'playbar achievements native icon wrapper',
+    find: '<div class="${i.GameStatIcon||i.GameStatIconForced||""} gdl-lp-icon"></div>',
+    replace: '<div class="${[i.GameStatIcon||i.GameStatIconForced||"",i.AchievementSVG||"_8UtT01H9PIw-","gdl-lp-icon"].filter(Boolean).join(" ")}"></div>',
+  },
+  {
+    name: 'playbar achievements native right wrapper',
+    find: '<div class="${i.GameStatRight||""} ${i.AchievementRight||""}">',
+    replace: '<div class="${i.GameStatRight||""}">',
+  },
+  {
+    name: 'playbar achievements native label',
+    find: '<div class="${i.PlayBarLabel||""} ${i.AchievementLabel||""}">',
+    replace: '<div class="${i.PlayBarLabel||""}">',
+  },
+  {
+    name: 'playbar achievements native progress track',
+    find: '<div class="gdl-lp-bar ${i.DetailsProgressContainer||""}">',
+    replace: '<div role="progressbar" aria-valuenow="${a}" class="gdl-lp-bar ${i.DetailsProgressContainer||""}">',
+  },
+  {
+    name: 'playbar achievements unrounded progress',
+    find: 'let i=ke(),a=mr(t),o=t.unlocked>=t.total&&t.total>0',
+    replace: 'let i=ke(),a=t.total>0?t.unlocked*100/t.total:0,o=t.unlocked>=t.total&&t.total>0',
+  },
+  {
+    name: 'playbar achievements progress aria and width',
+    find: 'let p=u.querySelector(".gdl-lp-fill")||Q(u,i.DetailsProgressBar)[0];return p&&p.style.width!==`${a}%`&&(p.style.width=`${a}%`),u.classList.contains("is-complete")!==o&&u.classList.toggle("is-complete",o),p6(u,i,o),m6(d,u),Cd(e),Ys(e),u}',
+    replace: 'let p=u.querySelector(".gdl-lp-fill")||Q(u,i.DetailsProgressBar)[0],w=`${+a.toFixed(4)}%`,q=u.querySelector(".gdl-lp-bar")||Q(u,i.DetailsProgressContainer)[0];p&&p.style.width!==w&&(p.style.width=w),q&&(q.getAttribute("role")!=="progressbar"&&q.setAttribute("role","progressbar"),q.getAttribute("aria-valuenow")!==String(a)&&q.setAttribute("aria-valuenow",String(a)));return u.classList.contains("is-complete")!==o&&u.classList.toggle("is-complete",o),p6(u,i,o),m6(d,u),Cd(e),Ys(e),u}',
+  },
+  {
+    // Native medal SVG: no class or inline styles. The wrapper carries the
+    // AchievementSVG class so theme rules (Aika/PS5, glass-dawn) can target it.
+    name: 'playbar achievements native svg',
+    pattern: /function u6\(e="",t=!1\)\{[\s\S]*?\}(?=function m6\()/,
+    replace: 'function u6(e="",t=!1){return t?`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path stroke="url(#gdl-playbar-ribbon-grad)" fill="url(#gdl-playbar-ribbon-grad)" d="M10.1777 10.0258L10.3929 9.80693V9.49999V5.52777H14.2857H14.6001L14.8205 5.30358L18 2.06976L21.1795 5.30358L21.3999 5.52777H21.7143H21.7143H25.6071V9.50001V9.80696L25.8223 10.0258L28.5553 12.8055L25.8223 15.5853L25.6071 15.8041V16.1111V20.0833H21.7143H21.3999L21.1795 20.3075L18 23.5413L14.8205 20.3075L14.6001 20.0833H14.2857H10.3929V16.1111V15.8042L10.1777 15.5853L7.44464 12.8055L10.1777 10.0258ZM14.7399 28.0317L11.56 33.4221L9.85164 29.9469L9.6456 29.5278H9.17857H6.29474L8.68445 25.3611H12.1142L14.7399 28.0317ZM26.8214 29.5278H26.3544L26.1484 29.9469L24.44 33.4221L21.2601 28.0317L23.8858 25.3611H27.3155L29.7053 29.5278H26.8214Z" stroke-width="1.5"/><circle stroke="#FFAB2C" fill="#FFC82C" cx="18" cy="13" r="5.5"/><defs><linearGradient id="gdl-playbar-ribbon-grad" x1="7.08" y1="3.72" x2="33.6694" y2="25.0697" gradientUnits="userSpaceOnUse"><stop stop-color="#0056D6"/><stop offset="1" stop-color="#1A9FFF"/></linearGradient></defs></svg>`:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none" aria-hidden="true"><defs></defs><g fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M9.64304 9.49988L6.39294 12.8055L9.64304 16.1112V20.8333H14.2858L18.0001 24.6111L21.7143 20.8333H26.3573V16.111L29.6072 12.8055L26.3573 9.50012V4.77777H21.7143L18.0001 1L14.2858 4.77777H9.64304V9.49988ZM22.6432 12.8056C22.6432 15.4136 20.5645 17.5278 18.0004 17.5278C15.4362 17.5278 13.3575 15.4136 13.3575 12.8056C13.3575 10.1976 15.4362 8.08334 18.0004 8.08334C20.5645 8.08334 22.6432 10.1976 22.6432 12.8056Z"/><path d="M5 30.2778L8.25 24.6111H12.4286L15.6786 27.9167L11.5 35L9.17857 30.2778H5Z"/><path d="M30.9999 30.2778L27.7499 24.6111H23.5713L20.3213 27.9167L24.4999 35L26.8213 30.2778H30.9999Z"/></g></svg>`}',
+  },
+  {
+    name: 'playbar achievements native medal wrapper',
+    find: 'function p6(e,t,n){let i=Q(e,t.GameStatIcon)[0]||Q(e,t.GameStatIconForced)[0]||e.querySelector(".gdl-lp-icon")||e.querySelector("svg, img")?.parentElement||null;if(i){let a=n?"complete":"in-progress";if(i.dataset.gdlMedalStatus===a&&i.firstElementChild)return;i.dataset.gdlMedalStatus=a,i.innerHTML=u6(t.AchievementSVG||"",n)}}',
+    replace: 'function p6(e,t,n){let i=Q(e,t.GameStatIcon)[0]||Q(e,t.GameStatIconForced)[0]||e.querySelector(".gdl-lp-icon")||e.querySelector("svg, img")?.parentElement||null;if(i){let a=n?"complete":"in-progress",s=t.AchievementSVG||"_8UtT01H9PIw-";i.classList.contains(s)||i.classList.add(s);if(i.dataset.gdlMedalStatus===a&&i.firstElementChild)return;i.dataset.gdlMedalStatus=a,i.innerHTML=u6(s,n)}}',
+  },
+  {
+    name: 'playbar achievements native blueprint clean',
+    find: 'a.dataset.gdlNativeBlueprint="1",a.classList.add("gdl-local-playbar"),a.style.cursor="pointer",a.title=',
+    replace: 'a.dataset.gdlNativeBlueprint="1",a.title=',
+  },
+  {
+    name: 'playbar achievements blueprint unrounded progress',
+    find: 'let s=n>0?Math.round(100*t/n):0;',
+    replace: 'let s=n>0?t*100/n:0;',
+  },
+  {
+    name: 'playbar achievements blueprint progress aria',
+    find: 'return d&&(d.style.width=`${s}%`),a.addEventListener("click",i),a}function n_',
+    replace: 'return d&&(d.style.width=`${+s.toFixed(4)}%`,d.parentElement&&(d.parentElement.getAttribute("role")!=="progressbar"&&d.parentElement.setAttribute("role","progressbar"),d.parentElement.getAttribute("aria-valuenow")!==String(s)&&d.parentElement.setAttribute("aria-valuenow",String(s)))),a.addEventListener("click",i),a}function n_',
+  },
+  {
+    // The library sentinel re-injected its own blue fill after the tile was
+    // themed. Drop the sentinel stylesheet so only the theme/native CSS paints
+    // the progress bar, and remove stale copies from already-loaded documents.
+    name: 'playbar achievements clear sentinel styles',
+    pattern: /function \$o\(e\)\{e\.getElementById\("gdl-library-style-sentinel"\)\|\|\(zt\(e,"gdl-library-style-sentinel",`[\s\S]*?`\),IL\(e\),qf\(e\),PL\(e\),ML\(e\),NL\(e\),RL\(e\),BL\(e\)\)\}/,
+    replace: 'function $o(e){e.getElementById("gdl-library-style-sentinel")?.remove(),IL(e),qf(e),PL(e),ML(e),NL(e),RL(e),BL(e)}',
+  },
 ];
 
 export function patchNgl(source) {
