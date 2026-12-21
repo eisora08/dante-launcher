@@ -657,12 +657,17 @@ const PATCHES = [
     replace: '[data-taiga-modal] .DialogFooter{margin-top:6px}[data-taiga-modal] .DialogTwoColLayout{display:flex;gap:14px;justify-content:flex-end;margin-top:0}',
   },
   {
-    // Dante overlay (Custom): el bundle no debe mostrar además su toast
-    // nativo; la tarjeta custom ya cubre el aviso. backend.mjs marca
-    // dante_overlay_custom en el payload de logros.
-    name: 'skip bundle toast when Dante overlay is custom',
+    // Dante owns all achievement toasts now: native mode uses the shared.notify.js FIFO
+    // queue (Steam NotificationStore) and custom mode uses the Dante overlay. Never let
+    // the bundle queue a second notification.
+    name: 'disable bundle achievement toast queue',
     find: 'd.simulation_enabled!==!0&&g2(d,t,Math.floor(n/1e3))',
-    replace: '!d.dante_overlay_custom&&d.simulation_enabled!==!0&&g2(d,t,Math.floor(n/1e3))',
+    replace: '!1&&d.simulation_enabled!==!0&&g2(d,t,Math.floor(n/1e3))',
+  },
+  {
+    name: 'disable bundle first-launch achievement replay',
+    find: 'xd.get(t)!==c&&(f2(d,t),xd.set(t,c))',
+    replace: 'xd.get(t)!==c&&(xd.set(t,c))',
   },
   {
     // Current Steam builds keep CClientNotificationAchievement private. shared.notify.js exposes
@@ -677,6 +682,20 @@ const PATCHES = [
     name: 'disable fake DOM achievement toast fallback',
     find: 'if(p2(e,t)){k(`Native achievement notification shown: ${e}/${t.name}`);return}pP();let a=await Zp(e);',
     replace: 'if(p2(e,t)){k(`Native achievement notification shown: ${e}/${t.name}`);return}return;let a=await Zp(e);',
+  },
+  {
+    // Steam natively stacks up to 3 desktop toasts and queues the overflow. Do not expire a
+    // still-queued toast just because another one arrives in the same burst.
+    name: 'preserve queued native toast when next arrives',
+    find: 'if(vr&&(window.clearTimeout(vr),vr=null),Tn&&(c2(Tn),h_(Tn),Tn=null),nl)',
+    replace: 'if(vr&&(window.clearTimeout(vr),vr=null),Tn&&(c2(Tn),Tn=null),nl)',
+  },
+  {
+    // Let Steam own each toast's lifetime; NGL's single 5s timer must not expire a queued toast
+    // before Steam pops it from the overflow queue.
+    name: 'do not expire latest toast on NGL timer',
+    find: 'Tn?.notificationId===s&&(h_(Tn),c2(Tn),Tn=null),vr=null',
+    replace: 'Tn?.notificationId===s&&(c2(Tn),Tn=null),vr=null',
   },
   {
     // Info button (show game details): the fallback was a 40x40 solid grey box.
