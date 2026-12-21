@@ -134,7 +134,7 @@ export class Providers{
   if(first&&steamAppId)out.push(...await this.steamArtwork(steamAppId,kind));
   if(!game.sgdbId)await this.resolveSgdbId(game,{steamAppId});
   if(game.sgdbId){
-   const dims=kind==='cover'?'&dimensions=600x900':kind==='wide'?'&dimensions=460x215,920x430':'';
+   const dims=kind==='cover'?'&dimensions=600x900':kind==='wide'?'&dimensions=460x215,920x430':kind==='hero'?'&dimensions=1920x620,3840x1240':'';
    const mimes=kind==='logo'?'image/png,image/webp':kind==='icon'?'image/png':'image/png,image/jpeg';
    const data=await this.sg(`${endpoints[kind]}/game/${game.sgdbId}?types=static&mimes=${mimes}${dims}&page=${Math.max(0,Math.min(20,Number(page)||0))}`);
    out.push(...data.filter(a=>!a.nsfw&&!a.humor&&a.url).map(a=>({id:a.id,url:a.url,preview:a.thumb||a.url,author:a.author?.name||'SteamGridDB',width:a.width||0,height:a.height||0})));
@@ -152,7 +152,7 @@ export class Providers{
   if(selected.sgdb){game.sgdbId=Number(selected.sgdb.id);game.art||={};
    for(const [kind,endpoint] of [['cover','grids'],['wide','grids'],['hero','heroes'],['logo','logos'],['icon','icons']])try{
     if(game.artPinned?.[kind]||selected.missingOnly&&game.art?.[kind])continue;
-    const dims=kind==='cover'?'&dimensions=600x900':kind==='wide'?'&dimensions=460x215,920x430':'';
+    const dims=kind==='cover'?'&dimensions=600x900':kind==='wide'?'&dimensions=460x215,920x430':kind==='hero'?'&dimensions=1920x620,3840x1240':'';
     const mimes=kind==='logo'?'image/png,image/webp':kind==='icon'?'image/png':'image/png,image/jpeg';
     const imgs=await this.sg(`${endpoint}/game/${game.sgdbId}?types=static&mimes=${mimes}${dims}`);
     const img=imgs.find(x=>!x.nsfw&&!x.humor&&x.url);if(img)game.art[kind]=await this.image(img.url);else if(kind==='cover')warnings.push('SteamGridDB: nenhuma capa estática disponível para este jogo.');
@@ -224,7 +224,9 @@ export class Providers{
   try{if(need('logo')){const f=await pick(['Named_Logos']);if(f){game.art.logo=f;game.artSources={...(game.artSources||{}),logo:'libretro'};}}}catch{}
   try{if(need('hero')){let f=null;const cover=game.art.cover&&path.join(this.dir,'art',path.basename(game.art.cover));
    if(cover&&this.heroFromCover&&fs.existsSync(cover)){const bytes=await this.heroFromCover(fs.readFileSync(cover));if(bytes?.length){f=digest(game.art.cover+':hero').slice(0,24)+'.jpg';fs.mkdirSync(path.join(this.dir,'art'),{recursive:true});fs.writeFileSync(path.join(this.dir,'art',f),bytes);}}
-   if(!f)f=await pick(['Named_Titles','Named_Snaps']);if(f){game.art.hero=f;game.artSources={...(game.artSources||{}),hero:f.endsWith('.jpg')&&!this.artOrigin(f)?'gerado':'libretro'};}}}catch(e){warnings.push('Fundo: '+e.message);}
+   if(!f)f=await pick(['Named_Titles','Named_Snaps']);
+    let storeHero=false;if(!f&&game.storeImages?.hero)try{f=await this.image(game.storeImages.hero);storeHero=!!f;}catch{}if(!f&&game.storeImages?.wide){try{f=await this.image(game.storeImages.wide);storeHero=!!f;}catch{}}
+    if(f){game.art.hero=f;game.artSources={...(game.artSources||{}),hero:storeHero?'loja':f.endsWith('.jpg')&&!this.artOrigin(f)?'gerado':'libretro'};}}}catch(e){warnings.push('Fundo: '+e.message);}
   return warnings;
  }
  // Dados do jogo sem chave: Wikidata (desenvolvedora, distribuidora, série, lançamento) e resumo da Wikipedia no

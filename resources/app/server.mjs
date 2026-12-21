@@ -1,4 +1,5 @@
 import http from 'node:http';
+import net from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -90,8 +91,56 @@ const ROOT=path.dirname(fileURLToPath(import.meta.url));
 export function pickSystemLanguage(list){const first=(Array.isArray(list)?list:[list]).map(x=>String(x||'').trim().toLowerCase()).find(Boolean);if(!first)return 'pt-BR';const base=first.split(/[-_]/)[0];return base==='pt'?'pt-BR':['es','fr','de','en'].includes(base)?base:'en';}
 const OVERLAY_PRESETS=['compact','cinematic','minimal','steam','ps5'];
 function overlayPresetOk(v){return OVERLAY_PRESETS.includes(v)||/^ref:[a-z0-9-]+$/.test(String(v||''));}
-export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,launcherExecutable=null,onLanguageChange=null,onStartupChange=null,systemLanguages=null,brandFetch=null,xboxLogin=null,readShortcut=null,fileIcon=null,installedRegQuery=null,onAchievementUnlocked=null,onOverlayEvent=null,onOpenManager=null,startInjector=false,injectorOptions={},onSteamNeedsIntegration=null,epicLogin=null,pageFetch=null,secretBox=null,psnLogin=null,onApplyUpdate=null,imageThumb=null,imageCompress=null,heroFromCover=null,iconResize=null,imageValidate=null,imageConvert=null,demoExecutable=process.execPath,providersFactory=(cfg,dir)=>new Providers(cfg,dir,{convertImage:imageConvert,compressImage:imageCompress,heroFromCover,defaultServer:(()=>{try{return String(JSON.parse(fs.readFileSync(path.join(ROOT,'package.json'),'utf8')).taigaServer||'');}catch{return '';}})()})}={}){
+export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,launcherExecutable=null,onLanguageChange=null,onStartupChange=null,systemLanguages=null,brandFetch=null,xboxLogin=null,readShortcut=null,fileIcon=null,installedRegQuery=null,onAchievementUnlocked=null,onOverlayEvent=null,onOpenManager=null,startInjector=false,injectorOptions={},onSteamNeedsIntegration=null,epicLogin=null,pageFetch=null,secretBox=null,psnLogin=null,onApplyUpdate=null,imageThumb=null,imageCompress=null,heroFromCover=null,artNormalize=null,iconResize=null,imageValidate=null,imageConvert=null,demoExecutable=process.execPath,providersFactory=(cfg,dir)=>new Providers(cfg,dir,{convertImage:imageConvert,compressImage:imageCompress,heroFromCover,defaultServer:(()=>{try{return String(JSON.parse(fs.readFileSync(path.join(ROOT,'package.json'),'utf8')).taigaServer||'');}catch{return '';}})()})}={}){
  fs.mkdirSync(dataDir,{recursive:true});
+ // Arte normalizada só na hora de injetar na Steam (capa, banner, fundo e logo); o arquivo original fica guardado.
+ // No modo --headless (ELECTRON_RUN_AS_NODE) não existe nativeImage: um processo Electron auxiliar faz o recorte.
+ let artHelper=null,artNet=null,artSock=null,artHelperReady=null,artHelperSeq=0,artHelperFailed=false;const artJobs=new Map();
+ const clearArtJobs=()=>{for(const j of artJobs.values()){clearTimeout(j.t);j.resolve(null);}artJobs.clear();};
+ const dropArtHelper=()=>{const s=artSock;artSock=null;try{s?.destroy();}catch{}try{artNet?.close();}catch{}artNet=null;const c=artHelper;artHelper=null;if(c)try{c.kill();}catch{}artHelperReady=null;clearArtJobs();};
+ const stopArtHelper=()=>{dropArtHelper();};
+ const startArtHelper=()=>{
+  if(artHelperReady)return artHelperReady;
+  artHelperReady=new Promise(resolve=>{
+   if(artHelperFailed)return resolve();
+   try{
+    const token=crypto.randomBytes(12).toString('hex');
+    const srv=net.createServer(sock=>{
+     if(artSock){sock.destroy();return;}
+     artSock=sock;let buf='',authed=false;sock.setEncoding('utf8');
+     sock.on('data',d=>{buf+=d;let i;while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i);buf=buf.slice(i+1);if(!line.trim())continue;let m;try{m=JSON.parse(line);}catch{continue;}
+      if(!authed){if(m.token!==token){sock.destroy();return;}authed=true;continue;}
+      const j=artJobs.get(m.id);if(!j)continue;clearTimeout(j.t);artJobs.delete(m.id);j.resolve(typeof m.b64==='string'?Buffer.from(m.b64,'base64'):null);}});
+     sock.on('error',()=>{});sock.on('close',()=>{if(artSock===sock){artSock=null;artHelperReady=null;clearArtJobs();}});
+     resolve();
+    });
+    artNet=srv;
+    srv.on('error',()=>{dropArtHelper();resolve();});
+    srv.listen(0,'127.0.0.1',()=>{
+     let port=0;try{port=srv.address().port;}catch{}
+     const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
+     const child=spawn(process.execPath,[path.join(ROOT,'desktop','art-helper'),String(port),token],{env,windowsHide:true,stdio:'ignore'});artHelper=child;
+     child.on('error',()=>{artHelperFailed=true;dropArtHelper();resolve();});
+     child.on('exit',()=>{if(artHelper===child)dropArtHelper();resolve();});
+    });
+   }catch{artHelperFailed=true;dropArtHelper();resolve();}
+  });
+  return artHelperReady;
+ };
+ const helperNormalize=async(bytes,kind)=>{
+  if(artHelperFailed)return null;
+  try{
+   await startArtHelper();if(!artSock)return null;
+   return await new Promise(resolve=>{const id=++artHelperSeq,job={resolve};job.t=setTimeout(()=>{artJobs.delete(id);resolve(null);},15000);artJobs.set(id,job);try{artSock.write(JSON.stringify({id,kind,b64:bytes.toString('base64')})+'\n');}catch{clearTimeout(job.t);artJobs.delete(id);resolve(null);}});
+  }catch{return null;}
+ };
+ const normalizeArt=async(bytes,kind)=>{
+  try{
+   if(typeof artNormalize==='function'){const out=await artNormalize(bytes,kind);return Buffer.isBuffer(out)&&out.length?out:bytes;}
+   if(process.versions.electron&&process.env.ELECTRON_RUN_AS_NODE){const out=await helperNormalize(bytes,kind);return Buffer.isBuffer(out)&&out.length?out:bytes;}
+  }catch{}
+  return bytes;
+ };
  const configFile=path.join(dataDir,'config.json'),dbFile=path.join(dataDir,'games.json');
  let config=json(configFile,{emulator:'',steamDir:'',account:'',roots:[],sgdbKey:'',igdbId:'',igdbSecret:'',raUser:'',raKey:'',adminToken:crypto.randomBytes(32).toString('hex'),readToken:crypto.randomBytes(32).toString('hex')});
  openSecrets(config,secretBox);const saveConfig=()=>save(configFile,sealSecrets(config,secretBox));
@@ -403,7 +452,20 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
  // Roda tarefas com no máximo N ao mesmo tempo.
  async function pool(items,n,fn){let next=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(next<items.length&&!closed){const it=items[next++];try{await fn(it);}catch{}}}));}
  // Imagens oficiais guardadas da loja (capa, horizontal, fundo e logo) para o que ainda falta.
- async function quickStoreArt(g){const im=g?.storeImages||{};let got=false;for(const [kind,url] of [['cover',im.cover],['wide',im.wide],['hero',im.wide],['logo',im.logo]]){if(!url||g.art?.[kind]||g.artPinned?.[kind])continue;try{g.art={...(g.art||{}),[kind]:await providers.image(url)};got=true;}catch{}}return got;}
+ // Dimensões (só o cabeçalho) de uma arte guardada, para reconhecer o wallpaper da loja.
+ function artDims(name){try{const b=fs.readFileSync(path.join(dataDir,'art',path.basename(String(name||''))));
+  if(b[0]===137&&b[1]===80&&b[2]===78&&b[3]===71)return {width:b.readUInt32BE(16),height:b.readUInt32BE(20)};
+  if(b[0]===255&&b[1]===216){for(let i=2;i+9<b.length;){if(b[i]!==255){i++;continue;}const m=b[i+1];
+   if((m>=192&&m<=195)||(m>=197&&m<=199)||(m>=201&&m<=203)||(m>=205&&m<=207)||(m>=209&&m<=211)||(m>=213&&m<=215))return {width:b.readUInt16BE(i+7),height:b.readUInt16BE(i+5)};
+   const len=b.readUInt16BE(i+2);if(len<2)break;i+=2+len;}}}catch{}return null;}
+ // Fundo que é o próprio wallpaper da loja (mesmo arquivo do banner, ~16:9): já traz o logo desenhado
+ // e a Steam somaria o logo separado por cima, em dobro. Nunca vale se foi escolhido à mão.
+ function wallpaperHero(g){if(!g?.art?.hero||g.art.hero!==g.art.wide||g.artPinned?.hero||g.artSources?.hero==='loja')return false;const d=artDims(g.art.hero),r=d?.width/d?.height;return r>=1.5&&r<=2.1;}
+ function dropWallpaperHero(g){if(!wallpaperHero(g))return false;delete g.art.hero;if(g.artSources)delete g.artSources.hero;g.coverCheckedAt=0;delete g.coverTries;return true;}
+ // Imagens oficiais guardadas da loja (capa, horizontal e logo) para o que ainda falta. O fundo NÃO
+ // é preenchido aqui: vem primeiro o oficial da Steam, depois o SteamGridDB filtrado, o gerado da
+ // capa e só por último o wallpaper da loja (providers.freeArt).
+ async function quickStoreArt(g){const dropped=dropWallpaperHero(g);const im=g?.storeImages||{};let got=false;for(const [kind,url] of [['cover',im.cover],['wide',im.wide],['logo',im.logo]]){if(!url||g.art?.[kind]||g.artPinned?.[kind])continue;try{g.art={...(g.art||{}),[kind]:await providers.image(url)};got=true;}catch{}}return got||dropped;}
  async function syncStoreLibraryNow(){
   const out={added:0,removed:0,installed:0,errors:[],stores:[]};
   let scanned=[];try{scanned=(await scanStores()).items||[];}catch{}
@@ -799,7 +861,9 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
  // O caminho do .exe só entra na assinatura quando não é o nome antigo: ao trocar TaigaPSP.exe por "Dante Launcher.exe",
  // os atalhos da Steam ficam pendentes e são regravados apontando para o executável novo.
  const exeMark=launcherExecutable&&!/(^|[\\/])TaigaPSP\.exe$/i.test(launcherExecutable)?launcherExecutable.toLowerCase():null;
- const signature=g=>digest(JSON.stringify([g.title,launcherExecutable&&!g.demo?g.uuid:g.path,...(exeMark&&!g.demo?[exeMark]:[]),g.demo?demoExecutable:launcherExecutable||config.emulator,launcherExecutable?null:g.profile,launcherExecutable?null:g.launch,launcherExecutable?null:config.launchers,g.media,Object.entries(g.art||{}).sort(),g.metadata,g.raId,g.bytes,g.installedBytes,g.platformName,g.sizeSynthetic,g.sizeBasis,g.sizeApproximate,[g.steamLink?.appId,g.steamLink?.about,g.steamLink?.language]]));
+ // Versão do formato de arte injetado na Steam: ao subir, os jogos já adicionados ficam pendentes e reaplicam.
+ const ART_PIPELINE='normalize-v2';
+ const signature=g=>digest(JSON.stringify([g.title,launcherExecutable&&!g.demo?g.uuid:g.path,...(exeMark&&!g.demo?[exeMark]:[]),g.demo?demoExecutable:launcherExecutable||config.emulator,launcherExecutable?null:g.profile,launcherExecutable?null:g.launch,launcherExecutable?null:config.launchers,g.media,ART_PIPELINE,Object.entries(g.art||{}).sort(),g.metadata,g.raId,g.bytes,g.installedBytes,g.platformName,g.sizeSynthetic,g.sizeBasis,g.sizeApproximate,[g.steamLink?.appId,g.steamLink?.about,g.steamLink?.language]]));
  const isFile=p=>{try{return fs.statSync(p).isFile();}catch(e){return /\.exe$/i.test(String(p))&&(e?.code==='EPERM'||e?.code==='EACCES');}};
  const metadataView=g=>{const m={...(g.metadata||{})};if(config.language&&m.summaryLanguage&&m.summaryLanguage!==config.language&&!g.metadataPinned?.summary&&m.summaryOriginal){m.summary=m.summaryOriginal;m.summaryLanguage=m.summaryOriginalLanguage||'en';}return m;};
  const sessions=new SessionStore(dataDir);let discoveryResult=null,scanStatus={newCandidates:0,errors:[]};
@@ -914,7 +978,7 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
    else{const launch=steamLaunchFor(g),exe=launch.exe,art=[];let icon='';
     for(const [kind,name] of Object.entries(g.art||{})){const src=path.join(dataDir,'art',path.basename(name));if(!isFile(src))continue;let bytes=fs.readFileSync(src),ext=imageType(bytes);
      if(kind==='icon'){try{bytes=await iconBytes(bytes,iconResize);icon=path.join(grid,'taiga-'+(g.uuid||g.id)+'_icon.ico');atomic(icon,bytes);}catch{icon='';}continue;}
-     const type={cover:0,hero:1,logo:2,wide:3}[kind];if(type===undefined||!['png','jpg'].includes(ext))continue;art.push({type,ext,b64:bytes.toString('base64')});}
+     const type={cover:0,hero:1,logo:2,wide:3}[kind];if(type===undefined)continue;bytes=await normalizeArt(bytes,kind);try{ext=imageType(bytes);}catch{continue;}if(!['png','jpg'].includes(ext))continue;art.push({type,ext,b64:bytes.toString('base64')});}
     if(!icon)icon=launcherIcon(grid);
     item={appid:previousId,name:g.title,exe:'"'+exe+'"',startDir:'"'+path.dirname(exe)+'"',options:launch.args||'',icon,art:[],taken:db.games.filter(o=>o!==g&&!o.demo&&o.bindings?.[config.account]).map(o=>Number(o.bindings[config.account])>>>0)};item.pendingArt=art;}
    const run=async it=>{let r=null;try{r=JSON.parse(await injector.evaluateShared('('+script+')('+JSON.stringify(it)+','+JSON.stringify(collectionNamesFor(g))+')'));}catch{}return r;};
@@ -961,7 +1025,7 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
    const executable=launch.exe,launchGame={...g,appId:oldId,launchOptions:launch.args};const id=upsert(root,launchGame,executable,path.dirname(executable));let icon='';const appliedArts={};
    for(const [kind,name] of Object.entries(g.art||{})){
     const suffix={cover:'p',wide:'',hero:'_hero',logo:'_logo',icon:'_icon'}[kind];if(suffix===undefined)continue;const src=path.join(dataDir,'art',path.basename(name));if(!isFile(src))throw Error('Arte selecionada não encontrada: '+kind+'. Escolha a imagem novamente.');
-    let bytes=fs.readFileSync(src),ext=imageType(bytes);if(kind==='icon'){bytes=await iconBytes(bytes,iconResize);ext='ico';}
+    let bytes=fs.readFileSync(src),ext=imageType(bytes);if(kind==='icon'){bytes=await iconBytes(bytes,iconResize);ext='ico';}else{bytes=await normalizeArt(bytes,kind);ext=imageType(bytes);}
     const dest=path.join(grid,id+suffix+'.'+ext);artWrites.push([dest,bytes]);appliedArts[kind]=dest;if(kind==='icon')icon=dest;
    }
    if(!icon)icon=launcherIcon(grid);
@@ -1400,7 +1464,7 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
      if(typeof body.id!=='string'||!body.id)throw Error('Tema inválido.');
      return send(await themes.uninstall(body.id));
     }
-    if(route==='/api/native-art-apply'){const g=getGame(body.id);if(!g.native||g.account!==config.account)throw Error('Reabra a biblioteca da conta selecionada.');validatePaths(false);const grid=path.join(config.steamDir,'userdata',config.account,'config/grid'),writes=[];for(const [kind,name] of Object.entries(g.art||{})){const suffix={cover:'p',wide:'',hero:'_hero',logo:'_logo',icon:'_icon'}[kind];if(suffix===undefined)continue;let bytes=fs.readFileSync(path.join(dataDir,'art',path.basename(name))),ext=imageType(bytes);if(kind==='icon'){bytes=await iconBytes(bytes,iconResize);ext='ico';}writes.push([path.join(grid,g.appId+suffix+'.'+ext),bytes]);}if(!writes.length)throw Error('Escolha uma arte primeiro.');const wasRunning=await win.running();if(wasRunning){const active=await win.activeAccount();if(active&&active!==config.account)throw Error('Selecione o perfil aberto na Steam antes de aplicar.');if(!body.restart)throw Error('Feche a Steam ou marque fechar e reabrir para aplicar.');await win.stopSteam(config.steamDir);}if(await win.running())throw Error('A Steam ainda está aberta.');const result=commitSteamFiles(writes,obsoleteArtwork(grid,writes.map(([f])=>f)),path.join(dataDir,'backups','native-art',config.account,Date.now().toString()));if(wasRunning&&body.restart)win.startSteam(config.steamDir,Number(config.steamDebugPort)||DEFAULT_DEBUG_PORT);return send({message:'Artes aplicadas. Confira na Steam.',result});}
+    if(route==='/api/native-art-apply'){const g=getGame(body.id);if(!g.native||g.account!==config.account)throw Error('Reabra a biblioteca da conta selecionada.');validatePaths(false);const grid=path.join(config.steamDir,'userdata',config.account,'config/grid'),writes=[];for(const [kind,name] of Object.entries(g.art||{})){const suffix={cover:'p',wide:'',hero:'_hero',logo:'_logo',icon:'_icon'}[kind];if(suffix===undefined)continue;let bytes=fs.readFileSync(path.join(dataDir,'art',path.basename(name))),ext=imageType(bytes);if(kind==='icon'){bytes=await iconBytes(bytes,iconResize);ext='ico';}else{bytes=await normalizeArt(bytes,kind);ext=imageType(bytes);}writes.push([path.join(grid,g.appId+suffix+'.'+ext),bytes]);}if(!writes.length)throw Error('Escolha uma arte primeiro.');const wasRunning=await win.running();if(wasRunning){const active=await win.activeAccount();if(active&&active!==config.account)throw Error('Selecione o perfil aberto na Steam antes de aplicar.');if(!body.restart)throw Error('Feche a Steam ou marque fechar e reabrir para aplicar.');await win.stopSteam(config.steamDir);}if(await win.running())throw Error('A Steam ainda está aberta.');const result=commitSteamFiles(writes,obsoleteArtwork(grid,writes.map(([f])=>f)),path.join(dataDir,'backups','native-art',config.account,Date.now().toString()));if(wasRunning&&body.restart)win.startSteam(config.steamDir,Number(config.steamDebugPort)||DEFAULT_DEBUG_PORT);return send({message:'Artes aplicadas. Confira na Steam.',result});}
     if(route==='/api/emulators-discover'){
      const roots=body.paths||defaultDiscoveryRoots(config,{appRoot:launcherExecutable?path.dirname(launcherExecutable):ROOT});const found=await inventory('emulators',roots);discoveryResult=found;const applied=applyDiscovery(config,found,{force:true});saveConfig();clearRetroArchCache();const moved=await reassignProfiles();return send({applied,moved:moved.changed,readyGames:moved.ready,...found});
     }
@@ -1871,7 +1935,7 @@ const coverDue=g=>{if(pendingFinish.has(g.id)||g.demo||g.hidden||g.native)return
 // Ícone de jogo de PC sem ícone em nenhum banco: logo do pacote (Xbox/Microsoft Store) ou o ícone do .exe.
 async function localIcon(g){const exe=g.launch?.exe&&/\.exe$/i.test(g.launch.exe)&&!/explorer\.exe$/i.test(g.launch.exe)&&g.profile!=='store'?g.launch.exe:g.path;if(!exe||!/\.exe$/i.test(exe)||!isFile(exe))return;const src=iconSourceFor(exe,g.gameRoot||'');let bytes=null;if(src.png){const b=fs.readFileSync(src.png);if(b.length<4*1024*1024&&imageType(b)==='png')bytes=b;}if(!bytes&&fileIcon&&(src.exe!==exe||!src.png))bytes=await fileIcon(src.exe||exe);if(!bytes?.length||imageType(bytes)!=='png')return;const name=digest(bytes)+'.png';atomic(path.join(dataDir,'art',name),bytes);g.art={...(g.art||{}),icon:name};g.artSources={...(g.artSources||{}),icon:src.png?'pacote':'executável'};}
 async function coverSweep(){if(closed||providers.offline)return;if(coverBusy){coverAgain=true;return;}coverBusy=true;let found=0,done=0;try{
-  {const quick=db.games.filter(g=>!g.hidden&&!g.demo&&g.storeImages&&artMissing(g).some(k=>g.storeImages[k==='hero'?'wide':k]));if(quick.length){let n=0;await pool(quick,8,async g=>{if(await quickStoreArt(g)){found++;if(++n%20===0)persist();}});persist();}}
+  {const quick=db.games.filter(g=>!g.hidden&&!g.demo&&(wallpaperHero(g)||(g.storeImages&&['cover','wide','logo'].some(k=>!g.art?.[k]&&!g.artPinned?.[k]&&g.storeImages[k]))));if(quick.length){let n=0;await pool(quick,8,async g=>{if(await quickStoreArt(g)){found++;if(++n%20===0)persist();}});persist();}}
   do{coverAgain=false;{const list=db.games.filter(coverDue).slice(0,40);let next=0;await Promise.all(Array.from({length:Math.min(3,list.length)},async()=>{while(next<list.length&&!closed){const g=list[next++];done++;const before=artMissing(g).length;g.coverCheckedAt=Date.now();g.coverTries=(g.coverTries||0)+1;g.artTriedApi=!!providers.sgAvailable?.();try{const appId=steamAppIdFor(g);if(appId&&artMissing(g).some(k=>k!=='icon'))await steamLink.apply(g,appId).catch(()=>{});if(!g.sgdbId&&providers.resolveSgdbId&&g.artTriedApi)await providers.resolveSgdbId(g,{steamAppId:appId}).catch(()=>{});if(g.sgdbId&&artMissing(g).length)await providers.enrich(g,{sgdb:{id:g.sgdbId},missingOnly:true}).catch(()=>{});if(!g.art?.cover&&providers.findCover)await providers.findCover(g);if(artMissing(g).some(k=>k!=='icon')&&providers.freeArt)await providers.freeArt(g).catch(()=>{});if(!g.art?.icon&&!g.artPinned?.icon&&['pc','store','custom'].includes(g.profile))await localIcon(g).catch(()=>{});const after=artMissing(g).length;if(after<before)found++;if(!after||g.art?.cover&&after<before)delete g.coverTries;}catch{}if(done%5===0)persist();}}));}persist();
   // Coleção grande recém-adicionada (primeiro uso): continua até todos terem passado, sem esperar o próximo ciclo.
   if(!coverAgain&&done<600&&!closed&&db.games.some(coverDue))coverAgain=true;}while(coverAgain&&!closed);}finally{coverBusy=false;}if(found){try{injector?.reload?.()?.catch?.(()=>{});}catch{}setTimeout(()=>refreshSteamLive(),5000).unref?.();}}
@@ -1935,6 +1999,7 @@ if(startInjector){setTimeout(()=>coverSweep().catch(()=>{}),15000).unref?.();con
   }
   if(renamed.length){persist();nglNote('Recomp: '+renamed.length+' jogo(s) renomeado(s) para o título real.');try{sync(renamed.map(g=>g.id),{});}catch{}try{injector?.reload().catch(()=>{});}catch{}}
  }catch{}
+ server.on('close',stopArtHelper);
  return {server,dataDir,injector,nglLog,nglBackend,getLanguage:()=>config.language||sysLang,startWithWindows:()=>config.preferences?.startWithWindows!==false,findPorts:()=>findPortsNearConsoleGames()};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
