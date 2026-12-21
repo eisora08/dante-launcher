@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+  <title>Xbox 360 v2</title>
+  <meta name="duration" content="5000">
+  <meta width="640" height="200">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    body { transform-origin: center center; }
+  </style>
+  <script src="/presets/_shim.js"></script>
+</head>
+<body>
+  <div class="box">
+    <div class="achievement-wrapper" id="wrapper">
+      <div class="achievement-inside">
+        <div class="achievement-art">
+          <div class="art-outer">
+            <div class="outer-line line-grey"></div>
+            <div class="outer-line line-green"></div>
+          </div>
+          <div class="art-inner">
+            <img class="art-phase-1 art-altered" id="phaseIcon" alt="">
+            <svg class="art-phase-2" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="230 -4 330 320" aria-hidden="true">
+              <defs>
+                <linearGradient id="xbox360-a"><stop offset=".011" stop-color="#fff"/><stop offset=".32" stop-color="#fffffe"/><stop offset=".431" stop-color="#fdfdf9"/><stop offset=".51" stop-color="#fafbf1"/><stop offset=".574" stop-color="#f5f8e5"/><stop offset=".629" stop-color="#eff3d4"/><stop offset=".678" stop-color="#e8eebe"/><stop offset=".722" stop-color="#dfe7a2"/><stop offset=".762" stop-color="#d5e080"/><stop offset=".798" stop-color="#c9d756"/><stop offset=".832" stop-color="#bacf20"/><stop offset=".891" stop-color="#97c129"/><stop offset=".962" stop-color="#6bb42f"/><stop offset="1" stop-color="#58ae31"/></linearGradient>
+                <radialGradient id="xbox360-b" cx="268.898" cy="327.506" gradientTransform="matrix(1.1328 0 0 -1.083 18.92 500.022)" gradientUnits="userSpaceOnUse" r="96.352" xlink:href="#xbox360-a"/>
+                <radialGradient id="xbox360-c" cx="-909.589" cy="327.506" gradientTransform="matrix(-1.1328 0 0 -1.083 -564.612 500.022)" gradientUnits="userSpaceOnUse" r="96.352" xlink:href="#xbox360-a"/>
+                <linearGradient id="xbox360-d"><stop offset=".011" stop-color="#fff"/><stop offset=".326" stop-color="#fffffe"/><stop offset=".44" stop-color="#fdfdf9"/><stop offset=".52" stop-color="#fafbf1"/><stop offset=".586" stop-color="#f5f8e5"/><stop offset=".642" stop-color="#eff3d4"/><stop offset=".692" stop-color="#e8eebe"/><stop offset=".737" stop-color="#dfe7a2"/><stop offset=".778" stop-color="#d5e080"/><stop offset=".815" stop-color="#c9d756"/><stop offset=".848" stop-color="#bacf20"/><stop offset=".855" stop-color="#b4cc22"/><stop offset=".896" stop-color="#91bf2a"/><stop offset=".935" stop-color="#74b62e"/><stop offset=".971" stop-color="#5fb031"/><stop offset="1" stop-color="#58ae31"/></linearGradient>
+                <radialGradient id="xbox360-e" cx="-485.358" cy="262.327" gradientTransform="matrix(-.9659 -.7017 -.8867 1.1157 151.95 -433.33)" gradientUnits="userSpaceOnUse" r="86.042" xlink:href="#xbox360-d"/>
+                <radialGradient id="xbox360-f" cx="203.369" cy="695.372" gradientTransform="matrix(.9659 -.7017 .8867 1.1157 -411.803 -433.33)" gradientUnits="userSpaceOnUse" r="86.041" xlink:href="#xbox360-d"/>
+                <radialGradient id="xbox360-g" cx="343.529" cy="359.513" gradientTransform="matrix(1.0751 0 0 -1.0785 11.64 499.367)" gradientUnits="userSpaceOnUse" r="250.826"><stop offset=".028" stop-color="#fff"/><stop offset=".105" stop-color="#e3e2e3"/><stop offset=".259" stop-color="#b3b1b2"/><stop offset=".377" stop-color="#969696"/><stop offset=".444" stop-color="#8c8c8d"/><stop offset=".518" stop-color="#919191"/><stop offset=".606" stop-color="#9f9f9f"/><stop offset=".7" stop-color="#b8b7b7"/><stop offset=".798" stop-color="#dcdcdc"/><stop offset=".809" stop-color="#e1e1e1"/></radialGradient>
+              </defs>
+              <path d="m300.3 32.9c25.4-7.6 62.1 2.1 95.2 24.2l.4 153.5c-12.1-2.4-24.8-7.5-36.6-14.2-12.1-6.9-24.1-15.9-36.6-26.5l31.8-81.7c-16.5-10.7-80.9-28.9-72.6-38.2 8.4-9.2 18.4-17.1 18.4-17.1z" fill="url(#xbox360-b)"/>
+              <path d="m489 32.9c-25.4-7.6-62.1 2.1-95.2 24.2l-.4 153.5c12.1-2.4 24.8-7.5 36.6-14.2 12.1-6.9 24.1-15.9 36.6-26.5l-31.8-81.7c16.5-10.7 80.9-28.9 72.6-38.2-8.4-9.2-18.4-17.1-18.4-17.1z" fill="url(#xbox360-c)"/>
+              <path d="m300.2 272.4 86.4-98.1-32.1-86c-13.5 11.2-26.8 24.8-39.2 40.4-30.4 38.3-56.9 92.2-47.7 108.1s32.6 35.6 32.6 35.6z" fill="url(#xbox360-e)"/>
+              <path d="m489.2 272.3-86.4-98.1 32.1-86c13.5 11.2 26.8 24.8 39.2 40.4 30.4 38.3 56.9 92.2 47.7 108.1s-32.6 35.6-32.6 35.6z" fill="url(#xbox360-f)"/>
+              <path d="m275.6 248c-20.8-26.1-33.3-59.2-33.3-95.2 0-40.3 15.5-76.9 41-104.1 0 0 26.6 11.8 71.4 39.5-100 103.6-79.1 159.8-79.1 159.8zm119.1-189.3c0-.1-.1-.1 0 0 60.9-44.1 98.8-22 98.8-22-26.6-22.9-61.1-36.7-98.9-36.7s-72.3 13.8-98.9 36.7c0 0 37.9-22.7 98.9 21.9m-110 199.4c27.7 29.1 66.7 47.3 110 47.3 43.4 0 82.5-18.2 110.2-47.5 0 0-16.1-66.6-110.7-136.6-84.8 62.7-109.5 136.8-109.5 136.8zm229.2-10c20.8-26.1 33.3-59.2 33.3-95.2 0-40.3-15.6-76.9-41-104.1 0 0-26.6 11.8-71.4 39.5 100 103.6 79.1 159.8 79.1 159.8z" fill="url(#xbox360-g)"/>
+            </svg>
+          </div>
+        </div>
+        <div class="achievement-text">
+          <div class="text-header">Achievement unlocked</div>
+          <div class="text-footer" id="achTitle"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      const metaDur = document.querySelector('meta[name="duration"]');
+      const baseTotal = Math.max(1, Number(metaDur?.content || 5000));
+      const wrapper = document.getElementById('wrapper');
+      const titleEl = document.getElementById('achTitle');
+      const iconEl = document.getElementById('phaseIcon');
+      const phase2 = document.querySelector('.art-phase-2');
+      let phaseTimer = null;
+      let hideTimer = null;
+      let closeTimer = null;
+
+      function notifyScreenshotReady(delayMs = 0) {
+        const safeDelay = Math.max(0, Number(delayMs) || 0);
+        setTimeout(() => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              window.api?.notificationRenderReady?.();
+            });
+          });
+        }, safeDelay);
+      }
+
+      function stopPhases() {
+        if (phaseTimer) { clearInterval(phaseTimer); phaseTimer = null; }
+      }
+
+      window.api.onNotification((notificationData) => {
+        if (!notificationData || !notificationData.displayName) return;
+
+        if (titleEl) titleEl.textContent = notificationData.displayName;
+
+        const rawIcon = String(notificationData.iconPath || '');
+        const hasIcon = !!rawIcon;
+        if (hasIcon && iconEl) {
+          iconEl.src = (rawIcon.startsWith('http:') || rawIcon.startsWith('https:') || rawIcon.startsWith('data:') || rawIcon.startsWith('file:'))
+            ? rawIcon
+            : 'file:///' + rawIcon;
+          iconEl.style.display = '';
+        } else if (iconEl) {
+          iconEl.style.display = 'none';
+        }
+
+        const root = document.body;
+        const scale = parseFloat(notificationData.scale || 1);
+        root.style.transform = `scale(${scale})`;
+        root.style.transformOrigin = 'center center';
+
+        const payloadDur = Number(notificationData.duration || 0);
+        const total = payloadDur > 0 ? payloadDur : baseTotal;
+
+        if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+        if (closeTimer) { clearTimeout(closeTimer); closeTimer = null; }
+        stopPhases();
+        if (iconEl) iconEl.classList.add('art-altered');
+        if (phase2) phase2.classList.remove('art-altered');
+        wrapper.classList.remove('achievement-closing');
+        wrapper.classList.remove('achievement-unlocked');
+        void wrapper.offsetWidth;
+        wrapper.classList.add('achievement-unlocked');
+
+        if (hasIcon && iconEl && phase2) {
+          phaseTimer = setInterval(() => {
+            const showIcon = phase2.classList.contains('art-altered');
+            iconEl.classList.toggle('art-altered', showIcon);
+            phase2.classList.toggle('art-altered', !showIcon);
+          }, 2000);
+        } else if (phase2) {
+          phase2.classList.add('art-altered');
+        }
+
+        notifyScreenshotReady(150);
+
+        hideTimer = setTimeout(() => {
+          stopPhases();
+          // On close, lock the phase to the Xbox logo and pulse it.
+          if (iconEl) iconEl.classList.remove('art-altered');
+          if (phase2) phase2.classList.add('art-altered');
+          // Reverse the expansion: pill collapses back into the circle before closing.
+          wrapper.classList.remove('achievement-unlocked');
+          wrapper.classList.add('achievement-closing');
+          closeTimer = setTimeout(() => {
+            wrapper.classList.remove('achievement-closing');
+            window.api.closeNotificationWindow();
+          }, 520);
+        }, total);
+      });
+    });
+  </script>
+</body>
+</html>

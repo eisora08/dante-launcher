@@ -1,0 +1,173 @@
+/* Xbox 360 v2 — réplica de la plantilla de referencia (pill expansible con anillos rotando). */
+.box {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.achievement-wrapper {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .2s ease, visibility .2s ease;
+  border-radius: 30px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
+}
+
+.achievement-wrapper.achievement-unlocked {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Keep the wrapper visible while the pill contracts back into the circle on close. */
+.achievement-wrapper.achievement-closing {
+  opacity: 1;
+  visibility: visible;
+}
+
+.achievement-wrapper.achievement-closing .achievement-text {
+  transition: opacity .2s ease;
+}
+
+/* Pulse the Xbox logo while the pill collapses back into the circle. */
+.achievement-wrapper.achievement-closing .art-phase-2.art-altered {
+  animation: achievement-closing-logo-pulse .3s ease-in-out infinite alternate;
+}
+
+@keyframes achievement-closing-logo-pulse {
+  from { transform: translate(-50%, -50%) scale(1); }
+  to { transform: translate(-50%, -50%) scale(1.2); }
+}
+
+.achievement-inside {
+  display: flex;
+  align-items: center;
+  width: 60px;
+  height: 60px;
+  background: #474e4f;
+  border-radius: 30px;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, .55);
+  overflow: hidden;
+  transition: width .45s cubic-bezier(.79, .14, .15, .86);
+}
+
+.achievement-wrapper.achievement-unlocked .achievement-inside {
+  width: 280px;
+}
+
+.achievement-art {
+  position: relative;
+  flex: none;
+  width: 60px;
+  height: 60px;
+  background: #060906;
+  border-radius: 360px;
+  transform: scale(1.5);
+  transition: transform .45s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+}
+
+.achievement-wrapper.achievement-unlocked .achievement-art {
+  transform: scale(1);
+}
+
+.art-outer {
+  position: absolute;
+  inset: 0;
+  animation: achievement-unlocked-ring-rotate-animation 20s linear infinite;
+  pointer-events: none;
+}
+
+.outer-line {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 360px;
+}
+
+.line-grey {
+  width: 75%;
+  height: 75%;
+  border: 2.5px solid #b8b4b0;
+}
+
+.line-green {
+  width: 79%;
+  height: 79%;
+  border-top: 3px solid #cdf75e;
+  opacity: 1;
+}
+
+@keyframes achievement-unlocked-ring-rotate-animation {
+  from { transform: rotate(-45deg); }
+  to { transform: rotate(315deg); }
+}
+
+.art-inner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  height: 100%;
+  max-width: 60%;
+  max-height: 60%;
+  z-index: 1;
+}
+
+.art-phase-1,
+.art-phase-2 {
+  opacity: 0;
+  transition: opacity .25s ease;
+}
+
+.art-phase-1.art-altered,
+.art-phase-2.art-altered {
+  opacity: 1;
+}
+
+img.art-phase-1 {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 360px;
+  object-fit: cover;
+}
+
+svg.art-phase-2 {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+}
+
+.achievement-text {
+  margin-left: 12px;
+  margin-right: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: #ffffff;
+  opacity: 0;
+  transition: opacity .3s ease .15s;
+}
+
+.achievement-wrapper.achievement-unlocked .achievement-text {
+  opacity: 1;
+}
+
+.text-header {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #ffffff;
+}
+
+.text-footer {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #cfd8d3;
+  text-overflow: ellipsis;
+}
