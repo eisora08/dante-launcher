@@ -98,7 +98,7 @@ const SVG_ARROW = '<svg version="1.1" xmlns="http://www.w3.org/2000/svg" class="
 function steamButton(icon: string, label: string, act: string, menuLabel: string): string {
 	// Same compact native install button for both states (Install and Pause):
 	// measured live at 164x46 with Steam's own classes.
-	return `<div class="_1U-YrJoaZK4-" data-taiga-btn="1"><div class="_1FnJ6dPuknQFQ2RTpKTI16 _1hhB2Wf7iExA15zh_lDQ_y Panel"><div class="KdVXoRuMVqo- ucMtLnTJ6s4- Focusable" tabindex="0" role="button" data-taiga-act="${act}">${icon}<div class="YlC8r-Sh-6g-">${esc(label)}</div></div><div class="_2q-gZ3XJzlvSGHSF-GvSmi _2AzIX5kl9k6JnxLfR5H4kX Focusable" aria-label="${esc(menuLabel)}" title="${esc(menuLabel)}" tabindex="0" role="button" data-taiga-act="menu">${SVG_ARROW}</div></div></div>`;
+	return `<div class="_1U-YrJoaZK4-" data-taiga-btn="1"><div class="-hiWGIFEsJs- _9gONNZuvStI- Panel"><div class="KdVXoRuMVqo- ucMtLnTJ6s4- Focusable" tabindex="0" role="button" data-taiga-act="${act}">${icon}<div class="YlC8r-Sh-6g-">${esc(label)}</div></div><div class="HAmKIz4fv-I- ucMtLnTJ6s4- Focusable" aria-label="${esc(menuLabel)}" title="${esc(menuLabel)}" tabindex="0" role="button" data-taiga-act="menu">${SVG_ARROW}</div></div></div>`;
 }
 // Se a Steam mudar as classes numa atualização, o mesmo botão é desenhado com estilo próprio (azul da Steam).
 function ensureFallbackStyle(box: HTMLElement): void {
