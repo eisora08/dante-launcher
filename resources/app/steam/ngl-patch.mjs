@@ -665,6 +665,20 @@ const PATCHES = [
     replace: '!d.dante_overlay_custom&&d.simulation_enabled!==!0&&g2(d,t,Math.floor(n/1e3))',
   },
   {
+    // Current Steam builds keep CClientNotificationAchievement private. shared.notify.js exposes
+    // an identical wire encoder as __TAIGA_ACHIEVEMENT_PROTO__; use it when export lookup fails.
+    name: 'achievement proto fallback lookup',
+    find: 'return Sd||null}function ng(){if(vr&&(window.clearTimeout(vr),vr=null)',
+    replace: 'return Sd||window.__TAIGA_ACHIEVEMENT_PROTO__||null}function ng(){if(vr&&(window.clearTimeout(vr),vr=null)',
+  },
+  {
+    // Never render the bundle's fake DOM toast: native mode must use Steam's own NotificationStore
+    // toast only (and custom mode is handled by Dante overlay via dante_overlay_custom).
+    name: 'disable fake DOM achievement toast fallback',
+    find: 'if(p2(e,t)){k(`Native achievement notification shown: ${e}/${t.name}`);return}pP();let a=await Zp(e);',
+    replace: 'if(p2(e,t)){k(`Native achievement notification shown: ${e}/${t.name}`);return}return;let a=await Zp(e);',
+  },
+  {
     // Info button (show game details): the fallback was a 40x40 solid grey box.
     // Native (measured live) is a 32x32 icon button: padding 7, radius 4,
     // background rgba(172,178,201,.14), icon 18x18 at 50% white. Use the
