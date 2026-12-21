@@ -1836,6 +1836,9 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
  // cada 20 s mesmo quando o jogo foi aberto por fora; o log do emulador antecipa desbloqueios do RetroAchievements.
  const progressMarks=new Map();let liveBusy=false;
  const nativeSteamRunning=new Map(); // appid real -> {game, startedAt}
+ const nativeWatchFiles=new Map();
+ const unwatchNativeProgress=appid=>{const w=nativeWatchFiles.get(appid);if(!w)return;nativeWatchFiles.delete(appid);try{fs.unwatchFile(w.file,w.listener);}catch{}};
+ const watchNativeProgress=(appid,g,file)=>{if(!file)return;try{const abs=path.resolve(file);const prev=nativeWatchFiles.get(appid);if(prev&&prev.file===abs)return;if(prev)unwatchNativeProgress(appid);const listener=(curr,old)=>{if(curr.mtimeMs!==old.mtimeMs)achievementManager.get(g,{live:true}).catch(()=>{});};const sw=fs.watchFile(abs,{interval:1000},listener);try{sw?.unref?.();}catch{}nativeWatchFiles.set(appid,{file:abs,listener});}catch{}};
   const nativeSteamNoGame=new Set();let nativeSteamWarnAt=0;
  // games.json es la lista de juegos inyectados; los juegos de Steam oficiales salen de
  // appmanifest_*.acf (installedGames) y de cache/steam-owned-<account>.json (ownedGames).
@@ -1850,9 +1853,9 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
  const steamLibraryGame=appid=>{const n=Number(appid);if(!steamLibCache||Date.now()-steamLibCache.at>30000)steamLibCache={at:Date.now(),idx:steamLibraryIndex()};const item=steamLibCache.idx.get(n);if(!item)return null;
   let art={};try{art={...cacheArt(config.steamDir,n),...localArt(config.steamDir,config.account,n)};}catch{}
   return {id:'steam-'+config.account+'-'+n,uuid:steamLibraryUuid(n),appId:n,title:item.title,art,native:true,steamLink:{appId:n}};};
- const liveTimer=setInterval(async()=>{if(closed||liveBusy)return;liveBusy=true;try{for(const g of db.games){if(g.hidden||g.demo||!g.uuid)continue;let running=false;try{running=!!sessions.forGame(g.uuid,config.account)?.running;}catch{}if(running){try{await achievementManager.get(g,{live:true});}catch{}continue;}const f=achievementManager.cached(g)?.progressFile;if(!f)continue;let m;try{m=fs.statSync(f).mtimeMs;}catch{continue;}const old=progressMarks.get(g.id);progressMarks.set(g.id,m);if(old!==undefined&&old!==m)try{await achievementManager.get(g);}catch{}}for(const s of nativeSteamRunning.values()){try{await achievementManager.get(s.game,{live:true});}catch{}}}finally{liveBusy=false;}},8000);liveTimer.unref?.();
+ const liveTimer=setInterval(async()=>{if(closed||liveBusy)return;liveBusy=true;try{for(const g of db.games){if(g.hidden||g.demo||!g.uuid)continue;let running=false;try{running=!!sessions.forGame(g.uuid,config.account)?.running;}catch{}if(running){try{await achievementManager.get(g,{live:true});}catch{}continue;}const f=achievementManager.cached(g)?.progressFile;if(!f)continue;let m;try{m=fs.statSync(f).mtimeMs;}catch{continue;}const old=progressMarks.get(g.id);progressMarks.set(g.id,m);if(old!==undefined&&old!==m)try{await achievementManager.get(g,{live:true});}catch{}}for(const s of nativeSteamRunning.values()){try{await achievementManager.get(s.game,{live:true});}catch{}}}finally{liveBusy=false;}},8000);liveTimer.unref?.();
  const repackerWatcher=new RepackerWatcher({env:process.env,log:m=>nglNote('[conquistas] '+m),onChange:appid=>{try{for(const g of db.games){if(g.hidden||g.demo||!g.uuid)continue;const ids=[g.metadataSteamAppId,g.achievementSettings?.steamAppId,g.native?g.appId:null,...Object.values(g.bindings||{})].filter(Boolean).map(String);if(ids.includes(String(appid)))achievementManager.get(g).catch(()=>{});}}catch{}}});repackerWatcher.start();
- const progressWatcher=new ProgressFileWatcher({log:m=>nglNote('[conquistas] '+m),onFile:f=>{try{for(const g of db.games){if(g.hidden||g.demo||!g.uuid)continue;if(achievementManager.cached(g)?.progressFile===f){achievementManager.get(g).catch(()=>{});break;}}}catch{}}});
+ const progressWatcher=new ProgressFileWatcher({log:m=>nglNote('[conquistas] '+m),onFile:f=>{try{for(const g of db.games){if(g.hidden||g.demo||!g.uuid)continue;if(achievementManager.cached(g)?.progressFile===f){achievementManager.get(g,{live:true}).catch(()=>{});break;}}for(const s of nativeSteamRunning.values()){if(achievementManager.cached(s.game)?.progressFile===f){achievementManager.get(s.game,{live:true}).catch(()=>{});break;}}}catch{}}});
  const refreshProgressFiles=()=>{try{const files=[];for(const g of db.games){if(!g.uuid||g.hidden||g.demo)continue;try{const f=achievementManager.cached(g)?.progressFile;if(f)files.push(f);}catch{}const ids=[g.metadataSteamAppId,g.achievementSettings?.steamAppId,...Object.values(g.bindings||{})].filter(Boolean);for(const id of new Set(ids))for(const d of repackerSaveDirs(id,process.env))for(const n of ['achievements.json','achievements.ini','user_stats.ini'])files.push(path.join(d,n));}for(const s of nativeSteamRunning.values()){try{const f=achievementManager.cached(s.game)?.progressFile;if(f)files.push(f);}catch{}}progressWatcher.setFiles(files);}catch{}};
  refreshProgressFiles();const progressRefreshTimer=setInterval(refreshProgressFiles,30000);progressRefreshTimer.unref?.();
  // Juegos oficiales de Steam: RunningApps del CEF inyectado da el arranque real (AppID, no shortcut).
@@ -1881,6 +1884,7 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
   try{
    for(const [appid,s] of [...nativeSteamRunning])if(!live.has(appid)){
     nativeSteamRunning.delete(appid);
+    unwatchNativeProgress(appid);
     const secs=Math.max(1,Math.round((Date.now()-s.startedAt)/1000));
     const rec={id:crypto.randomUUID(),uuid:s.game.uuid,gameId:s.game.id,account:config.account,
      startedAt:new Date(s.startedAt).toISOString(),endedAt:new Date().toISOString(),
@@ -1894,8 +1898,9 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
     if(nativeSteamRunning.has(appid))continue;
     const g=steamNativeView(gameForSteamAppId(appid));if(!g){if(!nativeSteamNoGame.has(appid)){nativeSteamNoGame.add(appid);nglNote('[sesion] Steam oficial sin juego para appid '+appid);}continue;}
     nativeSteamRunning.set(appid,{game:g,startedAt:Date.now()});
+    try{watchNativeProgress(appid,g,path.join(config.steamDir||'','appcache','stats','UserGameStats_'+config.account+'_'+appid+'.bin'));}catch{}
     sendNativeSession(g,'nowplaying',0,0);
-    achievementManager.get(g,{live:true}).catch(()=>{}).finally(()=>{try{refreshProgressFiles();}catch{}});
+    achievementManager.get(g,{live:true}).catch(()=>{}).finally(()=>{try{const f=achievementManager.cached(g)?.progressFile;if(f)watchNativeProgress(appid,g,f);refreshProgressFiles();}catch{}});
     nglNote('[sesion] Steam oficial abrió '+g.title+' · appid '+appid);
    }
   }catch(e){nglNote('[sesion] steam-native: '+e.message);}

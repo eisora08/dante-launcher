@@ -31,7 +31,7 @@
       description: a.description || '', desc: a.description || '',
       gameName: p.gameTitle || '', gameTitle: p.gameTitle || '', appName: p.gameTitle || '',
       headerPath: header, headerUrl: header, backgroundPath: bg, backgroundUrl: bg, backgroundImage: bg,
-      scale: 1,
+      scale: Number(p && p.scale) || 1,
       position: p.position || '',
       presetPosition: ({'top-center': 'center-top', 'bottom-center': 'center-bottom'})[p.position] || p.position || '',
       pos: ({'top-center': 'center-top', 'bottom-center': 'center-bottom'})[p.position] || p.position || '',

@@ -55,7 +55,6 @@ body {
   position: absolute;
   bottom: 0px;
   left: 28px;
-  filter: drop-shadow(7px 7px 10px RGBA(0, 0, 0, 0.4));
   padding: 8px 13px;
   transform: scale(var(--scale, 1));
   transform-origin: left bottom;
@@ -78,7 +77,6 @@ body {
   justify-content: center;
   align-items: center;
   border-radius: 10px;
-  filter: drop-shadow(3px 3px 3px RGBA(0, 0, 0, 0.2));
   color: white;
   font-family: "Font Awesome 5 Free";
   content: "\f095";

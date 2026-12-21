@@ -10,7 +10,6 @@
   visibility: hidden;
   transition: opacity .2s ease, visibility .2s ease;
   border-radius: 30px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
 }
 
 .achievement-wrapper.achievement-unlocked {

@@ -71,31 +71,30 @@
           return p.startsWith("file://") ? p : (String(p).startsWith("http:")||String(p).startsWith("https:")||String(p).startsWith("data:")||String(p).startsWith("file:") ? p : (String(p||'').startsWith('http:')||String(p||'').startsWith('https:')||String(p||'').startsWith('data:')||String(p||'').startsWith('file:') ? p : (String(p||'').startsWith('http:')||String(p||'').startsWith('https:')||String(p||'').startsWith('data:')||String(p||'').startsWith('file:') ? p : 'file:///'+p)));
         }
 
-        function preloadIcon(src, timeoutMs = 180) {
+        function preloadIcon(src, timeoutMs = 5000) {
           return new Promise((resolve) => {
             if (!src) {
               resolve("");
               return;
             }
             let settled = false;
-            const done = () => {
+            const onOk = () => {
               if (settled) return;
               settled = true;
+              clearTimeout(timer);
               resolve(src);
+            };
+            const onFail = () => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              resolve("");
             };
             const img = new Image();
             img.decoding = "async";
-            img.onload = done;
-            img.onerror = done;
-            const timer = setTimeout(done, timeoutMs);
-            img.onload = () => {
-              clearTimeout(timer);
-              done();
-            };
-            img.onerror = () => {
-              clearTimeout(timer);
-              done();
-            };
+            img.onload = onOk;
+            img.onerror = onFail;
+            const timer = setTimeout(onFail, timeoutMs);
             img.src = src;
           });
         }
@@ -153,15 +152,10 @@
           let scaleValue = 1;
           let iconSrc = "";
 
-          if (
-            notificationData &&
-            notificationData.displayName &&
-            notificationData.description &&
-            notificationData.iconPath
-          ) {
+          if (notificationData && notificationData.displayName) {
             titleEl.textContent = notificationData.displayName;
-            detailEl.textContent = notificationData.description;
-            iconSrc = toFileSrc(notificationData.iconPath);
+            if (notificationData.description) detailEl.textContent = notificationData.description;
+            iconSrc = notificationData.iconPath ? toFileSrc(notificationData.iconPath) : "";
             scaleValue = parseFloat(notificationData.scale || 1) || 1;
             ach.style.setProperty("--scale", scaleValue);
           }
@@ -237,13 +231,25 @@
             }, Math.max(0, inDur + 80));
           };
 
-          preloadIcon(iconSrc).then((readySrc) => {
-            if (seq !== notificationSeq) return;
-            if (readySrc) {
-              iconEl.src = readySrc;
-            }
-            startNotification();
-          });
+          if (iconEl) {
+            iconEl.style.visibility = "hidden";
+            if (!iconSrc) iconEl.removeAttribute("src");
+          }
+          startNotification();
+          if (iconSrc) {
+            preloadIcon(iconSrc).then((readySrc) => {
+              if (seq !== notificationSeq) return;
+              if (readySrc) {
+                iconEl.src = readySrc;
+                iconEl.style.visibility = "visible";
+                iconEl.style.animation = "none";
+                void iconEl.offsetWidth;
+                iconEl.style.animation = "";
+              } else {
+                iconEl.style.visibility = "hidden";
+              }
+            });
+          }
 
         });
       });

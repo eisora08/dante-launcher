@@ -64,9 +64,7 @@
   border-radius: 4px;
   overflow: hidden;
   background:#0c0f14;
-  box-shadow:
-    0 8px 22px rgba(0,0,0,.42),
-    0 0 0 1px rgba(255,255,255,.06) inset;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.06) inset;
   opacity: 0;
   z-index: 3;
   will-change: left, transform, opacity;

@@ -14,10 +14,7 @@
   width: 380px;
   max-width: 100%;
   background: rgba(33, 37, 41, 0.85);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   border-radius: var(--border-radius);
-  box-shadow: var(--shadow);
   overflow: hidden;
   opacity: 0;
   transform: translateY(50px);

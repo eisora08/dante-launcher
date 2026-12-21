@@ -254,15 +254,22 @@ window.addEventListener('DOMContentLoaded', () => {
     }, safeDelay);
   }
   window.api?.onNotification?.((notificationData) => {
-    if (notificationData &&
-        notificationData.displayName &&
-        notificationData.description &&
-        notificationData.iconPath) {
+    if (notificationData && notificationData.displayName) {
 
       document.querySelector(".title").textContent = notificationData.displayName;
-      document.querySelector(".desc").textContent = notificationData.description;
-      document.querySelector(".icon img").src = (String(notificationData.iconPath||'').startsWith('http:')||String(notificationData.iconPath||'').startsWith('https:')||String(notificationData.iconPath||'').startsWith('data:')||String(notificationData.iconPath||'').startsWith('file:') ? notificationData.iconPath : (String(notificationData.iconPath||'').startsWith('http:')||String(notificationData.iconPath||'').startsWith('https:')||String(notificationData.iconPath||'').startsWith('data:')||String(notificationData.iconPath||'').startsWith('file:') ? notificationData.iconPath : 'file:///'+notificationData.iconPath));
-
+      if (notificationData.description) document.querySelector(".desc").textContent = notificationData.description;
+      {
+        const _notifIcon = document.querySelector(".icon img");
+        if (notificationData.iconPath) {
+          const _ip = String(notificationData.iconPath || "");
+          _notifIcon.src = (_ip.startsWith("http:") || _ip.startsWith("https:") || _ip.startsWith("data:") || _ip.startsWith("file:")) ? _ip : "file:///" + _ip;
+          _notifIcon.style.visibility = "visible";
+          _notifIcon.onerror = () => { _notifIcon.style.visibility = "hidden"; };
+        } else {
+          _notifIcon.removeAttribute("src");
+          _notifIcon.style.visibility = "hidden";
+        }
+      }
       const total = Math.max(0, Number(metaDur?.content || baseTotal));
       // The CSS sequence ends at 7s + 0.5s; the declared display duration is
       // independent of that reference timeline (Auto currently uses 10s).

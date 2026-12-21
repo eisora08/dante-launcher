@@ -58,8 +58,6 @@ body {
   opacity: 0;
   transform: translateX(0) scale(var(--scale, 1));
   transform-origin: center center;
-  animation: slideIn var(--inDur, 500ms) ease-out forwards,
-    slideOut var(--outDur, 500ms) ease-in var(--outDelay, 3500ms) forwards;
 }
 
 .icon {

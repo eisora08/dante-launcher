@@ -15,9 +15,9 @@ body {
   --ach-width: 700px;
   --ach-collapsed-width: 100px;
   --timeline-scale: 1;
-  --ach-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.3);
+  --ach-shadow: none;
   --ach-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --rare-glow: 0 0 12px 3px rgba(16, 124, 16, 0.6), 0 0 6px 1px rgba(16, 124, 16, 0.3);
+  --rare-glow: none;
 }
 
 .ach {

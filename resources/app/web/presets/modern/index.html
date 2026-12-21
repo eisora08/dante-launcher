@@ -75,15 +75,22 @@
         }, safeDelay);
       }
       window.api.onNotification((notificationData) => {
-        if (notificationData &&
-            notificationData.displayName &&
-            notificationData.description &&
-            notificationData.iconPath) {
+        if (notificationData && notificationData.displayName) {
 
           document.querySelector(".achievement-title").textContent = notificationData.displayName;
-          document.querySelector(".achievement-description").textContent = notificationData.description;
-          document.querySelector(".achievement-icon").src = (String(notificationData.iconPath||'').startsWith('http:')||String(notificationData.iconPath||'').startsWith('https:')||String(notificationData.iconPath||'').startsWith('data:')||String(notificationData.iconPath||'').startsWith('file:') ? notificationData.iconPath : (String(notificationData.iconPath||'').startsWith('http:')||String(notificationData.iconPath||'').startsWith('https:')||String(notificationData.iconPath||'').startsWith('data:')||String(notificationData.iconPath||'').startsWith('file:') ? notificationData.iconPath : 'file:///'+notificationData.iconPath));
-          
+          if (notificationData.description) document.querySelector(".achievement-description").textContent = notificationData.description;
+          {
+            const _notifIcon = document.querySelector(".achievement-icon");
+            if (notificationData.iconPath) {
+              const _ip = String(notificationData.iconPath || "");
+              _notifIcon.src = (_ip.startsWith("http:") || _ip.startsWith("https:") || _ip.startsWith("data:") || _ip.startsWith("file:")) ? _ip : "file:///" + _ip;
+              _notifIcon.style.visibility = "visible";
+              _notifIcon.onerror = () => { _notifIcon.style.visibility = "hidden"; };
+            } else {
+              _notifIcon.removeAttribute("src");
+              _notifIcon.style.visibility = "hidden";
+            }
+          }
           // Apply scaling with proper container adjustments
           const root = document.body;
           const scale = parseFloat(notificationData.scale || 1);
