@@ -1136,7 +1136,7 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
  }});
  const watcher=new LibraryWatcher({ignoreDir:dataDir,onChange:root=>queue.add('library-check',{root},'library:'+root),onError:(root,error)=>log('watch',error.code||error.message)});
  function setWatchRoots(){if(config.preferences.watchFolders!==false)watcher.setRoots(config.roots||[]);else watcher.close();}
- const overlayRunningSeen=new Map();const collectSessions=()=>{if(closed)return;try{updatePresence();}catch{}try{sessions.recover();{const liveIds=new Set();for(const r of sessions.records()){if(r.status==='running'){liveIds.add(r.id);const prevSeen=overlayRunningSeen.get(r.id);overlayRunningSeen.set(r.id,{startedAt:r.startedAt||prevSeen?.startedAt||null,seconds:Number(r.seconds)||prevSeen?.seconds||0,uuid:r.uuid,gameId:r.gameId,title:r.title});if(!prevSeen){try{refreshProgressFiles();}catch{}if(config.overlayMode==='custom'&&config.overlayNowPlaying!==false){const g=db.games.find(x=>x.uuid===r.uuid||x.id===r.gameId);if(g&&!g.hidden&&!g.demo){const artOf=k=>{const v=g.art?.[k];return v&&/^[A-Za-z0-9._-]+$/.test(v)?`http://127.0.0.1:${port}/art/${v}`:'';};try{onOverlayEvent?.({type:'nowplaying',duration:Number(config.overlayDuration)||5000,position:config.overlayPosition||'bottom-right',scale:Number(config.overlayScale)||1,gameTitle:g.title,sub:'Playtime starting!',art:{hero:artOf('hero'),cover:artOf('cover'),wide:artOf('wide'),logo:artOf('logo')}});}catch{}}}}}}for(const [id,info] of [...overlayRunningSeen])if(!liveIds.has(id)){overlayRunningSeen.delete(id);if(config.overlayMode==='custom'&&config.overlayNowPlaying!==false){const g=db.games.find(x=>x.uuid===info.uuid||x.id===info.gameId);if(g&&!g.hidden&&!g.demo){const secs=Math.max(info.seconds||0,info.startedAt?Math.max(0,Math.round((Date.now()-Date.parse(info.startedAt))/1000)):0);if(secs>=10){const artOf=k=>{const v=g.art?.[k];return v&&/^[A-Za-z0-9._-]+$/.test(v)?`http://127.0.0.1:${port}/art/${v}`:'';};let totalSec=0;try{totalSec=sessions.forGame(g.uuid,config.account)?.seconds||0;}catch{}try{onOverlayEvent?.({type:'sessionend',duration:Number(config.overlayDuration)||5000,gameTitle:g.title,sessionSeconds:secs,totalSeconds:totalSec,position:config.overlayPosition||'bottom-right',scale:Number(config.overlayScale)||1,art:{hero:artOf('hero'),cover:artOf('cover'),wide:artOf('wide'),logo:artOf('logo')}});}catch{}}}}}}for(const record of sessions.records())if(record.status!=='running'&&!queue.jobs.some(j=>j.key==='session:'+record.id))queue.add('refresh-achievements',{uuid:record.uuid,gameId:record.gameId,sessionId:record.id,account:record.account},'session:'+record.id);}catch(error){log('sessions',error.message);}};
+ const overlayRunningSeen=new Map();const collectSessions=()=>{if(closed)return;try{updatePresence();}catch{}try{sessions.recover();{const liveIds=new Set();for(const r of sessions.records()){if(r.status==='running'){liveIds.add(r.id);const prevSeen=overlayRunningSeen.get(r.id);overlayRunningSeen.set(r.id,{startedAt:r.startedAt||prevSeen?.startedAt||null,seconds:Number(r.seconds)||prevSeen?.seconds||0,uuid:r.uuid,gameId:r.gameId,title:r.title});if(!prevSeen){try{refreshProgressFiles();}catch{}try{const g=db.games.find(x=>x.uuid===r.uuid||x.id===r.gameId);if(g&&!g.hidden&&!g.demo)achievementManager.get(g,{live:true}).catch(()=>{}).finally(()=>{try{refreshProgressFiles();}catch{}});}catch{}if(config.overlayMode==='custom'&&config.overlayNowPlaying!==false){const g=db.games.find(x=>x.uuid===r.uuid||x.id===r.gameId);if(g&&!g.hidden&&!g.demo){const artOf=k=>{const v=g.art?.[k];return v&&/^[A-Za-z0-9._-]+$/.test(v)?`http://127.0.0.1:${port}/art/${v}`:'';};try{onOverlayEvent?.({type:'nowplaying',duration:Number(config.overlayDuration)||5000,position:config.overlayPosition||'bottom-right',scale:Number(config.overlayScale)||1,gameTitle:g.title,sub:'Playtime starting!',art:{hero:artOf('hero'),cover:artOf('cover'),wide:artOf('wide'),logo:artOf('logo')}});}catch{}}}}}}for(const [id,info] of [...overlayRunningSeen])if(!liveIds.has(id)){overlayRunningSeen.delete(id);if(config.overlayMode==='custom'&&config.overlayNowPlaying!==false){const g=db.games.find(x=>x.uuid===info.uuid||x.id===info.gameId);if(g&&!g.hidden&&!g.demo){const secs=Math.max(info.seconds||0,info.startedAt?Math.max(0,Math.round((Date.now()-Date.parse(info.startedAt))/1000)):0);if(secs>=10){const artOf=k=>{const v=g.art?.[k];return v&&/^[A-Za-z0-9._-]+$/.test(v)?`http://127.0.0.1:${port}/art/${v}`:'';};let totalSec=0;try{totalSec=sessions.forGame(g.uuid,config.account)?.seconds||0;}catch{}try{onOverlayEvent?.({type:'sessionend',duration:Number(config.overlayDuration)||5000,gameTitle:g.title,sessionSeconds:secs,totalSeconds:totalSec,position:config.overlayPosition||'bottom-right',scale:Number(config.overlayScale)||1,art:{hero:artOf('hero'),cover:artOf('cover'),wide:artOf('wide'),logo:artOf('logo')}});}catch{}}}}}}for(const record of sessions.records())if(record.status!=='running'&&!queue.jobs.some(j=>j.key==='session:'+record.id))queue.add('refresh-achievements',{uuid:record.uuid,gameId:record.gameId,sessionId:record.id,account:record.account},'session:'+record.id);}catch(error){log('sessions',error.message);}};
  const sessionTimer=setInterval(collectSessions,3000);sessionTimer.unref();
  const server=http.createServer(async(req,res)=>{
   const origin=req.headers.origin||'',local=`http://127.0.0.1:${port}`;
@@ -1829,17 +1829,77 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
    }finally{if(!free)busy=false;}
   }catch(e){send({error:e.message||'Falha na operação.'},400);}
  });
- server.on('listening',()=>{setWatchRoots();collectSessions();try{mergePortTwins();}catch{}if(startInjector)setTimeout(()=>findPortsNearConsoleGames().catch(()=>{}),12000).unref?.();try{let n=0;for(const g of db.games)if(!g.hidden&&applyDirectPlay(g))n++;if(n)persist();}catch{}for(const game of db.games.filter(g=>!g.demo&&!g.hidden))autoSteamLink(game);});server.on('close',()=>{closed=true;try{presence?.close();}catch{}watcher.close();queue.close();clearInterval(sessionTimer);});
+ server.on('listening',()=>{setWatchRoots();collectSessions();try{mergePortTwins();}catch{}if(startInjector)setTimeout(()=>findPortsNearConsoleGames().catch(()=>{}),12000).unref?.();try{let n=0;for(const g of db.games)if(!g.hidden&&applyDirectPlay(g))n++;if(n)persist();}catch{}for(const game of db.games.filter(g=>!g.demo&&!g.hidden))autoSteamLink(game);});server.on('close',()=>{closed=true;try{presence?.close();}catch{}watcher.close();queue.close();clearInterval(sessionTimer);try{clearInterval(nativeSteamPoll);}catch{}});
  // Injetor próprio (sem SFP/Millennium): conecta à Steam aberta com depuração do CEF e injeta os painéis.
  // Conquistas em tempo real (como no Steam Achievement Notifier): jogo aberto pelo Dante Launcher é relido a cada
  // 8 s; arquivos de progresso conhecidos (emuladores de Steam, Steam local, RPCS3, Vita3K...) são conferidos a
  // cada 20 s mesmo quando o jogo foi aberto por fora; o log do emulador antecipa desbloqueios do RetroAchievements.
  const progressMarks=new Map();let liveBusy=false;
- const liveTimer=setInterval(async()=>{if(closed||liveBusy)return;liveBusy=true;try{for(const g of db.games){if(g.hidden||g.demo||!g.uuid)continue;let running=false;try{running=!!sessions.forGame(g.uuid,config.account)?.running;}catch{}if(running){try{await achievementManager.get(g,{live:true});}catch{}continue;}const f=achievementManager.cached(g)?.progressFile;if(!f)continue;let m;try{m=fs.statSync(f).mtimeMs;}catch{continue;}const old=progressMarks.get(g.id);progressMarks.set(g.id,m);if(old!==undefined&&old!==m)try{await achievementManager.get(g);}catch{}}}finally{liveBusy=false;}},8000);liveTimer.unref?.();
+ const nativeSteamRunning=new Map(); // appid real -> {game, startedAt}
+  const nativeSteamNoGame=new Set();let nativeSteamWarnAt=0;
+ // games.json es la lista de juegos inyectados; los juegos de Steam oficiales salen de
+ // appmanifest_*.acf (installedGames) y de cache/steam-owned-<account>.json (ownedGames).
+ const steamLibraryUuid=appid=>{const h=crypto.createHash('sha256').update('steam-library|'+config.account+'|'+appid).digest('hex');return `${h.slice(0,8)}-${h.slice(8,12)}-5${h.slice(13,16)}-a${h.slice(17,20)}-${h.slice(20,32)}`;};
+ let steamLibCache=null;
+ const steamLibraryIndex=()=>{const idx=new Map();
+  const put=(appid,item)=>{const id=Number(appid);if(!id||id>=2147483648||idx.has(id)||!item?.title)return;idx.set(id,{appId:id,title:String(item.title)});};
+  try{for(const g of nativeGames.values())put(g.appId||g.metadataSteamAppId,g);}catch{}
+  try{for(const g of installedGames(config.steamDir))put(g.appId,g);}catch{}
+  try{const owned=json(path.join(dataDir,'cache','steam-owned-'+config.account+'.json'),null);for(const g of (owned?.games||[]))put(g.appid??g.appId,g);}catch{}
+  return idx;};
+ const steamLibraryGame=appid=>{const n=Number(appid);if(!steamLibCache||Date.now()-steamLibCache.at>30000)steamLibCache={at:Date.now(),idx:steamLibraryIndex()};const item=steamLibCache.idx.get(n);if(!item)return null;
+  let art={};try{art={...cacheArt(config.steamDir,n),...localArt(config.steamDir,config.account,n)};}catch{}
+  return {id:'steam-'+config.account+'-'+n,uuid:steamLibraryUuid(n),appId:n,title:item.title,art,native:true,steamLink:{appId:n}};};
+ const liveTimer=setInterval(async()=>{if(closed||liveBusy)return;liveBusy=true;try{for(const g of db.games){if(g.hidden||g.demo||!g.uuid)continue;let running=false;try{running=!!sessions.forGame(g.uuid,config.account)?.running;}catch{}if(running){try{await achievementManager.get(g,{live:true});}catch{}continue;}const f=achievementManager.cached(g)?.progressFile;if(!f)continue;let m;try{m=fs.statSync(f).mtimeMs;}catch{continue;}const old=progressMarks.get(g.id);progressMarks.set(g.id,m);if(old!==undefined&&old!==m)try{await achievementManager.get(g);}catch{}}for(const s of nativeSteamRunning.values()){try{await achievementManager.get(s.game,{live:true});}catch{}}}finally{liveBusy=false;}},8000);liveTimer.unref?.();
  const repackerWatcher=new RepackerWatcher({env:process.env,log:m=>nglNote('[conquistas] '+m),onChange:appid=>{try{for(const g of db.games){if(g.hidden||g.demo||!g.uuid)continue;const ids=[g.metadataSteamAppId,g.achievementSettings?.steamAppId,g.native?g.appId:null,...Object.values(g.bindings||{})].filter(Boolean).map(String);if(ids.includes(String(appid)))achievementManager.get(g).catch(()=>{});}}catch{}}});repackerWatcher.start();
  const progressWatcher=new ProgressFileWatcher({log:m=>nglNote('[conquistas] '+m),onFile:f=>{try{for(const g of db.games){if(g.hidden||g.demo||!g.uuid)continue;if(achievementManager.cached(g)?.progressFile===f){achievementManager.get(g).catch(()=>{});break;}}}catch{}}});
- const refreshProgressFiles=()=>{try{const files=[];for(const g of db.games){if(!g.uuid||g.hidden||g.demo)continue;try{const f=achievementManager.cached(g)?.progressFile;if(f)files.push(f);}catch{}const ids=[g.metadataSteamAppId,g.achievementSettings?.steamAppId,...Object.values(g.bindings||{})].filter(Boolean);for(const id of new Set(ids))for(const d of repackerSaveDirs(id,process.env))for(const n of ['achievements.json','achievements.ini','user_stats.ini'])files.push(path.join(d,n));}progressWatcher.setFiles(files);}catch{}};
+ const refreshProgressFiles=()=>{try{const files=[];for(const g of db.games){if(!g.uuid||g.hidden||g.demo)continue;try{const f=achievementManager.cached(g)?.progressFile;if(f)files.push(f);}catch{}const ids=[g.metadataSteamAppId,g.achievementSettings?.steamAppId,...Object.values(g.bindings||{})].filter(Boolean);for(const id of new Set(ids))for(const d of repackerSaveDirs(id,process.env))for(const n of ['achievements.json','achievements.ini','user_stats.ini'])files.push(path.join(d,n));}for(const s of nativeSteamRunning.values()){try{const f=achievementManager.cached(s.game)?.progressFile;if(f)files.push(f);}catch{}}progressWatcher.setFiles(files);}catch{}};
  refreshProgressFiles();const progressRefreshTimer=setInterval(refreshProgressFiles,30000);progressRefreshTimer.unref?.();
+ // Juegos oficiales de Steam: RunningApps del CEF inyectado da el arranque real (AppID, no shortcut).
+ // Solo se vigila el stats file del juego que se abrió, con la cuenta objetivo de Dante (config.account).
+ const gameForSteamAppId=appid=>{const hit=db.games.find(g=>!g.hidden&&!g.demo&&g.uuid&&
+  (Number(g.appId)===appid||Number(steamAppIdFor(g))===appid||Number(g.steamAppId)===appid));
+  return hit||steamLibraryGame(appid);};
+ // Vista nativa SOLO en memoria: si Steam abre el AppID real (<2^31) leemos sus stats
+ // sin tocar el provider guardado (Goldberg sigue intacto para el shortcut de Dante).
+ const steamNativeView=g=>{if(!g||g.__steamNativeView)return g;const appid=Number(g.appId)||Number(steamAppIdFor(g))||Number(g.steamAppId);return {...g,__steamNativeView:true,native:true,shortcut:false,appId:appid,uuid:steamLibraryUuid(appid),id:'steam-'+config.account+'-'+appid,achievementSettings:{...(g.achievementSettings||{}),provider:'steam'}};};
+ const sendNativeSession=(g,type,secs,total)=>{
+  if(config.overlayMode!=='custom'||config.overlayNowPlaying===false)return;
+  const artOf=k=>{let v=g.art?.[k];if(v&&typeof v==='object')v=v.url||v.file||'';if(!v)return '';const s=String(v);if(/^https?:\/\//i.test(s))return s;if(s.startsWith('/api/'))return 'http://127.0.0.1:'+port+s;return /^[A-Za-z0-9._-]+$/.test(s)?`http://127.0.0.1:${port}/art/${s}`:'';};
+  try{onOverlayEvent?.({type,duration:Number(config.overlayDuration)||5000,gameTitle:g.title,
+   ...(type==='nowplaying'?{sub:'Playtime starting!'}:{sessionSeconds:secs,totalSeconds:total}),
+   position:config.overlayPosition||'bottom-right',scale:Number(config.overlayScale)||1,
+   art:{hero:artOf('hero'),cover:artOf('cover'),wide:artOf('wide'),logo:artOf('logo')}});}catch{}
+ };
+ const nativeSteamPoll=setInterval(async()=>{
+  if(closed||!startInjector||!injector)return;
+  let st;try{st=await injector.evaluateShared(`(()=>{if(window.__TAIGA_NGL_STATE__!=='ready'||!window.SteamUIStore||!window.SteamUIStore.RunningApps)return {r:false,ids:[]};const out=[];for(const a of window.SteamUIStore.RunningApps){const n=Number(a?.appid??a?.m_unAppID)>>>0;if(n>0&&n<2147483648)out.push(n);}return {r:true,ids:out};})()`);}catch{return;}
+  if(!st||!Array.isArray(st.ids))return;
+   if(!st.r){const n=Date.now();if(n-nativeSteamWarnAt>10000){nativeSteamWarnAt=n;nglNote('[sesion] Steam oficial: NGL no listo / RunningApps sin datos');}return;}
+   const ids=st.ids;
+  const live=new Set(ids);
+  try{
+   for(const [appid,s] of [...nativeSteamRunning])if(!live.has(appid)){
+    nativeSteamRunning.delete(appid);
+    const secs=Math.max(1,Math.round((Date.now()-s.startedAt)/1000));
+    const rec={id:crypto.randomUUID(),uuid:s.game.uuid,gameId:s.game.id,account:config.account,
+     startedAt:new Date(s.startedAt).toISOString(),endedAt:new Date().toISOString(),
+     status:'finished',seconds:secs,title:s.game.title,source:'steam-native'};
+    try{sessions.write(rec);sessions.compact(rec);}catch{}
+    let total=0;try{total=sessions.forGame(s.game.uuid,config.account)?.seconds||0;}catch{}
+    if(secs>=10)sendNativeSession(s.game,'sessionend',secs,total);
+    nglNote('[sesion] Steam oficial cerró '+s.game.title+' · '+secs+' s');
+   }
+   for(const appid of live){
+    if(nativeSteamRunning.has(appid))continue;
+    const g=steamNativeView(gameForSteamAppId(appid));if(!g){if(!nativeSteamNoGame.has(appid)){nativeSteamNoGame.add(appid);nglNote('[sesion] Steam oficial sin juego para appid '+appid);}continue;}
+    nativeSteamRunning.set(appid,{game:g,startedAt:Date.now()});
+    sendNativeSession(g,'nowplaying',0,0);
+    achievementManager.get(g,{live:true}).catch(()=>{}).finally(()=>{try{refreshProgressFiles();}catch{}});
+    nglNote('[sesion] Steam oficial abrió '+g.title+' · appid '+appid);
+   }
+  }catch(e){nglNote('[sesion] steam-native: '+e.message);}
+ },2000);nativeSteamPoll.unref?.();
  const raLog=new RALogWatcher({files:()=>raLogCandidates(config),onEvent:e=>{if(e.type!=='award'&&e.type!=='start')return;const g=db.games.find(x=>x.raId&&Number(x.raId)===Number(e.gameId)&&!x.hidden);if(!g)return;setTimeout(()=>achievementManager.get(g,{live:e.type==='award'?1:true}).catch(()=>{}),e.type==='award'?1500:0);}});
  // Troféus de ports nativos (SpartanPort e parecidos): o desbloqueio aparece no log do port e é guardado aqui.
  // Lista de arquivos de cada port guardada por 20 s (o ciclo de 1,5 s só lê o tamanho dos arquivos).

@@ -1630,22 +1630,20 @@
       var ov = S.categories[cat] || {};
       var isSteam = cat === 'steam';
       var body = section(cat, title, '', cat === 'steam');
-      var curPreset = isSteam ? S.preset : (ov.preset || '');
-      var curSound = isSteam ? S.sound : (ov.sound || '');
+      var curPreset = ov.preset || '';
+      var curSound = ov.sound || '';
       body._summary.appendChild(el('span', 'dp-ov-sum', labelOf(PRESETS, curPreset || S.preset) + ' · ' + labelOf(SOUNDS, curSound || S.sound)));
       body.appendChild(field(t('dante.overlay.preset', 'Card preset'), select(
-        isSteam ? PRESETS : withGeneral(PRESETS), curPreset,
+        withGeneral(PRESETS), curPreset,
         function (v) {
-          if (isSteam) S.preset = v;
-          else { S.categories[cat] = S.categories[cat] || {}; S.categories[cat].preset = v; }
+          S.categories[cat] = S.categories[cat] || {}; S.categories[cat].preset = v;
           save().catch(function () {});
         }, S.mode !== 'custom')));
       var soundRow = el('div', 'dp-ov-soundrow');
       var soundSel = select(
-        isSteam ? SOUNDS : withGeneral(SOUNDS), curSound,
+        withGeneral(SOUNDS), curSound,
         function (v) {
-          if (isSteam) S.sound = v;
-          else { S.categories[cat] = S.categories[cat] || {}; S.categories[cat].sound = v; }
+          S.categories[cat] = S.categories[cat] || {}; S.categories[cat].sound = v;
           save().catch(function () {});
         });
       soundRow.appendChild(soundSel);
@@ -1658,8 +1656,7 @@
       var volVal = el('span', 'dp-ov-val', curVol + '%');
       volRange.addEventListener('input', function () { volVal.textContent = volRange.value + '%'; });
       volRange.addEventListener('change', function () {
-        if (isSteam) S.volume = Number(volRange.value);
-        else { S.categories[cat] = S.categories[cat] || {}; S.categories[cat].volume = Number(volRange.value); }
+        S.categories[cat] = S.categories[cat] || {}; S.categories[cat].volume = Number(volRange.value);
         save().catch(function () {});
       });
       soundRow.appendChild(volRange);
