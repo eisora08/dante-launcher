@@ -29,7 +29,7 @@ import {SteamCommunity} from './lib/steam-community.mjs';
 import {RALogWatcher,raLogCandidates} from './lib/ra-log.mjs';
 import {externalResults,externalPreview} from './lib/external.mjs';
 import {reconcile,inventoryCandidates,duplicateOf,portTwinOf} from './lib/reconcile.mjs';
-import {createRecomp} from './lib/recomp.mjs';
+import {createRecomp,groupKey} from './lib/recomp.mjs';
 import {createRecompDownloads,releaseNotesHtml} from './lib/recomp-download.mjs';
 import {createLuaGames} from './lib/lua-games.mjs';
 import {createPlugins} from './lib/plugins.mjs';
@@ -271,6 +271,72 @@ async function addRecompToLibrary(appId){
  (async()=>{try{await quickStoreArt(g);}catch{}persist();try{await autoAddToSteam([g.id]);}catch{}try{await autoSteamLink(g);}catch{}try{await providers.completeMissing?.(g);}catch{}persist();try{await sync([g.id],{});}catch{}try{injector?.reload().catch(()=>{});}catch{}try{achievementManager.get(g,{quiet:true}).catch(()=>{});}catch{}})().catch(()=>{});
  nglNote('[recomp] '+g.title+' adicionado à biblioteca (não instalado)');
  return {mode:'store',gameId:g.id,title:g.title};
+}
+// Uma versão por grupo (origem + título normalizado) na biblioteca: outra
+// versão do mesmo jogo só pode ser adicionada depois de remover a atual.
+async function recompLibraryConflict(app){
+ await recomp.ensure().catch(()=>{});
+ const current=recomp.find(app.id)||app;
+ if(!current)return null;
+ const key=groupKey(current);
+ for(const g of db.games){
+  if(g.hidden||g.demo)continue;
+  let existingId='';
+  if(g.store?.name==='recomp'&&g.store.id)existingId=String(g.store.id);
+  else {const rec=recompRecordOf(g,true);if(rec?.appId)existingId=String(rec.appId);}
+  if(!existingId||existingId===String(current.id))continue;
+  const existing=recomp.find(existingId);
+  if(existing&&groupKey(existing)===key)return {game:g,app:existing};
+ }
+ return null;
+}
+async function assertRecompNotInLibrary(app){
+ const conflict=await recompLibraryConflict(app);
+ if(conflict){
+  const title=String(conflict.app.game||conflict.app.name||conflict.game.title||'').slice(0,140);
+  throw Error('Outra versão deste jogo já está na biblioteca'+(title?' ('+title+')':'')+'. Remova-a primeiro.');
+ }
+}
+async function removeRecompVersion(id,{deleteFiles=true}={}){
+ if(!id)throw Error('Versão Recomp inválida.');
+ await recomp.ensure().catch(()=>{});
+ const record=recompDownloads.installed().find(r=>String(r.appId)===id)||null;
+ const byId=g=>!g.demo&&g.store?.name==='recomp'&&String(g.store?.id)===id;
+ let g=db.games.find(x=>!x.hidden&&byId(x))||db.games.find(x=>!x.hidden&&!x.demo&&recompRecordOf(x,true)?.appId===id)||db.games.find(x=>byId(x))||null;
+ if(!g&&!record)throw Error('Versão Recomp não encontrada na biblioteca.');
+ if(g){
+  let playing=false;try{playing=!!sessions.forGame(g.uuid,config.account)?.running;}catch{playing=true;}
+  if(playing)throw Error('Feche o jogo antes de remover esta versão.');
+ }
+ const job=recompDownloads.job(id);
+ if(job&&['resolving','downloading','extracting','paused'].includes(job.status))throw Error('Aguarde o download ou a extração desta versão terminar (ou cancele) antes de removê-la.');
+ if(recompAddJobs.get(id)?.status==='running')throw Error('Aguarde a adição desta versão à biblioteca terminar antes de removê-la.');
+ if(uninstallJobs.get(id)?.status==='running')throw Error('Já existe uma desinstalação em andamento para esta versão.');
+ const bound=!!(g?.bindings?.[config.account]);
+ if(g&&bound){
+  const steamOpen=await win.running({fresh:true}).catch(()=>false);
+  if(steamOpen&&!(await liveReady()))throw Error('A Steam está aberta sem integração para remover o atalho agora. Feche a Steam e tente novamente.');
+  await sync([g.id],{remove:true,restart:false,openSteam:false});
+ }
+ if(record){
+  if(deleteFiles){
+   const res=recompDownloads.uninstall(id);
+   if(!res?.removed)throw Error(res?.error||'Não foi possível remover os arquivos desta versão.');
+  }else{
+   recompDownloads.unlink(id);
+  }
+ }
+ recompAddJobs.delete(id);uninstallJobs.delete(id);
+ if(g){
+  recompWatch.delete(g.id);
+  db.games=db.games.filter(x=>x.id!==g.id);
+  try{fs.unlinkSync(path.join(dataDir,'cache','achievement-'+achievementManager.fingerprint(g)+'.json'));}catch{}
+  try{const ik=identityKey(g);if(ik&&identityChoices[ik]){delete identityChoices[ik];save(identityFile,identityChoices);}}catch{}
+ }
+ persist();
+ try{injector?.reload().catch(()=>{});}catch{}
+ try{refreshSteamLive?.().catch?.(()=>{});}catch{}
+ return {ok:true,removed:true};
 }
 // AppIds dos manifests .lua da Steam entram no tab Steam Library como "Tu cuenta".
 const luaGames=createLuaGames({dataDir,log:m=>nglNote('[lua] '+m)});
@@ -1380,14 +1446,14 @@ if(req.method==='GET'&&route==='/api/dante-recomp-state'){
  const st=recompDownloads.state();
  for(const item of st.installed){
   item.missing=!item.exe||!isFile(item.exe);
-  const g=db.games.find(x=>!x.demo&&x.store?.name==='recomp'&&String(x.store.id)===String(item.appId))||db.games.find(x=>!x.demo&&String(x.path||'').toLowerCase()===String(item.exe||'').toLowerCase())||db.games.find(x=>!x.demo&&recompRecordOf(x,true)?.appId===item.appId);
+  const g=db.games.find(x=>!x.hidden&&!x.demo&&x.store?.name==='recomp'&&String(x.store.id)===String(item.appId))||db.games.find(x=>!x.hidden&&!x.demo&&String(x.path||'').toLowerCase()===String(item.exe||'').toLowerCase())||db.games.find(x=>!x.hidden&&!x.demo&&recompRecordOf(x,true)?.appId===item.appId);
   if(g){item.gameId=g.id;item.title=g.title;item.inSteam=!!g.bindings?.[config.account];item.steamAppId=Number(g.bindings?.[config.account])||0;}
   // Catalog fields (cover, origin, canonical name) for the installed cards.
   const app=recomp.find(item.appId);
   if(app){item.game=item.game||app.game||'';item.origin=app.origin||'';item.cover=app.cover||'';item.hero=app.hero||'';item.repo=app.repo||'';}
  }
  st.library={};
-  for(const g of db.games){if(g.store?.name==='recomp'&&g.store.id)st.library[g.store.id]={gameId:g.id,title:g.title,notInstalled:!!g.notInstalled,steamAppId:Number(g.bindings?.[config.account])||0};}
+  for(const g of db.games){if(g.hidden||g.demo)continue;if(g.store?.name==='recomp'&&g.store.id)st.library[g.store.id]={gameId:g.id,title:g.title,notInstalled:!!g.notInstalled,steamAppId:Number(g.bindings?.[config.account])||0};}
   return send(st);
 }
 if(req.method==='GET'&&route==='/api/dante-recomp-job')return send(recompDownloads.job(String(url.searchParams.get('id')||''))||{});
@@ -1468,7 +1534,7 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
    // 2.2.3: uma tarefa em segundo plano (artes, busca na Steam, conquistas) ou outro pedido em andamento não recusa
    // mais o clique: o pedido espera a vez (a fila não começa outra tarefa enquanto houver pedido esperando).
    // Login de contas e escolha de arquivo/pasta não mexem na coleção: abrem na hora, sem esperar outra tarefa.
-   const free=/^\/api\/((epic|xbox|psn|ra)-(login|logout)|pick|bug-report)$/.test(route)||/^\/api\/dante-recomp-(root|release|download|cancel|uninstall|open|addlibrary|addstore)$/.test(route)||/^\/api\/dante-overlay(-test)?$/.test(route);
+   const free=/^\/api\/((epic|xbox|psn|ra)-(login|logout)|pick|bug-report)$/.test(route)||/^\/api\/dante-recomp-(root|release|download|cancel|uninstall|open|addlibrary|addstore|remove)$/.test(route)||/^\/api\/dante-overlay(-test)?$/.test(route);
    if(!free&&(busy||queue.running)){waiting++;try{const until=Date.now()+180000;while((busy||queue.running)&&Date.now()<until&&!closed)await new Promise(r=>setTimeout(r,120));}finally{waiting--;}}
    if(!free&&(busy||queue.running))return send({error:'Uma operação já está em andamento. Aguarde.'},409);if(!free)busy=true;
    try{
@@ -1477,8 +1543,9 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
     if(route==='/api/dante-recomp-root')return send({root:recompDownloads.setRoot(body.dir)});
     if(route==='/api/dante-recomp-release'){const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');try{return send(await recompDownloads.resolve(app));}catch(e){return send({error:e.message},502);}}
     if(route==='/api/dante-recomp-download'){const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');if(!admin&&!recompDownloads.installed().some(r=>r.appId===app.id))return send({error:'Build Recomp não instalada.'},403);const recDl=recompDownloads.installed().find(r=>r.appId===app.id),tDl=recDl?recompDownloads.targetRootFor(recDl):'';return send(recompDownloads.start(app,tDl?{dir:path.dirname(tDl)}:{}));}
-    if(route==='/api/dante-recomp-addlibrary'){const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');return send(startRecompAdd(app.id));}
-    if(route==='/api/dante-recomp-addstore'){const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');return send(await addRecompToLibrary(app.id));}
+    if(route==='/api/dante-recomp-addlibrary'){await recomp.ensure().catch(()=>{});const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');await assertRecompNotInLibrary(app);return send(startRecompAdd(app.id));}
+    if(route==='/api/dante-recomp-addstore'){await recomp.ensure().catch(()=>{});const app=recomp.find(String(body.id||''));if(!app)throw Error('Build Recomp nao encontrada.');await assertRecompNotInLibrary(app);return send(await addRecompToLibrary(app.id));}
+    if(route==='/api/dante-recomp-remove')return send(await removeRecompVersion(String(body.id||'').trim(),{deleteFiles:body.deleteFiles!==false}));
     if(route==='/api/dante-recomp-cancel')return send(recompDownloads.cancel(String(body.id||'')));
     if(route==='/api/dante-recomp-uninstall')return send(recompDownloads.uninstall(String(body.id||'')));
     if(route==='/api/dante-recomp-open'){const id=String(body.id||''),record=recompDownloads.installed().find(x=>x.appId===id),dir=record?.dir||recompDownloads.root();if(process.platform==='win32')try{spawn(explorer(),[dir],{detached:true,stdio:'ignore'}).unref();}catch{}return send({dir});}
