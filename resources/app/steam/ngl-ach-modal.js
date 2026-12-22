@@ -72,29 +72,62 @@ async function wa(e,t){
   const closeSvg='<svg version="1.1" xmlns="http://www.w3.org/2000/svg" class="SVGIcon_Button SVGIcon_X_Line" width="256" height="256" viewBox="0 0 256 256" fill="none"><line fill="none" stroke-width="45" stroke-miterlimit="10" x1="212" y1="212" x2="44" y2="44"></line><line fill="none" stroke-width="45" stroke-miterlimit="10" x1="44" y1="212" x2="212" y2="44"></line></svg>';
   u.innerHTML='<div class="VYkhSm5FPfE-">'+page+'<div class="gXgENsjUNSk-" role="button" aria-label="'+esc(E("Close","Close"))+'">'+closeSvg+'</div></div>';
   wrap.appendChild(u);e.body.appendChild(wrap);f();
-  // Estado perfecto (100%) — SOLO en la barra del header del modal (la franja
-  // con "X/Y achievements unlocked (100%)", raros y la barra de progreso):
-  // fondo del juego difuminado + estrellas azules cayendo + trofeo azul junto
-  // al texto, como el modal nativo. El resto del modal queda intacto; el
-  // panel exterior no lleva nada de esto.
+  // Estado perfecto (100%) — clona la estructura nativa del header Steam:
+  // wrapper hzuF9M5ShnE- con capa de fondo (mosaico NyqmifTXxEc- + estrellas
+  // rTzSEwIOQwQ-) FUERA de la card F0eRwJLT4Nw-, y award como flex item a la
+  // izquierda del texto. Sin estilos propios: todo lo pinta el CSS de Steam.
   if(o.total>0&&o.unlocked>=o.total){
-   u.classList.add("gdl-ach-perfect");
-   const pst=e.createElement("style");pst.id="gdl-ach-perfect-style";
-   pst.textContent=".gdl-ach-perfect-strip{position:relative;overflow:hidden;border-radius:4px;padding:10px 12px}.gdl-ach-perfect-strip>*{position:relative;z-index:1}.gdl-ach-perfect-stars{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}.gdl-ach-star{position:absolute;top:-14px;background:linear-gradient(180deg,#d6ebff,#5ea0ff);clip-path:polygon(50% 0,62% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,38% 35%);animation:gdlAchFall linear infinite;opacity:0}@keyframes gdlAchFall{0%{transform:translateY(0) rotate(0deg);opacity:0}12%{opacity:.95}88%{opacity:.95}100%{transform:translateY(96px) rotate(240deg);opacity:0}}@media (prefers-reduced-motion:reduce){.gdl-ach-star{display:none}}";
-   u.appendChild(pst);
    const labSpan=[...u.querySelectorAll("span")].find(s=>(s.textContent||"").includes("achievements unlocked"));
-   let strip=null;if(labSpan){let el=labSpan;for(let k=0;k<3&&el;k++)el=el.parentElement;strip=el;}
-   if(strip){
-    const ab=window.__TAIGA_ART_BASE__||'http://127.0.0.1:48767';
-    strip.classList.add("gdl-ach-perfect-strip");
-    strip.style.backgroundImage="linear-gradient(90deg,rgba(8,12,20,.88),rgba(8,12,20,.62) 55%,rgba(8,12,20,.85)),url('"+ab+"/art-app/"+o.appid+"/hero')";
-    strip.style.backgroundSize="cover";strip.style.backgroundPosition="center";
-    let starsHtml="";for(let si=0;si<16;si++){const ss=8+(si*3)%7;starsHtml+='<span class="gdl-ach-star" style="left:'+((si*37+11)%96+2)+'%;width:'+ss+'px;height:'+ss+'px;animation-duration:'+(4+(si%3))+'s;animation-delay:-'+((si%5)*0.7).toFixed(1)+'s"></span>';}
-    const ov=e.createElement("div");ov.className="gdl-ach-perfect-stars";ov.setAttribute("aria-hidden","true");ov.innerHTML=starsHtml;strip.appendChild(ov);
-    if(labSpan.parentElement){
-     const bd=e.createElement("span");bd.setAttribute("aria-hidden","true");
-     bd.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" style="display:inline-block;vertical-align:-3px;margin-right:6px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7))"><path fill="#5ea0ff" d="M19 5h-2V3H7v2H5a2 2 0 0 0-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7a2 2 0 0 0-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>';
-     labSpan.parentElement.insertBefore(bd,labSpan);
+   const card=labSpan?labSpan.closest(".F0eRwJLT4Nw-"):null;
+   if(card&&card.parentElement){
+    const starPath="M0.587033 11.2579L5.19606 9.85212C7.18647 9.24314 8.76501 7.75052 9.43443 5.83676L11.3101 0.476669C11.3336 0.404102 11.3734 0.344339 11.419 0.283155C11.4425 0.254698 11.4646 0.227663 11.494 0.199205C11.5632 0.138022 11.6426 0.0825266 11.7338 0.0498009C11.7617 0.0384177 11.797 0.0270346 11.8309 0.0227661C11.8824 0.0056914 11.9397 0 11.9971 0C12.0545 0 12.1118 0.0056914 12.1633 0.0227661C12.1972 0.0284577 12.2325 0.0398408 12.2604 0.0498009C12.3634 0.0882182 12.4488 0.143714 12.5179 0.214857C12.5517 0.241892 12.5752 0.27604 12.5988 0.308769C12.6326 0.35857 12.6621 0.414065 12.6841 0.473825L14.5598 5.83391C15.235 7.74771 16.8076 9.24187 18.8025 9.84928L23.4116 11.2551C23.7602 11.3604 24 11.6748 24 12.0291C24 12.3663 23.7823 12.6709 23.4571 12.7932L18.4185 14.6629C16.6458 15.3217 15.2557 16.6934 14.6098 18.4236L12.6944 23.529C12.6782 23.5717 12.6444 23.603 12.6209 23.6414C12.6061 23.6656 12.5929 23.6884 12.5752 23.7112C12.5458 23.7496 12.5164 23.7837 12.4781 23.815C12.4193 23.8677 12.3516 23.9132 12.2766 23.9445C12.231 23.9616 12.1854 23.9787 12.1398 23.9829L11.9912 24C11.9456 24 11.9 23.9943 11.8544 23.9829C11.8088 23.9772 11.7632 23.9602 11.7176 23.9445C11.6455 23.9132 11.5808 23.8691 11.5219 23.8179C11.4837 23.7851 11.4528 23.751 11.4219 23.7112C11.4013 23.6855 11.3866 23.6571 11.3704 23.6286C11.3498 23.5945 11.3204 23.5674 11.3071 23.529L9.39176 18.4236C8.74005 16.6919 7.34989 15.3204 5.57709 14.6629L0.53844 12.7932C0.211861 12.6709 6.89772e-06 12.3664 6.89772e-06 12.0291C-0.00146421 11.6777 0.232497 11.3618 0.587033 11.2579Z";
+    // 1) Wrapper nativo alrededor de la card (el fondo vive aquí, no en la card).
+    const wrapBg=e.createElement("div");
+    wrapBg.className="_3HgSSqEdwS4- xtBr-L5Owus- hzuF9M5ShnE- q4Z2slQyh-4-";
+    card.parentElement.insertBefore(wrapBg,card);
+    wrapBg.appendChild(card);
+    // 2) Capa de fondo nativa: mosaico de iconos (640x448) + 20 estrellas.
+    const bg=e.createElement("div");
+    bg.className="_3HgSSqEdwS4- xtBr-L5Owus- lr16tXpmDlY- pu307mR4Z4Y-";
+    bg.setAttribute("aria-hidden","true");
+    let bgHtml="";
+    const icons=[...new Set(ach.filter(a=>a.icon).map(a=>a.icon))];
+    if(icons.length){
+     let imgs="";
+     for(let ti=0;ti<70;ti++){
+      const ic=icons[ti%icons.length];
+      imgs+='<image href="'+esc(ic)+'" x="'+((ti%10)*64)+'" y="'+(Math.floor(ti/10)*64)+'" width="64" height="64"></image>';
+     }
+     bgHtml+='<div class="NyqmifTXxEc-" style="--tile-width: 640px;"><svg class="_8NZheMlrb54-" aria-hidden="true"><defs><pattern id="gdl-ach-icons" patternUnits="userSpaceOnUse" width="640" height="448">'+imgs+'</pattern></defs><rect width="100%" height="100%" fill="url(#gdl-ach-icons)"></rect></svg></div>';
+    }
+    const scales=[0.8947,0.7895,0.5789,0.9474,0.3684,0.3158,1,0.1579,0.7368,0.002,0.4737,0.2632,0.8421,0.4211,0.6842,0.1053,0.0526,0.6316,0.2105,0.5263];
+    let stars="";
+    for(let si=0;si<20;si++){
+     const d=(0.025+0.05*si).toFixed(3);
+     stars+='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="var(--color-blue-8)" class="yoUvp5GQFfU-" width="16" height="16" style="--delay: '+d+'; --scale: '+scales[si]+';"><path d="'+starPath+'"></path></svg>';
+    }
+    bgHtml+='<div class="_3HgSSqEdwS4- xtBr-L5Owus- rTzSEwIOQwQ-">'+stars+'</div>';
+    bg.innerHTML=bgHtml;
+    wrapBg.insertBefore(bg,card);
+    // 3) Award nativo como flex item de la fila, antes de la columna de texto/barra.
+    if(labSpan){
+     const rowEl=labSpan.closest(".zJ6-t0HvtWA-");
+     let textCol=labSpan;
+     while(textCol&&textCol.parentElement&&textCol.parentElement!==rowEl)textCol=textCol.parentElement;
+     if(rowEl&&textCol&&textCol.parentElement===rowEl){
+      const awardSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 24" fill="none"><defs><linearGradient id="svgid_pg_rh5" x1="7.8579" y1="14.3641" x2="7.8579" y2="25.1901" gradientUnits="userSpaceOnUse"><stop offset="0.168269" stop-color="#1A9FFF"></stop><stop offset="1" stop-color="#1465CF"></stop></linearGradient></defs><g><path fill-rule="evenodd" clip-rule="evenodd" fill="url(#svgid_pg_rh5)" d="M13.48 23.2439V23.8926H2.23582V23.2439H13.48ZM12.637 22.3516H3.07869V23.2439H12.637V22.3516ZM9.24241 21.1553H11.0107L13.0475 16.1082H11.3176L9.24241 17.4056L9.24348 21.1553L9.24241 21.1553Z"></path><path fill="url(#svgid_pg_rh5)" d="M6.47385 21.1553H4.70556L2.66825 16.1082H4.80856L6.47385 17.4056V21.1553Z"></path><path fill-rule="evenodd" clip-rule="evenodd" fill="#1A9FFF" d="M10.0846 2.33648H13.3393V5.59121L15.5688 7.89135L13.3393 10.1915V13.4462H10.0846L7.78442 15.6758L5.48428 13.4462H2.22955V10.1915L0 7.89135L2.22955 5.59121V2.33648H5.48428L7.78442 0.106934L10.0846 2.33648ZM9.06155 4.80929C8.45205 4.55683 7.78095 4.49061 7.1339 4.61924C6.48675 4.74797 5.89221 5.066 5.42563 5.53257C4.95906 5.99914 4.64104 6.59368 4.51231 7.24084C4.38367 7.88789 4.4499 8.55898 4.70236 9.16848C4.95484 9.77777 5.38229 10.2985 5.93062 10.665C6.47925 11.0316 7.12458 11.2275 7.78442 11.2275C8.2228 11.2285 8.65743 11.1429 9.06263 10.9756C9.46772 10.8083 9.83546 10.5622 10.1454 10.2523C10.4553 9.94239 10.7013 9.57465 10.8686 9.16957C11.036 8.76436 11.1216 8.32974 11.1206 7.89135C11.1206 7.23152 10.9246 6.58619 10.558 6.03756C10.1916 5.48922 9.67084 5.06177 9.06155 4.80929Z"></path><defs><clipPath id="svgid_pg_rh7"><path fill-rule="evenodd" clip-rule="evenodd" d="M13.48 23.2439V23.8926H2.23582V23.2439H13.48ZM12.637 22.3516H3.07869V23.2439H12.637V22.3516ZM9.24241 21.1553H11.0107L13.0475 16.1082H11.3176L9.24241 17.4056L9.24348 21.1553L9.24241 21.1553Z"></path><path d="M6.47385 21.1553H4.70556L2.66825 16.1082H4.80856L6.47385 17.4056V21.1553Z"></path><path fill-rule="evenodd" clip-rule="evenodd" d="M10.0846 2.33648H13.3393V5.59121L15.5688 7.89135L13.3393 10.1915V13.4462H10.0846L7.78442 15.6758L5.48428 13.4462H2.22955V10.1915L0 7.89135L2.22955 5.59121V2.33648H5.48428L7.78442 0.106934L10.0846 2.33648ZM9.06155 4.80929C8.45205 4.55683 7.78095 4.49061 7.1339 4.61924C6.48675 4.74797 5.89221 5.066 5.42563 5.53257C4.95906 5.99914 4.64104 6.59368 4.51231 7.24084C4.38367 7.88789 4.4499 8.55898 4.70236 9.16848C4.95484 9.77777 5.38229 10.2985 5.93062 10.665C6.47925 11.0316 7.12458 11.2275 7.78442 11.2275C8.2228 11.2285 8.65743 11.1429 9.06263 10.9756C9.46772 10.8083 9.83546 10.5622 10.1454 10.2523C10.4553 9.94239 10.7013 9.57465 10.8686 9.16957C11.036 8.76436 11.1216 8.32974 11.1206 7.89135C11.1206 7.23152 10.9246 6.58619 10.558 6.03756C10.1916 5.48922 9.67084 5.06177 9.06155 4.80929Z"></path></clipPath><linearGradient id="svgid_pg_rh8" gradientUnits="userSpaceOnUse" x1="-1.049258975546973" y1="2.8828153424753964" x2="49.04925897554698" y2="21.117184657524604"><stop offset="0.4" stop-color="white" stop-opacity="0"></stop><stop offset="0.5" stop-color="white"></stop><stop offset="0.6" stop-color="white" stop-opacity="0"></stop></linearGradient></defs><g clip-path="url(#svgid_pg_rh7)" pointer-events="none"><rect class="ljyoG-DmAzQ-" x="0" y="0" width="48" height="24" fill="url(#svgid_pg_rh8)"></rect></g></g></svg>';
+      const sp=[[35,20,0,12],[80,60,.3,9],[55,85,.55,11],[95,15,.8,8]];
+      let sparks="";
+      for(const [sx,sy,sd,ss] of sp){
+       sparks+='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="wupAQDRU0Oc-" style="--sparkle-x: '+sx+'%; --sparkle-y: '+sy+'%; --sparkle-delay: '+sd+'; --sparkle-size: '+ss+'px;"><path d="'+starPath+'"></path></svg>';
+      }
+      const awardWrap=e.createElement("div");
+      awardWrap.setAttribute("aria-hidden","true");
+      awardWrap.className="tAC3I9C0M5A- Bj8vGJI7AGo- oln6i1TGpO0- PmISXgz3FoQ-";
+      awardWrap.setAttribute("style","--position: relative; --direction: row; --gap: var(--spacing-2);");
+      awardWrap.innerHTML='<div class="_3HgSSqEdwS4- xtBr-L5Owus-"><div class="Bj8vGJI7AGo- rC6xro2ZWbk- oln6i1TGpO0- PmISXgz3FoQ-" style="--direction: row; --align: center; --gap: var(--spacing-0);"><span class="lZEi3h4e520-" style="--award-base: 40px;"><span class="DCmcOlBUfIY-" style="--shine-index: 0;">'+awardSvg+'</span><div class="JOlv77xMG8U-" aria-hidden="true">'+sparks+'</div></span></div></div>';
+      rowEl.insertBefore(awardWrap,textCol);
+     }
     }
    }
   }
