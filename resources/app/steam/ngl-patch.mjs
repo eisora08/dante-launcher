@@ -21,6 +21,12 @@ import fs from 'node:fs';
 const achSummary = fs.readFileSync(new URL('./ngl-ach-summary.js', import.meta.url), 'utf8');
 const achTemplate = JSON.parse(fs.readFileSync(new URL('./ach-page-template.json', import.meta.url), 'utf8'));
 const achModal = fs.readFileSync(new URL('./ngl-ach-modal.js', import.meta.url), 'utf8');
+const postGameJs = fs.readFileSync(new URL('./ngl-postgame.js', import.meta.url), 'utf8');
+// Liston original del bundle (g6): PNG exacto del cliente empaquetado; el
+// resumen lo referencia como __TAIGA_RIBBON__ y aqui se sustituye por el
+// markup original para que sea pixel-identico al nativo.
+const ribbonImg=(()=>{try{const src=fs.readFileSync(new URL('./ngl.bundle.js',import.meta.url),'utf8');const i=src.indexOf("var g6='");if(i<0)return"";let e=-1;for(let k=i+8;k<src.length;k++){if(src[k]==="\\")k++;else if(src[k]==="'"){e=k;break;}}return e>i?src.slice(i+8,e):"";}catch{return"";}})();
+const achSummaryWithRibbon=ribbonImg?achSummary.split("__TAIGA_RIBBON__").join(ribbonImg):achSummary;
 
 // Patch 7 - Recomp release history in the library activity column. The GDL
 // layout already owns #taiga-extras (images, similar games, end of activity);
@@ -432,7 +438,7 @@ const PATCHES = [
   {
     name: 'native achievements summary',
     pattern: /function Lg\(e,t=6,n\)\{[\s\S]*?\}(?=function b6\()/,
-    replace: achSummary.trim(),
+    replace: achSummaryWithRibbon.trim(),
   },
   {
     // Steam games already render their own native Achievements section.
@@ -440,7 +446,7 @@ const PATCHES = [
     // nothing (non-Steam shortcuts), which is what Dante exists for.
     name: 'skip clone when native achievements section present',
     find: 'function Aa(e,t){if(!t||t.total<=0)return;let n=e.getElementById("gdl-achievements-section");if(!n)return;',
-    replace: 'function Aa(e,t){if(!t||t.total<=0)return;try{if([...e.querySelectorAll("span,div")].some(x=>!x.closest(\'[id^="gdl-"]\')&&/You.ve unlocked \\d+ \\/ \\d+|Pinned Achievements \\(\\d+\\)/.test(x.textContent||""))){e.getElementById("gdl-achievements-section")?.remove();return;}}catch(_){}let n=e.getElementById("gdl-achievements-section");if(!n)return;',
+    replace: 'function Aa(e,t){try{var _pg=Tt(e);if(_pg&&_pg.shortcutAppId&&typeof __taigaPostGameSection==="function")__taigaPostGameSection(e,{doc:e,shortcutAppId:_pg.shortcutAppId,steamAppId:_pg.steamAppId});}catch(_){}if(!t||t.total<=0)return;try{if([...e.querySelectorAll("span,div")].some(x=>!x.closest(\'[id^="gdl-"]\')&&/You.ve unlocked \\d+ \\/ \\d+|Pinned Achievements \\(\\d+\\)/.test(x.textContent||""))){e.getElementById("gdl-achievements-section")?.remove();return;}}catch(_){}let n=e.getElementById("gdl-achievements-section");if(!n)return;',
   },
   {
     // Full achievements page: same idea for the modal opened by the summary.
@@ -455,7 +461,7 @@ const PATCHES = [
     // the new section lands right before "End of activity".
     name: 'recomp release history',
     find: 'let d=rx(c.shortcutAppId);dx(c,d),d&&ux(c)}',
-    replace: 'let d=rx(c.shortcutAppId);dx(c,d),d&&ux(c);__taigaRecompSection(e,c);__taigaAchHover(e)}' + RECOMP_NEWS,
+    replace: 'let d=rx(c.shortcutAppId);dx(c,d),d&&ux(c);__taigaRecompSection(e,c);__taigaAchHover(e);__taigaPostGameSection(e,c)}' + RECOMP_NEWS + postGameJs,
   },
   {
     // Uninstall feedback for steam-store-helper: exposes window.__taigaUninstallUI

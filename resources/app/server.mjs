@@ -644,7 +644,80 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
  // Índice AppID virtual → jogo, refeito só quando a coleção muda (antes era recalculado a cada pedido da página da Steam).
  let vIndex=null,vIndexAt=-1,vIndexLen=-1;
  const virtualIndex=()=>{if(vIndex&&vIndexAt===dataVersion&&vIndexLen===db.games.length)return vIndex;const m=new Map();for(const g of db.games)if(!g.demo&&g.uuid)m.set(virtualAppIdFor(g.uuid),g);vIndex=m;vIndexAt=dataVersion;vIndexLen=db.games.length;return m;};
- const nglBackend=createNglBackend({dataVersion:()=>{try{return dataVersion;}catch{return 0;}},translate:text=>translateText(text,dataDir,u=>providers.request(u),config.language||sysLang,'en'),dataDir,config:()=>config,games:()=>db.games.filter(g=>!g.demo&&!g.hidden),shortcutGame,virtualGame:vid=>{const g=virtualIndex().get(Number(vid));return g?{...g,emulatorName:g.profile==='pc'||g.profile==='store'?'':PROFILES[g.profile||'psp']?.name||''}:null;},
+ // Resumo pós-partida nativo para jogos sem página na Steam: sessões do Dante
+// (session-history/sessions), conquistas desbloqueadas nelas (earned_time do
+// provedor, com fallback para os eventos de activity.json) e capturas já
+// feitas pela Steam em userdata/<conta>/760/remote/<appid>/screenshots.
+const pgCache=new Map();
+async function postGameSummary(g){
+ if(!g||g.demo||g.hidden||g.native)return {ok:false};
+ const hit=pgCache.get(g.id);if(hit&&Date.now()-hit.at<30000)return hit.data;
+ const secOf=v=>{if(v===null||v===undefined||v==='')return 0;const n=Number(v);if(Number.isFinite(n)&&n>0)return Math.floor(n>1e12?n/1000:n);const p=Date.parse(String(v));return Number.isFinite(p)?Math.floor(p/1000):0;};
+ const iconUrl=u=>{const v=String(u||'');if(v.startsWith('/art/'))return artUrl(v.slice(5));return /^https?:\/\//i.test(v)?v:'';};
+ let achData=null;try{achData=achievementManager.cached(g)||await achievementManager.get(g,{quiet:true}).catch(()=>null);}catch{}
+ const rawList=Array.isArray(achData?.achievements)?achData.achievements:[];
+ const byTitle=new Map();try{for(const a of json(path.join(dataDir,'activity.json'),[])){if(!a||a.gameId!==g.id||(a.account&&config.account&&a.account!==config.account))continue;const t=secOf(a.at);if(!t)continue;for(const k of [a.title,a.description]){const key=String(k||'').trim().toLowerCase();if(key)byTitle.set(key,Math.max(byTitle.get(key)||0,t));}}}catch{}
+ const mapAch=a=>{
+  const known=a.globalPercent!==null&&a.globalPercent!==undefined&&Number.isFinite(Number(a.globalPercent));
+  const direct=secOf(a.date);
+  let eff=direct;
+  if(!eff){for(const k of [a.title,a.id,a.name]){const t=byTitle.get(String(k||'').trim().toLowerCase());if(t){eff=t;break;}}}
+  return {id:String(a.id||a.name||''),name:String(a.id||a.name||''),display_name:a.title||String(a.id||a.name||''),description:a.description||'',icon:iconUrl(a.icon),icon_gray:iconUrl(a.lockedIcon||a.icon),hidden:!!a.hidden,global_percent:known?Number(a.globalPercent):0,global_percent_known:known,earned:!!a.unlocked,earned_time:eff,timed:eff>0,progress:Number(a.progress)||0,max_progress:Number(a.maxProgress)||0};
+ };
+ const all=rawList.map(mapAch),earned=all.filter(a=>a.earned);
+ const rare=earned.filter(a=>a.global_percent_known&&a.global_percent<10).length;
+ const perfect={complete:all.length>0&&earned.length>=all.length,unlocked:earned.length,total:all.length,rare};
+ const steamAppId=steamAppIdFor(g)||null,sid=Number(g.bindings?.[config.account])>>>0;
+ const rows=[],seen=new Set();
+ for(const folder of [path.join(dataDir,'session-history'),path.join(dataDir,'sessions')]){
+  let names=[];try{names=fs.readdirSync(folder);}catch{continue;}
+  for(const name of names){if(!/^[a-f0-9-]{36}\.json$/i.test(name))continue;let r=null;try{r=json(path.join(folder,name),null);}catch{}
+   if(!r)continue;const key=r.id||(r.startedAt+'|'+r.gameId);if(seen.has(key))continue;seen.add(key);
+   if(r.account&&config.account&&r.account!==config.account)continue;
+   const mine=(g.uuid&&r.uuid===g.uuid)||r.gameId===g.id||(steamAppId&&r.gameId==='steam-'+config.account+'-'+steamAppId);
+   if(!mine)continue;
+   const start=secOf(r.startedAt),secs=Math.max(0,Number(r.seconds)||0),end=secOf(r.endedAt)||(start?start+secs:0);
+   if(!start)continue;
+   rows.push({id:r.id||'',startedAt:r.startedAt,endedAt:r.endedAt||null,start,end:Math.max(end,start+secs),seconds:secs||Math.max(0,(secOf(r.endedAt)||start)-start),status:r.status||'',achievements:[],screenshots:[]});
+  }
+ }
+ rows.sort((a,b)=>b.start-a.start);
+ const shots=[];
+ const candIds=[...new Set([steamAppId,sid,g.uuid?virtualAppIdFor(g.uuid):0].filter(n=>Number(n)>0))];
+ for(const appid of candIds){
+  const dir=path.join(config.steamDir||'','userdata',config.account||'','760','remote',String(appid),'screenshots');
+  let names=[];try{names=fs.readdirSync(dir);}catch{continue;}
+  for(const file of names){
+   const m=file.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})_\d+\.(jpe?g|png|webp)$/i);if(!m)continue;
+   const ts=Math.floor(new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime()/1000);if(!ts)continue;
+   shots.push({appid:String(appid),file,ts,url:`http://127.0.0.1:${port}/ngl-shot/${appid}/${file}`,fullUrl:`http://127.0.0.1:${port}/ngl-shot/${appid}/${file}?full=1`});
+  }
+ }
+ shots.sort((a,b)=>b.ts-a.ts);
+ for(const s of rows){
+  s.achievements=earned.filter(a=>a.timed&&a.earned_time>=s.start-300&&a.earned_time<=s.end+300).sort((x,y)=>y.earned_time-x.earned_time);
+  s.screenshots=shots.filter(sh=>sh.ts>=s.start-300&&sh.ts<=s.end+300).slice(0,12);
+ }
+ if(!rows.length){
+  const timed=earned.filter(a=>a.timed).sort((x,y)=>x.earned_time-y.earned_time);
+  if(timed.length){const t0=timed[0].earned_time,t1=timed[timed.length-1].earned_time;rows.push({id:'',startedAt:new Date(t0*1000).toISOString(),endedAt:new Date(t1*1000).toISOString(),start:t0,end:t1,seconds:t1-t0,status:'',achievements:[...timed].reverse(),screenshots:shots.filter(sh=>sh.ts>=t0-300&&sh.ts<=t1+300).slice(0,12)});}
+ }
+ const anyTimed=rows.some(s=>s.achievements.length);
+ if(!anyTimed&&rows.length){
+  const untimed=earned.filter(a=>!a.timed);
+  if(untimed.length)rows[0].achievements=untimed;
+ }
+ if(rows.length&&shots.length&&!rows.some(s=>s.screenshots.length)){
+  const latest=rows[0],since=latest.end-14*86400;
+  const recent=shots.filter(sh=>sh.ts>=since&&sh.ts<=latest.end+300).slice(0,8);
+  if(recent.length)latest.screenshots=recent;
+ }
+ const sessionsOut=rows.filter(s=>s.achievements.length||s.screenshots.length).slice(0,3).map(s=>({id:s.id,startedAt:s.startedAt,endedAt:s.endedAt,seconds:s.seconds,status:s.status,achievements:s.achievements,screenshots:s.screenshots}));
+ const data={ok:true,title:g.title,steamAppId,shortcutAppId:sid||null,perfect,sessions:sessionsOut};
+ pgCache.set(g.id,{at:Date.now(),data});
+ return data;
+}
+const nglBackend=createNglBackend({dataVersion:()=>{try{return dataVersion;}catch{return 0;}},translate:text=>translateText(text,dataDir,u=>providers.request(u),config.language||sysLang,'en'),dataDir,config:()=>config,games:()=>db.games.filter(g=>!g.demo&&!g.hidden),shortcutGame,virtualGame:vid=>{const g=virtualIndex().get(Number(vid));return g?{...g,emulatorName:g.profile==='pc'||g.profile==='store'?'':PROFILES[g.profile||'psp']?.name||''}:null;},
   localizeGame:async vid=>{const g=virtualIndex().get(Number(vid));if(!g)return;const before=g.metadata?.summary;await providers.localize(g).catch(()=>{});if(g.metadata?.summary!==before)persist();},
   steamAppIdOf:g=>steamAppIdFor(g),linkGame:(g,appId)=>{delete g.steamLinkDisabled;g.steamLink={appId,name:g.steamLink?.appId===appId?g.steamLink.name:'',source:'nativegamelink',at:new Date().toISOString()};g.metadataSteamAppId=appId;g.nglDismissed=false;persist();},
   unlinkGame:g=>{if(steamAppIdFor(g)&&g.steamLink?.source==='nativegamelink'){g.steamLinkPrev={...g.steamLink,removedAt:new Date().toISOString()};delete g.steamLink;g.steamLinkDisabled=true;}else g.nglDismissed=true;persist();},save:()=>persist(),
@@ -654,7 +727,7 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
   // Build Recomp instalada deste jogo (mesma resolução usada nas rotas HTTP).
   recompReleases:async g=>{const record=recompRecordOf(g,true),app=record&&recomp.find(record.appId);if(!app||!app.repo)return {releases:[]};return {appId:record.appId,repo:app.repo,installedTag:record.tag||record.version||'',title:g.title,releases:await recompDownloads.history(app,5)};},
   recompUpdate:g=>{const record=recompRecordOf(g),app=record&&recomp.find(record.appId);if(!app)throw Error('Build Recomp não instalada.');const t=recompDownloads.targetRootFor(record);return recompDownloads.start(app,t?{dir:path.dirname(t)}:{});},
-  recompJob:g=>{const record=recompRecordOf(g);return record?recompDownloads.job(record.appId):null;},
+  recompJob:g=>{const record=recompRecordOf(g);return record?recompDownloads.job(record.appId):null;},postGameSummary:g=>postGameSummary(g),
   onSteamGridDbKey:key=>{if(!config.sgdbKey){config.sgdbKey=key;saveConfig();}},adoptShortcut:info=>adoptShortcut(info),virtualCards:vid=>virtualCards(vid),install:{ids:()=>db.games.filter(g=>!g.hidden&&!g.demo&&g.bindings?.[config.account]&&(g.notInstalled||(g.store?.name==='epic'&&!g.native&&!isFile(g.path)))).map(g=>({id:Number(g.bindings[config.account])>>>0,...installState(g)})),state:g=>installState(g),start:(g,o)=>startInstall(g,o),pause:g=>pauseInstall(g),info:(g,o)=>installInfo(g,o),pickFolder:async()=>{try{const r=await picker('folder');return Array.isArray(r)&&r[0]?String(r[0]):'';}catch{return '';}},cancel:g=>cancelInstall(g)}});
  // Jogo de emulador adicionado pela própria Steam ("Adicionar um jogo não Steam"): quando o atalho abre um emulador
  // conhecido com um arquivo de jogo que o conteúdo identifica, entra na coleção já ligado a esse atalho.
@@ -686,7 +759,7 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
  const nglCatalog=()=>{const links={},artLocked=[];for(const g of db.games){if(g.demo||g.hidden)continue;const sid=g.bindings?.[config.account];if(sid&&!steamAppIdFor(g))artLocked.push(String(Number(sid)>>>0));if(steamAppIdFor(g)||!g.uuid)continue;const list=[];if(g.raId)list.push({label:'RetroAchievements',url:'https://retroachievements.org/game/'+Number(g.raId)});const u=String(g.metadata?.url||'');if(/^https:\/\//.test(u))list.push({label:/igdb\.com/.test(u)?'IGDB':'Site',url:u});/* Jogo sem página na Steam: links úteis no lugar de Loja/Comunidade/Guias da Steam. */const q=encodeURIComponent(g.title||'');const wl=({'pt-BR':'pt',es:'es',fr:'fr',de:'de'})[config.language||sysLang]||'en';if(q)list.push({label:'Wikipedia',url:wl==='en'&&g.wikiEnTitle?'https://en.wikipedia.org/wiki/'+encodeURIComponent(String(g.wikiEnTitle).replace(/ /g,'_')):'https://'+wl+'.wikipedia.org/w/index.php?search='+encodeURIComponent(g.wikiEnTitle||g.title)});if(q){list.push({label:'YouTube',url:'https://www.youtube.com/results?search_query='+q+'%20gameplay'});list.push({label:'Twitch',url:'https://www.twitch.tv/search?term='+q});}if(g.sgdbId)list.push({label:'SteamGridDB',url:'https://www.steamgriddb.com/game/'+Number(g.sgdbId)});links[virtualAppIdFor(g.uuid)]=list;}return {links,artLocked,language:config.language||sysLang};};
  // Versão dos scripts injetados: muda quando o programa OU os arquivos da página mudam (ex.: atualização extraída com o
  // programa aberto). Assim a Steam sempre recebe a página nova, sem depender de reiniciar nada.
- let scriptStamp={at:0,v:''};const scriptVersion=()=>{if(Date.now()-scriptStamp.at<4000)return scriptStamp.v;let sig='';for(const f of ['steam/ngl.bundle.js','steam/ngl-patch.mjs','steam/ngl-ach-summary.js','steam/ngl-ach-modal.js','steam/ach-page-template.json','steam/ngl-boot.js','steam/ngl-host.js','steam/community.js','steam/shared.notify.js']){try{const st=fs.statSync(path.join(ROOT,f));sig+=st.size+'.'+Math.round(st.mtimeMs)+';';}catch{}}scriptStamp={at:Date.now(),v:VERSION+'-'+digest(sig).slice(0,10)};return scriptStamp.v;};
+ let scriptStamp={at:0,v:''};const scriptVersion=()=>{if(Date.now()-scriptStamp.at<4000)return scriptStamp.v;let sig='';for(const f of ['steam/ngl.bundle.js','steam/ngl-patch.mjs','steam/ngl-ach-summary.js','steam/ngl-ach-modal.js','steam/ngl-postgame.js','steam/ach-page-template.json','steam/ngl-boot.js','steam/ngl-host.js','steam/community.js','steam/shared.notify.js']){try{const st=fs.statSync(path.join(ROOT,f));sig+=st.size+'.'+Math.round(st.mtimeMs)+';';}catch{}}scriptStamp={at:Date.now(),v:VERSION+'-'+digest(sig).slice(0,10)};return scriptStamp.v;};
  const nglBundle=()=>{const f=path.join(ROOT,'steam/ngl.bundle.js');return isFile(f)?patchNgl(fs.readFileSync(f,'utf8')):'';};
  const community=new SteamCommunity({request:(u,o)=>providers.request(u,o),requestText:(u,o)=>providers.requestText(u,o),language:()=>config.language||sysLang});
  // AppID da Steam vinculado: associação manual, ficha, detecção (steam_appid etc.) ou jogo nativo.
@@ -1174,7 +1247,8 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
    if(req.method==='GET'&&route==='/api/dante-theme-preview'){if(origin&&origin!==local&&origin!==`http://localhost:${port}`){res.writeHead(403);return res.end();}const id=String(url.searchParams.get('id')||'');if(!id||/[\\/]/.test(id)||id.includes('..')){res.writeHead(400);return res.end();}let file;try{file=await themes.preview(id);}catch{res.writeHead(404);return res.end();}try{const bytes=fs.readFileSync(file),ext=path.extname(file).toLowerCase(),type=ext==='.png'?'image/png':ext==='.webp'?'image/webp':ext==='.gif'?'image/gif':'image/jpeg';res.writeHead(200,{'Content-Type':type,'Cache-Control':'private, max-age=300'});return res.end(bytes);}catch{res.writeHead(404);return res.end();}}
    if(req.method==='GET'&&route==='/api/dante-theme-catalog-preview'){if(origin&&origin!==local&&origin!==`http://localhost:${port}`){res.writeHead(403);return res.end();}const id=String(url.searchParams.get('id')||'');if(!id||id.length>200){res.writeHead(400);return res.end();}let file;try{file=await themes.catalogPreview(id);}catch{res.writeHead(404);return res.end();}try{const bytes=fs.readFileSync(file),ext=path.extname(file).toLowerCase(),type=ext==='.png'?'image/png':ext==='.webp'?'image/webp':ext==='.gif'?'image/gif':'image/jpeg';res.writeHead(200,{'Content-Type':type,'Cache-Control':'private, max-age=86400'});return res.end(bytes);}catch{res.writeHead(404);return res.end();}}
    if(req.method==='GET'&&/^\/art-app\/\d{1,20}\/(cover|hero|logo|wide|icon)$/.test(route)){const [,,appid,kind]=route.split('/'),n=Number(appid);const g=db.games.find(x=>!x.demo&&(Number(steamAppIdFor(x))===n||Number(x.appid)===n||Number(x.steamAppId)===n||Object.values(x.bindings||{}).some(v=>Number(v)>>>0===n)||(x.uuid&&virtualAppIdFor(x.uuid)===n)));const name=g?({cover:g.art?.cover,hero:g.art?.hero||g.art?.wide,logo:g.art?.logo,wide:g.art?.wide||g.art?.hero,icon:g.art?.icon})[kind]:'';const f=name?path.join(dataDir,'art',path.basename(name)):'';if(!f||!isFile(f)){res.writeHead(404,{'Cache-Control':'no-store'});return res.end();}const b=fs.readFileSync(f);let type='jpg';try{type=imageType(b);}catch{}res.writeHead(200,{'Content-Type':type==='png'?'image/png':type==='ico'?'image/x-icon':'image/jpeg','Cache-Control':'private, max-age=86400'});return res.end(b);}
-    if(req.method==='GET'&&route==='/api/profile-cards'){
+    if(req.method==='GET'&&/^\/ngl-shot\/\d{1,20}\/\d{14}_\d+\.(jpe?g|png|webp)$/i.test(route)){const [,,appid,file]=route.split('/'),full=url.searchParams.get('full')==='1';const base=path.join(config.steamDir||'','userdata',config.account||'','760','remote',appid,'screenshots');const candidates=full?[path.join(base,file),path.join(base,'thumbnails',file)]:[path.join(base,'thumbnails',file),path.join(base,file)];const f=candidates.find(x=>isFile(x));if(!f){res.writeHead(404,{'Cache-Control':'no-store'});return res.end();}const ext=path.extname(f).toLowerCase();res.writeHead(200,{'Content-Type':ext==='.png'?'image/png':ext==='.webp'?'image/webp':'image/jpeg','Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'});return res.end(fs.readFileSync(f));}
+     if(req.method==='GET'&&route==='/api/profile-cards'){
      // Lista leve dos jogos do Dante Launcher para o perfil da Comunidade Steam (consumida pelo
      // proxy do LumaForge, que desenha as cards junto com os jogos .lua). Só leitura local.
      const played=localPlaytime(config.steamDir,config.account),out=[];

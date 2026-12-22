@@ -2,10 +2,11 @@ async function wa(e,t){
   Vi(e);
   // Steam games: let Steam's own achievements page/modal open. Dante's modal
   // is only for games where Steam renders nothing (non-Steam shortcuts).
-  // Native detection is text-based: this build's classes are hashes, so we
-  // look for the native panel wording outside our own gdl-* nodes.
-  try{if([...e.querySelectorAll("span,div")].some(x=>!x.closest('[id^="gdl-"]')&&/You.ve unlocked \d+ \/ \d+|Pinned Achievements \(\d+\)/.test(x.textContent||"")))return;}catch(_){}
+  // A Dante shortcut with a linked Steam app paints Steam's native wording
+  // too (Virtual Cottage 2), so the text check alone must not skip: only
+  // bail when there is no Dante achievements section on the page at all.
   let n=Tt(e);if(!n||String(t.metadata_appid||t.appid)!==n.steamAppId)return;
+  try{if(!e.getElementById("gdl-achievements-section")&&[...e.querySelectorAll("span,div")].some(x=>!x.closest('[id^="gdl-"]')&&/You.ve unlocked \d+ \/ \d+|Pinned Achievements \(\d+\)/.test(x.textContent||"")))return;}catch(_){}
   let i={};Dr.set(e,i);xg.add(e);
   let a=()=>Dr.get(e)===i&&!!(e.body&&!e.defaultView?.closed)&&ci(e,n);
   const rm=()=>{const m=e.getElementById("gdl-local-achievement-modal");if(m)(m.parentElement&&m.parentElement.classList.contains("_94dqu89EqN0-")?m.parentElement:m).remove();};
@@ -71,6 +72,32 @@ async function wa(e,t){
   const closeSvg='<svg version="1.1" xmlns="http://www.w3.org/2000/svg" class="SVGIcon_Button SVGIcon_X_Line" width="256" height="256" viewBox="0 0 256 256" fill="none"><line fill="none" stroke-width="45" stroke-miterlimit="10" x1="212" y1="212" x2="44" y2="44"></line><line fill="none" stroke-width="45" stroke-miterlimit="10" x1="44" y1="212" x2="212" y2="44"></line></svg>';
   u.innerHTML='<div class="VYkhSm5FPfE-">'+page+'<div class="gXgENsjUNSk-" role="button" aria-label="'+esc(E("Close","Close"))+'">'+closeSvg+'</div></div>';
   wrap.appendChild(u);e.body.appendChild(wrap);f();
+  // Estado perfecto (100%) — SOLO en la barra del header del modal (la franja
+  // con "X/Y achievements unlocked (100%)", raros y la barra de progreso):
+  // fondo del juego difuminado + estrellas azules cayendo + trofeo azul junto
+  // al texto, como el modal nativo. El resto del modal queda intacto; el
+  // panel exterior no lleva nada de esto.
+  if(o.total>0&&o.unlocked>=o.total){
+   u.classList.add("gdl-ach-perfect");
+   const pst=e.createElement("style");pst.id="gdl-ach-perfect-style";
+   pst.textContent=".gdl-ach-perfect-strip{position:relative;overflow:hidden;border-radius:4px;padding:10px 12px}.gdl-ach-perfect-strip>*{position:relative;z-index:1}.gdl-ach-perfect-stars{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}.gdl-ach-star{position:absolute;top:-14px;background:linear-gradient(180deg,#d6ebff,#5ea0ff);clip-path:polygon(50% 0,62% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,38% 35%);animation:gdlAchFall linear infinite;opacity:0}@keyframes gdlAchFall{0%{transform:translateY(0) rotate(0deg);opacity:0}12%{opacity:.95}88%{opacity:.95}100%{transform:translateY(96px) rotate(240deg);opacity:0}}@media (prefers-reduced-motion:reduce){.gdl-ach-star{display:none}}";
+   u.appendChild(pst);
+   const labSpan=[...u.querySelectorAll("span")].find(s=>(s.textContent||"").includes("achievements unlocked"));
+   let strip=null;if(labSpan){let el=labSpan;for(let k=0;k<3&&el;k++)el=el.parentElement;strip=el;}
+   if(strip){
+    const ab=window.__TAIGA_ART_BASE__||'http://127.0.0.1:48767';
+    strip.classList.add("gdl-ach-perfect-strip");
+    strip.style.backgroundImage="linear-gradient(90deg,rgba(8,12,20,.88),rgba(8,12,20,.62) 55%,rgba(8,12,20,.85)),url('"+ab+"/art-app/"+o.appid+"/hero')";
+    strip.style.backgroundSize="cover";strip.style.backgroundPosition="center";
+    let starsHtml="";for(let si=0;si<16;si++){const ss=8+(si*3)%7;starsHtml+='<span class="gdl-ach-star" style="left:'+((si*37+11)%96+2)+'%;width:'+ss+'px;height:'+ss+'px;animation-duration:'+(4+(si%3))+'s;animation-delay:-'+((si%5)*0.7).toFixed(1)+'s"></span>';}
+    const ov=e.createElement("div");ov.className="gdl-ach-perfect-stars";ov.setAttribute("aria-hidden","true");ov.innerHTML=starsHtml;strip.appendChild(ov);
+    if(labSpan.parentElement){
+     const bd=e.createElement("span");bd.setAttribute("aria-hidden","true");
+     bd.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" style="display:inline-block;vertical-align:-3px;margin-right:6px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7))"><path fill="#5ea0ff" d="M19 5h-2V3H7v2H5a2 2 0 0 0-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7a2 2 0 0 0-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>';
+     labSpan.parentElement.insertBefore(bd,labSpan);
+    }
+   }
+  }
   // Native rare-achievement glow (same markup Steam uses): gold shadow class
   // on the image + its shine overlay. Class-only, painted by Steam's stylesheet.
   u.querySelectorAll('[data-taiga-rare="1"]').forEach(W=>{const im=W.querySelector("img");if(im)im.classList.add("HTU-WDYrxMw-");if(!W.querySelector(".pZot2CAG0rQ-")){const ovg=e.createElement("div");ovg.className="pZot2CAG0rQ-";ovg.innerHTML='<div class="tzerkVXSWek-"><div class="rl2nPtOHt2k-"></div></div>';W.insertBefore(ovg,W.firstChild);}});
@@ -82,7 +109,7 @@ async function wa(e,t){
   const ART_BASE=window.__TAIGA_ART_BASE__||'http://127.0.0.1:48767';
   const swapArt=(el,kind,suffix)=>{if(!el)return;const orig=el.getAttribute('src')||'';const chain=[ART_BASE+'/art-app/'+o.appid+'/'+kind,'/customimages/'+o.appid+'_'+suffix+'.jpg',orig].filter(Boolean);let i=0;el.onerror=()=>{i++;if(i<chain.length)el.src=chain[i];else el.onerror=null;};el.src=chain[0];};
   swapArt(cv,'cover','library_600x900');
-  swapArt(u.querySelector('[class*="HeaderImage"] img')||u.querySelector('.LGdQvqwvKH0- img'),'hero','hero');
+  {const him=u.querySelector('[class*="HeaderImage"] img')||u.querySelector('.LGdQvqwvKH0- img');if(him){const orig=him.getAttribute('src')||'';const chain=[ART_BASE+'/art-app/'+o.appid+'/hero',ART_BASE+'/art-app/'+o.appid+'/cover','/customimages/'+o.appid+'_hero.jpg',orig].filter(Boolean);let i=0;him.onerror=()=>{i++;if(i<chain.length)him.src=chain[i];else him.onerror=null;};him.src=chain[0];him.style.opacity=".85";him.style.filter="brightness(.75) saturate(1.15)";}}
   pn&&(pn.style.maxHeight="100%",pn.style.overflowY="auto");
   // Height chain: the captured page subtree relies on ancestors we did not
   // capture (flex column with a definite height), so the scroll panel
