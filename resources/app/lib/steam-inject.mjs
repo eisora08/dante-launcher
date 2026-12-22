@@ -31,15 +31,18 @@ export function targetKind(info) {
 }
 
 export class SteamInjector {
- constructor({port = DEFAULT_DEBUG_PORT, ports = null, scripts, fetchImpl = (...a) => fetch(...a), WebSocketImpl = globalThis.WebSocket, log = () => {}, interval = 3000, enabled = () => true, kindOf = targetKind, host = '127.0.0.1', onCall = null, refreshExpression = null, version = '', health = {}, verifyEvery = 20000} = {}) {
-  Object.assign(this, {port, ports, scripts, fetchImpl, WebSocketImpl, log, interval, enabled, kindOf, host, onCall, refreshExpression, version, health, verifyEvery});
+ constructor({port = DEFAULT_DEBUG_PORT, ports = null, scripts, fetchImpl = (...a) => fetch(...a), WebSocketImpl = globalThis.WebSocket, log = () => {}, interval = 3000, retryInterval = 500, enabled = () => true, kindOf = targetKind, host = '127.0.0.1', onCall = null, refreshExpression = null, version = '', health = {}, verifyEvery = 20000} = {}) {
+  Object.assign(this, {port, ports, scripts, fetchImpl, WebSocketImpl, log, interval, retryInterval, enabled, kindOf, host, onCall, refreshExpression, version, health, verifyEvery});
   this.lastVerify = Date.now(); this.failures = new Map();
   this.calls = 0; this.lastCallError = '';
   this.ws = null; this.nextId = 1; this.pending = new Map(); this.sessions = new Map(); this.kinds = new Map(); this.injected = new Map();
-  this.lastError = ''; this.connecting = null; this.timer = null; this.checks = new Map(); this.generation = 0;
+  this.lastError = ''; this.connecting = null; this.timer = null; this.retryTimer = null; this.checks = new Map(); this.generation = 0;
  }
- start() { if (this.timer) return; this.tick(); this.timer = setInterval(() => this.tick(), this.interval); this.timer.unref?.(); }
- stop() { clearInterval(this.timer); this.timer = null; this.disconnect(); }
+ start() { if (this.timer) return; this.tick(); this.timer = setInterval(() => this.tick(), this.interval); this.timer.unref?.();
+  // Enquanto a Steam não responde, tenta de novo rápido: a janela compartilhada aparece junto com o início da Steam
+  // e o painel não deve esperar o próximo ciclo normal (3 s).
+  this.retryTimer = setInterval(() => { if (!this.ws && !this.connecting && this.enabled()) this.tick(); }, this.retryInterval); this.retryTimer.unref?.(); }
+ stop() { clearInterval(this.timer); this.timer = null; clearInterval(this.retryTimer); this.retryTimer = null; this.disconnect(); }
  status() { return {enabled: !!this.enabled(), connected: !!this.ws && this.ws.readyState === 1, port: this.activePort || this.port, windows: [...this.injected.entries()].map(([id, kind]) => kind).filter(kind => kind !== 'web'), lastError: this.lastError, calls: this.calls, lastCallError: this.lastCallError, callStats: [...(this.callStats || new Map())].sort((a, b) => b[1].ms - a[1].ms).slice(0, 15).map(([method, r]) => ({method, n: r.n, ms: r.ms, maxMs: r.max, kb: Math.round(r.kb)}))}; }
  async tick() {
   if (!this.enabled()) { if (this.ws) this.disconnect(); return; }
@@ -148,16 +151,18 @@ export class SteamInjector {
   const fails = this.failures.get(targetId) || 0; if (fails >= 3 && Date.now() - (this.failedAt?.get(targetId) || 0) < Math.min(300000, 15000 * fails)) return false;
   const ready = await this.send('Runtime.evaluate', {expression: 'document.readyState', returnByValue: true}, sessionId);
   if (ready?.result?.value === 'loading') { this.schedule(targetId, 500); return false; }
-  // A Steam acabou de abrir: a interface dela ainda está montando. Injetar agora (script grande no contexto principal)
-  // travava o steamwebhelper ("não está respondendo") quando o Dante Launcher já estava aberto antes da Steam.
-  // Espera a janela ter alguns segundos de vida (no contexto principal, também o SteamClient pronto).
+  // A Steam acabou de abrir: espera o contexto compartilhado ficar pronto (SteamClient, janelas e loja)
+  // em vez de um tempo fixo de 15 s. Assim o painel entra junto com a interface da Steam.
   try {
    // Comunidade: página da web comum (o script é pequeno e espera a página sozinho), sem espera mínima.
-   const minAge = kind === 'shared' ? 15000 : kind === 'community' ? 0 : 4000;
-   const st = await this.send('Runtime.evaluate', {expression: `({age: performance.now(), client: !!(window.SteamClient && window.SteamClient.Apps)})`, returnByValue: true}, sessionId);
+   const minAge = kind === 'shared' ? 500 : kind === 'community' ? 0 : 4000;
+   const st = await this.send('Runtime.evaluate', {expression: `({age: performance.now(), client: !!(window.SteamClient && window.SteamClient.Apps), popup: !!window.g_PopupManager, store: !!(window.appStore || window.AppStore || window.SteamUIStore)})`, returnByValue: true}, sessionId);
    const v = st?.result?.value;
-   const age = Number(v?.age) || 0, client = !!v?.client;
-   if (v && typeof v === 'object' && typeof v.age === 'number' && age < minAge || (v && typeof v === 'object' && typeof v.age === 'number' && kind === 'shared' && !client)) { this.schedule(targetId, Math.max(1000, Math.min(minAge - age, 15000))); return false; }
+   const age = Number(v?.age) || 0;
+   if (v && typeof v === 'object' && typeof v.age === 'number') {
+    const missing = kind === 'shared' && (!v.client || !v.popup || !v.store);
+    if (age < minAge || missing) { this.schedule(targetId, Math.max(250, Math.min(500, missing ? 300 : minAge - age))); return false; }
+   }
   } catch {}
   let scripts = null;
   try { scripts = await this.scripts(); } catch (e) { this.lastError = 'Falha ao montar o script (' + kind + '): ' + String(e?.message || e).slice(0, 180); this.log(this.lastError); this.fail(targetId); return false; }

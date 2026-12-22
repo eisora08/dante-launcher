@@ -43,7 +43,6 @@
  // carregados pela Steam são importados (mesmo mapa de módulos do realm) e
  // seus exports entram no mesmo Map, com ids "esm:<url>[#<export>]".
  const esmDone = new Set();
- const esmStartedAt = Date.now();
  let esmScanning = false, esmResourceCount = -1, esmReady = false;
  function esmUrls() {
   const out = new Set();
@@ -55,9 +54,8 @@
  }
  function maybeScanEsm() {
   if (esmScanning) return;
-  // Espera a Steam assentar: importar chunks durante o boot pode disputar com
-  // a inicialização do webhelper.
-  if (Date.now() - esmStartedAt < 3000) return;
+  // O injetor só entrega este host quando o contexto compartilhado da Steam já está pronto
+  // (SteamClient, janelas e loja); a partir daí os chunks podem ser importados sem espera fixa.
   const urls = esmUrls();
   if (urls.length === esmResourceCount) return;
   esmResourceCount = urls.length;
