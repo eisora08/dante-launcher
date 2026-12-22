@@ -30,12 +30,15 @@
 
  // ── módulos webpack da Steam ──
  const modules = new Map();
- let webpackReq = null, seenModules = -1;
+ let webpackReq = null, webpackMissAt = 0, seenModules = -1;
  // Normalmente "webpackChunksteamui"; o nome pode mudar entre versões da Steam.
  function webpackChunk() {
   const ok = c => c && typeof c.push === 'function' && Array.isArray(c);
   if (ok(window.webpackChunksteamui)) return window.webpackChunksteamui;
-  for (const k of Object.keys(window)) { if (/^webpackChunk/.test(k)) { try { if (ok(window[k])) return window[k]; } catch (e) {} } }
+  // Builds ESM não têm webpackChunk: não varre Object.keys(window) a cada chamada.
+  if (Date.now() - webpackMissAt < 3000) return null;
+  for (const k of Object.keys(window)) { if (/^webpackChunk/.test(k)) { try { if (ok(window[k])) { webpackMissAt = 0; return window[k]; } } catch (e) {} } }
+  webpackMissAt = Date.now();
   return null;
  }
  // ── módulos ESM da Steam (builds sem webpack) ──
@@ -43,7 +46,25 @@
  // carregados pela Steam são importados (mesmo mapa de módulos do realm) e
  // seus exports entram no mesmo Map, com ids "esm:<url>[#<export>]".
  const esmDone = new Set();
- let esmScanning = false, esmResourceCount = -1, esmReady = false;
+ let esmScanning = false, esmResourceCount = -1, esmReady = false, esmDirty = true;
+ // A lista de recursos só muda quando entram chunks novos: observa em vez de
+ // varrer performance.getEntriesByType + querySelectorAll a cada loadModules().
+ try {
+  new PerformanceObserver(list => {
+   for (const e of list.getEntries()) {
+    if (e.name && e.name.startsWith(location.origin) && /\.js(\?|$)/.test(e.name)) { esmDirty = true; break; }
+   }
+  }).observe({ entryTypes: ['resource'] });
+ } catch (e) {}
+ try {
+  new MutationObserver(list => {
+   for (const m of list) {
+    for (const n of m.addedNodes) {
+     if (n.nodeType === 1 && (n.matches?.('link[rel="modulepreload"]') || n.querySelector?.('link[rel="modulepreload"]'))) { esmDirty = true; return; }
+    }
+   }
+  }).observe(document.head || document.documentElement, { childList: true, subtree: true });
+ } catch (e) {}
  function esmUrls() {
   const out = new Set();
   try {
@@ -53,7 +74,8 @@
   return [...out];
  }
  function maybeScanEsm() {
-  if (esmScanning) return;
+  if (esmScanning || !esmDirty) return;
+  esmDirty = false;
   // O injetor só entrega este host quando o contexto compartilhado da Steam já está pronto
   // (SteamClient, janelas e loja); a partir daí os chunks podem ser importados sem espera fixa.
   const urls = esmUrls();
@@ -92,6 +114,7 @@
    if (modules.size) esmReady = true;
    esmScanning = false;
    try { classList = null; } catch (e) {}
+   if (esmDirty) maybeScanEsm();
   })();
  }
  function loadModules() {
