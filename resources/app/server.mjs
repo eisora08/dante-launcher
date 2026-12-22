@@ -694,8 +694,10 @@ async function postGameSummary(g){
   }
  }
  shots.sort((a,b)=>b.ts-a.ts);
- for(const s of rows){
-  s.achievements=earned.filter(a=>a.timed&&a.earned_time>=s.start-300&&a.earned_time<=s.end+300).sort((x,y)=>y.earned_time-x.earned_time);
+ const usedAch=new Set();
+  for(const s of rows){
+   s.achievements=earned.filter(a=>a.timed&&a.earned_time>=s.start-300&&a.earned_time<=s.end+300&&!usedAch.has(a.id)).sort((x,y)=>y.earned_time-x.earned_time);
+   s.achievements.forEach(a=>usedAch.add(a.id));
   s.screenshots=shots.filter(sh=>sh.ts>=s.start-300&&sh.ts<=s.end+300).slice(0,12);
  }
  if(!rows.length){
