@@ -9,6 +9,39 @@ function __taigaPostGameSection(doc,ctx){
   if(!doc||!ctx||!ctx.shortcutAppId)return;
   var sid=String(ctx.shortcutAppId);
   var logPg=function(m){try{(0,ve.callable)("fe_log")({msg:"[pg] "+m});}catch(_){}};
+  var sigData=function(data){try{var p=(data&&data.perfect)||{};var ss=(data&&data.sessions)||[];return ss.map(function(s){return String((s&&(s.id||s.startedAt||s.start))||"")+"@"+String((s&&(s.endedAt||s.end))||"")+"|"+((s&&s.achievements)||[]).map(function(a){return a.id+":"+a.earned_time;}).join(",")+"|"+((s&&s.screenshots)||[]).length+":"+((((s&&s.screenshots)||[])[0]||{}).url||"");}).join(";;")+"#"+(p.unlocked||0)+"/"+(p.total||0);}catch(_){return "";}};
+  // Watcher: repinta el resumen cuando termina una sesión nueva sin reiniciar Steam.
+  try{
+   var oldW=doc.__taigaPostGameWatch;
+   if(oldW&&oldW.sid!==sid){try{clearInterval(oldW.timer);}catch(_){}try{doc.defaultView&&doc.defaultView.removeEventListener("focus",oldW.onFocus);}catch(_){}try{doc.removeEventListener("visibilitychange",oldW.onVis);}catch(_){}doc.__taigaPostGameWatch=null;oldW=null;}
+   if(!oldW){
+    var w={sid:sid,inFlight:false,timer:0,onFocus:null,onVis:null};
+    var tick=function(){
+     try{
+      if(w.inFlight||(doc.defaultView&&doc.defaultView.closed))return;
+      var sec=doc.getElementById("gdl-achievements-section");
+      if(!sec||String(sec.dataset.gdlShortcutAppId||"")!==sid)return;
+      w.inFlight=true;
+      (0,ve.callable)("dante_post_game_summary")({shortcut_app_id:sid,force:true}).then(function(res){
+       var data=null;try{data=typeof res==="string"?JSON.parse(res||"{}"):res;}catch(_){return;}
+       if(!data||data.ok===false||!data.sessions||!data.sessions.length)return;
+       var sg=sigData(data);
+       if(sg&&(doc.__taigaPgSig||"")===sg)return;
+       var cc=window.__taigaPostGame=window.__taigaPostGame||{};cc[sid]={at:Date.now(),data:data};
+       doc.querySelectorAll("[data-taiga-postgame]").forEach(function(x){x.remove();});
+       logPg("watcher repaint sid="+sid);
+       paint(data);
+      }).catch(function(){}).finally(function(){w.inFlight=false;});
+     }catch(_){try{w.inFlight=false;}catch(__){}}
+    };
+    w.onFocus=function(){tick();};
+    w.onVis=function(){if(!doc.hidden)tick();};
+    w.timer=doc.defaultView?doc.defaultView.setInterval(tick,15000):setInterval(tick,15000);
+    try{doc.defaultView&&doc.defaultView.addEventListener("focus",w.onFocus);}catch(_){}
+    try{doc.addEventListener("visibilitychange",w.onVis);}catch(_){}
+    doc.__taigaPostGameWatch=w;
+   }
+  }catch(_){}
   var stale=doc.querySelectorAll("[data-taiga-postgame]");
   for(var i=0;i<stale.length;i++){if(stale[i].dataset.sid!==sid)stale[i].remove();else if(stale[i].isConnected)return;}
   var cache=window.__taigaPostGame=window.__taigaPostGame||{};
@@ -19,7 +52,9 @@ function __taigaPostGameSection(doc,ctx){
      var curSig=sigOf(data.sessions[0]);
      var dismissed=[];
      try{dismissed=JSON.parse(doc.defaultView.localStorage.getItem("gdl-pg-dismissed-"+sid)||"[]");}catch(_){}
+      try{if(Array.isArray(data.dismissed))dismissed=dismissed.concat(data.dismissed);}catch(_){}
      if(curSig&&dismissed.indexOf(curSig)>=0)return;
+     try{doc.__taigaPgSig=sigData(data);}catch(_){}
     var old=doc.querySelectorAll("[data-taiga-postgame]");
     for(var k=0;k<old.length;k++)old[k].remove();
     var esc=function(x){return typeof C==="function"?C(String(x==null?"":x)):String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");};
@@ -30,7 +65,7 @@ function __taigaPostGameSection(doc,ctx){
     var nowD=new Date(),dayKey=t=>{var d=new Date(t*1000);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();};
     var todayKey=dayKey(nowD.getTime()/1000),yKey=dayKey(nowD.getTime()/1000-86400);
     var groups=new Map();
-    var seenAch=new Set();var addTo=function(ts,item,isShot){if(!isShot){var aid=String(item.id||item.name||item.display_name||"");if(aid){if(seenAch.has(aid))return;seenAch.add(aid);}}var key=dayKey(ts);var g=groups.get(key);if(!g){g={ts:ts,ach:[],shots:[]};groups.set(key,g);}if(ts>g.ts)g.ts=ts;if(isShot)g.shots.push(item);else g.ach.push(item);};
+    var seenAch=new Set(),seenShot=new Set();var addTo=function(ts,item,isShot){if(!isShot){var aid=String(item.id||item.name||item.display_name||"");if(aid){if(seenAch.has(aid))return;seenAch.add(aid);}}else{var su=String(item.url||"");if(su){if(seenShot.has(su))return;seenShot.add(su);}}var key=dayKey(ts);var g=groups.get(key);if(!g){g={ts:ts,ach:[],shots:[]};groups.set(key,g);}if(ts>g.ts)g.ts=ts;if(isShot)g.shots.push(item);else g.ach.push(item);};
     var anyShots=false;
     data.sessions.forEach(function(s){
      var sStart=typeof s.startedAt==="string"?Date.parse(s.startedAt)/1000:(Number(s.start)||0);
@@ -97,6 +132,9 @@ function __taigaPostGameSection(doc,ctx){
        if(curSig&&arr.indexOf(curSig)<0)arr.push(curSig);
        arr=arr.slice(-20);
        try{doc.defaultView.localStorage.setItem("gdl-pg-dismissed-"+sid,JSON.stringify(arr));}catch(_){}
+        try{if(data&&curSig){data.dismissed=data.dismissed||[];if(data.dismissed.indexOf(curSig)<0)data.dismissed.push(curSig);cache[sid]={at:Date.now(),data:data};}}catch(_){}
+        try{(0,ve.callable)("dante_post_game_dismiss")({shortcut_app_id:sid,sig:curSig});}catch(_){}
+        logPg("dismissed sig="+curSig);
       }catch(_){}
       el.remove();
      };
@@ -105,10 +143,15 @@ function __taigaPostGameSection(doc,ctx){
      card.addEventListener("click",function(ev){
       ev.preventDefault();ev.stopPropagation();
       try{
-       var t=Tt(doc);if(!t)return;
+       var vb=doc.querySelector(".gdl-la-view");
+       if(vb){logPg("card click via gdl-la-view");vb.click();return;}
+       var t=null;try{t=Tt(doc);}catch(_){logPg("card click Tt err");}
+       logPg("card click fallback t="+(t?String(t.steamAppId||""):"null")+" Zp="+(typeof Zp));
+       if(!t)return;
        (function(){
          var openWith=function(d){
-          try{if(d&&d.total!=null)wa(doc,d);else wa(doc,{appid:t.steamAppId,metadata_appid:t.steamAppId});}catch(_){}
+          logPg("openWith total="+(d?String(d.total):"null")+" appid="+(d?String(d.metadata_appid||d.appid||""):""));
+          try{if(d&&d.total!=null)wa(doc,d);else wa(doc,{appid:t.steamAppId,metadata_appid:t.steamAppId});}catch(e){logPg("wa err "+String(e&&e.message||e));}
          };
          try{
           if(typeof Zp==="function"){

@@ -649,9 +649,19 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
 // provedor, com fallback para os eventos de activity.json) e capturas já
 // feitas pela Steam em userdata/<conta>/760/remote/<appid>/screenshots.
 const pgCache=new Map();
-async function postGameSummary(g){
+const pgDismissedFile=()=>path.join(dataDir,'ngl','postgame-dismissed.json');
+const pgLoadDismissed=()=>{try{const d=json(pgDismissedFile(),{});return d&&typeof d==='object'?d:{};}catch{return{};}};
+const pgSaveDismissed=d=>{try{fs.mkdirSync(path.dirname(pgDismissedFile()),{recursive:true});const tmp=pgDismissedFile()+'.tmp';fs.writeFileSync(tmp,JSON.stringify(d));fs.renameSync(tmp,pgDismissedFile());}catch{}};
+function postGameDismiss(g,sig){
+ if(!g||!sig)return {ok:false};
+ const dsid=String(Number(g.bindings?.[config.account])>>>0||'');if(!dsid)return {ok:false};
+ const d=pgLoadDismissed(),arr=Array.isArray(d[dsid])?d[dsid]:[];
+ if(!arr.includes(sig))arr.push(sig);d[dsid]=arr.slice(-50);pgSaveDismissed(d);pgCache.delete(g.id);
+ return {ok:true};
+}
+async function postGameSummary(g,force){
  if(!g||g.demo||g.hidden||g.native)return {ok:false};
- const hit=pgCache.get(g.id);if(hit&&Date.now()-hit.at<30000)return hit.data;
+ const hit=pgCache.get(g.id);if(!force&&hit&&Date.now()-hit.at<30000)return hit.data;
  const secOf=v=>{if(v===null||v===undefined||v==='')return 0;const n=Number(v);if(Number.isFinite(n)&&n>0)return Math.floor(n>1e12?n/1000:n);const p=Date.parse(String(v));return Number.isFinite(p)?Math.floor(p/1000):0;};
  const iconUrl=u=>{const v=String(u||'');if(v.startsWith('/art/'))return artUrl(v.slice(5));return /^https?:\/\//i.test(v)?v:'';};
  let achData=null;try{achData=achievementManager.cached(g)||await achievementManager.get(g,{quiet:true}).catch(()=>null);}catch{}
@@ -682,15 +692,20 @@ async function postGameSummary(g){
   }
  }
  rows.sort((a,b)=>b.start-a.start);
- const shots=[];
+ const shots=[],seenShot=new Set();
  const candIds=[...new Set([steamAppId,sid,g.uuid?virtualAppIdFor(g.uuid):0].filter(n=>Number(n)>0))];
+ // Capturas de atajos: Steam usa una carpeta de 64 bits = (id del atajo << 32) | 0x02000000
+ // (p.ej. 2230454153 -> 9566053906816004096). Se guarda como string, Number() pierde precisión.
+ if(sid)try{candIds.push(((BigInt(sid)<<32n)|0x02000000n).toString());}catch{}
+ const ownIds=new Set(candIds.map(String));
  for(const appid of candIds){
   const dir=path.join(config.steamDir||'','userdata',config.account||'','760','remote',String(appid),'screenshots');
   let names=[];try{names=fs.readdirSync(dir);}catch{continue;}
   for(const file of names){
    const m=file.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})_\d+\.(jpe?g|png|webp)$/i);if(!m)continue;
    const ts=Math.floor(new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime()/1000);if(!ts)continue;
-   shots.push({appid:String(appid),file,ts,url:`http://127.0.0.1:${port}/ngl-shot/${appid}/${file}`,fullUrl:`http://127.0.0.1:${port}/ngl-shot/${appid}/${file}?full=1`});
+   if(seenShot.has(file))continue;seenShot.add(file);
+   shots.push({appid:String(appid),own:ownIds.has(String(appid)),file,ts,url:`http://127.0.0.1:${port}/ngl-shot/${appid}/${file}`,fullUrl:`http://127.0.0.1:${port}/ngl-shot/${appid}/${file}?full=1`});
   }
  }
  shots.sort((a,b)=>b.ts-a.ts);
@@ -711,11 +726,12 @@ async function postGameSummary(g){
  }
  if(rows.length&&shots.length&&!rows.some(s=>s.screenshots.length)){
   const latest=rows[0],since=latest.end-14*86400;
-  const recent=shots.filter(sh=>sh.ts>=since&&sh.ts<=latest.end+300).slice(0,8);
+  const recent=shots.filter(sh=>sh.own&&sh.ts>=Math.max(since,latest.start-300)&&sh.ts<=Math.floor(Date.now()/1000)).slice(0,8);
   if(recent.length)latest.screenshots=recent;
  }
  const sessionsOut=rows.filter(s=>s.achievements.length||s.screenshots.length).slice(0,3).map(s=>({id:s.id,startedAt:s.startedAt,endedAt:s.endedAt,seconds:s.seconds,status:s.status,achievements:s.achievements,screenshots:s.screenshots}));
- const data={ok:true,title:g.title,steamAppId,shortcutAppId:sid||null,perfect,sessions:sessionsOut};
+ const _dismissed=pgLoadDismissed()[String(sid)];
+  const data={ok:true,title:g.title,steamAppId,shortcutAppId:sid||null,perfect,sessions:sessionsOut,dismissed:Array.isArray(_dismissed)?_dismissed:[]};
  pgCache.set(g.id,{at:Date.now(),data});
  return data;
 }
@@ -729,7 +745,7 @@ const nglBackend=createNglBackend({dataVersion:()=>{try{return dataVersion;}catc
   // Build Recomp instalada deste jogo (mesma resolução usada nas rotas HTTP).
   recompReleases:async g=>{const record=recompRecordOf(g,true),app=record&&recomp.find(record.appId);if(!app||!app.repo)return {releases:[]};return {appId:record.appId,repo:app.repo,installedTag:record.tag||record.version||'',title:g.title,releases:await recompDownloads.history(app,5)};},
   recompUpdate:g=>{const record=recompRecordOf(g),app=record&&recomp.find(record.appId);if(!app)throw Error('Build Recomp não instalada.');const t=recompDownloads.targetRootFor(record);return recompDownloads.start(app,t?{dir:path.dirname(t)}:{});},
-  recompJob:g=>{const record=recompRecordOf(g);return record?recompDownloads.job(record.appId):null;},postGameSummary:g=>postGameSummary(g),
+  recompJob:g=>{const record=recompRecordOf(g);return record?recompDownloads.job(record.appId):null;},postGameSummary:(g,force)=>postGameSummary(g,force),postGameDismiss:(g,sig)=>postGameDismiss(g,sig),
   onSteamGridDbKey:key=>{if(!config.sgdbKey){config.sgdbKey=key;saveConfig();}},adoptShortcut:info=>adoptShortcut(info),virtualCards:vid=>virtualCards(vid),install:{ids:()=>db.games.filter(g=>!g.hidden&&!g.demo&&g.bindings?.[config.account]&&(g.notInstalled||(g.store?.name==='epic'&&!g.native&&!isFile(g.path)))).map(g=>({id:Number(g.bindings[config.account])>>>0,...installState(g)})),state:g=>installState(g),start:(g,o)=>startInstall(g,o),pause:g=>pauseInstall(g),info:(g,o)=>installInfo(g,o),pickFolder:async()=>{try{const r=await picker('folder');return Array.isArray(r)&&r[0]?String(r[0]):'';}catch{return '';}},cancel:g=>cancelInstall(g)}});
  // Jogo de emulador adicionado pela própria Steam ("Adicionar um jogo não Steam"): quando o atalho abre um emulador
  // conhecido com um arquivo de jogo que o conteúdo identifica, entra na coleção já ligado a esse atalho.
