@@ -1,0 +1,244 @@
+================================================================================
+                               DANTE LAUNCHER
+     Seus jogos de emulador, PC, repacks e de outras lojas dentro da Steam
+    Baseado no Taiga Launcher, criado por Taiga (GabrielTaiga)
+       Fork modificado por eisora08 - não é o Taiga Launcher oficial
+================================================================================
+
+O QUE É
+-------
+O Dante Launcher coloca na Steam os jogos que não são da Steam como se
+fossem jogos da própria biblioteca:
+
+  * capa, fundo, logo e ícone;
+  * página do jogo completa, com descrição, notícias, guias e tempo de jogo;
+  * conquistas com a notificação nativa da Steam ou overlays personalizados
+    do Dante;
+  * o jogo aparecendo no Discord enquanto você joga (opcional);
+  * temas, componentes/plugins da Steam e recomps de PC.
+
+Funciona com emuladores, jogos de PC soltos, repacks, ports de console e
+jogos da Epic Games, GOG, EA, Ubisoft, Xbox e outras lojas.
+
+O Dante Launcher é um fork modificado do Taiga Launcher. Mantém o crédito e
+a licença do Taiga Launcher e adiciona novos recursos focados na integração
+com a Steam e com jogos que não são da Steam.
+
+
+NOVIDADES DO DANTE LAUNCHER
+---------------------------
+CONQUISTAS PARA REPACKS, PORTS E OUTRAS LOJAS
+  * Lê conquistas da Epic Games, GOG, Xbox, RetroAchievements e PlayStation
+    (RPCS3, shadPS4, Vita3K), além de pastas e arquivos locais de conquistas
+    e logs de port.
+  * Jogos que não são da Steam, repacks e ports de console ganham um painel
+    de conquistas na página da biblioteca da Steam, usando o estilo visual
+    nativo da Steam.
+  * Abas Minhas conquistas / Conquistas globais, busca e filtros, grupos de
+    desbloqueadas/bloqueadas, brilho de conquistas raras, conquistas
+    ocultas e medalhas (Platina, Ouro, Prata, Bronze).
+  * A marcação manual de conquistas está disponível para ports e repacks
+    cujo jogo não informa o progresso sozinho. As marcações manuais ficam
+    salvas apenas no Dante Launcher e não são enviadas ao RetroAchievements.
+  * A linha de ícones se adapta ao tamanho da janela da Steam como a
+    biblioteca nativa: mostra quantos ícones cabem e reserva a última célula
+    para o bloco "+N" quando há mais conquistas.
+  * A sincronização da biblioteca de lojas mescla entradas recuperadas em
+    vez de criar duplicatas e adota jogos de loja instalados que estavam sem
+    metadados.
+
+TOASTS DE NOTIFICAÇÃO E OVERLAY
+  * Configurações > Overlay permite escolher entre o toast nativo de
+    conquistas da Steam e a janela de overlay personalizada do Dante
+    Launcher.
+  * O overlay personalizado mostra o desbloqueio de conquistas e um cartão
+    de "jogando agora" quando o jogo inicia.
+  * Você pode personalizar duração, posição, escala, presets de cartão,
+    sons, volume e ligar/desligar o cartão de "jogando agora".
+  * Cada categoria pode ter seu próprio preset, som, volume, posição e
+    escala: conquistas da Steam, conquistas raras, Platina, RPCS3, shadPS4,
+    Vita3K, Xbox, RetroAchievements, Repacker & Tenoki e Ports &
+    Recompilações.
+  * Cada categoria pode ser pré-visualizada/testada antes de salvar.
+
+TEMAS INJETADOS NA STEAM (LUMAFORGE)
+  * Configurações > Temas (LumaForge) inclui um catálogo de temas com busca,
+    download/instalação, pré-visualização e seleção do tema ativo.
+  * Você pode aplicar, desativar, desinstalar e personalizar opções e
+    condições do tema (dropdowns, sliders e reset).
+  * Os temas são exportados para a Steam pelo componente CDP Proxy para que
+    as mudanças possam ser aplicadas ao vivo. Se o proxy não estiver
+    disponível, a seleção é salva em active.json e aplicada na próxima vez
+    que a Steam iniciar.
+  * Os controles de tema ficam somente leitura até o CDP Proxy ser ativado
+    em Plugins > Componentes da Steam.
+  * Escolha "Padrão da Steam" a qualquer momento para desativar os temas.
+
+PLUGINS E COMPONENTES DA STEAM
+  * Configurações > Plugins tem duas áreas: Extensões e Componentes da Steam.
+  * As extensões são instaladas a partir de releases do GitHub na pasta de
+    plugins, com controles de ativar/desativar, configuração e suporte a
+    backend Lua.
+  * Os componentes da Steam são injetados na pasta da Steam e podem ser
+    ativados/desativados individualmente. Os interruptores incluem:
+    controles na loja, sidebar e downloads, menu de gerenciar, tamanho em
+    disco, How Long To Beat, aba de recomps, jogos do perfil, conquistas do
+    perfil e início do perfil.
+  * Os componentes são alternados renomeando seus arquivos para .bak (e de
+    volta). Feche a Steam antes de alterar arquivos de componente
+    manualmente; as mudanças salvas valem na próxima vez que a Steam iniciar
+    ou a página recarregar.
+  * Configurações > Testar integração verifica a instalação, e "Reiniciar
+    Steam com a integração" ajuda a aplicar. O Dante Launcher funciona com
+    sua própria integração local: Millennium e SFP não são necessários.
+
+CATÁLOGO RECOMP E RECOMPILAÇÕES DE PC
+  * Configurações > Recomp oferece um catálogo de recomps de PC com filtro
+    por sistema, busca, versão, autor, licença, tamanho e data de lançamento.
+  * "Baixar e adicionar" baixa e extrai uma build com progresso e a adiciona
+    à sua biblioteca e à Steam.
+  * Abas: Catálogo, Instalados e Atualizações. As ações incluem abrir o jogo
+    na biblioteca, abrir a pasta, atualizar para a tag mais recente ou ver
+    "Nenhuma atualização disponível", remover da biblioteca/Steam,
+    desinstalar os arquivos e baixar novamente.
+  * As builds ficam na Pasta dos jogos Recomp, que também é a pasta padrão
+    no diálogo de instalação da Steam. Arquivos ausentes são sinalizados
+    para você reparar.
+  * A aba de recomps dentro da Steam pode ser ativada ou desativada em
+    Plugins > Componentes da Steam.
+
+
+REQUISITOS
+----------
+  * Windows 10 ou 11 (64 bits).
+  * Steam instalada, com a sua conta já usada pelo menos uma vez neste PC.
+  * Internet para baixar capas, metadados, temas, componentes, atualizações e
+    conquistas. Os jogos em si rodam sem internet.
+
+Não precisa instalar mais nada. O programa é portátil. O Dante Launcher usa
+sua própria integração local e não exige Millennium, SFP nem Node.js.
+
+
+COMO INSTALAR
+-------------
+  1. Extraia a pasta inteira onde quiser, por exemplo:
+       C:\Jogos\Dante Launcher
+     Não separe o "Dante Launcher.exe" das outras pastas e arquivos.
+  2. Abra "Dante Launcher.exe".
+  3. Na primeira vez, um passo a passo pede o idioma, a conta da Steam e
+     onde ficam os seus jogos. Depois é só esperar ele encontrar tudo.
+
+Aviso do Windows: pode aparecer "O Windows protegeu o computador", porque o
+programa ainda não tem assinatura digital paga. Clique em "Mais informações"
+e depois em "Executar assim mesmo".
+
+
+COMO USAR NO DIA A DIA
+----------------------
+  * Abre junto com o Windows, minimizado na bandeja (perto do relógio).
+    Assim a Steam já mostra as páginas personalizadas. Dá para desligar em
+    Configurações > Programa > "Abrir junto com o Windows".
+  * Fechar a janela NÃO fecha o programa: ele fica na bandeja para manter
+    a página do jogo, os temas e as conquistas funcionando na Steam.
+  * Para encerrar de verdade: clique com o botão direito no ícone da
+    bandeja e escolha "Sair".
+  * Jogue pela Steam normalmente. O Dante Launcher conta o tempo de jogo e
+    avisa as conquistas.
+  * Na primeira vez que usar a integração com a Steam, a Steam precisa ser
+    reiniciada uma vez. Use Configurações > Testar integração ou "Reiniciar
+    Steam com a integração" se a página do jogo não aparecer.
+
+
+ATUALIZAR
+---------
+O programa avisa quando há versão nova. Clique em "Atualizar agora".
+Para atualizar à mão: feche pelo "Sair" na bandeja e extraia a versão nova
+por cima desta pasta. Seus jogos e configurações não são perdidos.
+
+
+PERGUNTAS RÁPIDAS
+-----------------
+Onde ficam meus dados?
+  Em %LOCALAPPDATA%\Dante Launcher. A pasta do programa pode ser movida ou
+  trocada sem perder nada.
+
+O programa mexe nos meus jogos ou nas minhas contas?
+  Não. Ele só cria atalhos na Steam e lê arquivos de progresso. Nas contas
+  (Epic, GOG, Xbox, RetroAchievements, PlayStation) ele só lê conquistas.
+  Os logins ficam cifrados pelo próprio Windows.
+
+A página do jogo não apareceu na Steam.
+  Configurações > "Testar integração". Ou use "Reiniciar Steam com a
+  integração". Na primeira vez a Steam precisa ser reiniciada uma vez.
+
+As conquistas não aparecem para um repack ou jogo fora da Steam.
+  Verifique a aba de Conquistas do jogo e confira se a fonte de conquistas
+  correta está configurada. Para arquivos locais, logs ou ports, selecione a
+  pasta ou o arquivo nas opções de jogo/conquistas. Alguns ports de console
+  exigem configuração extra (por exemplo, a chave de troféus do PS4 para
+  shadPS4). Você também pode marcar conquistas manualmente quando o port não
+  as informa; as marcações manuais ficam só no Dante Launcher.
+
+Um jogo ficou ligado ao jogo errado da Steam.
+  Abra o jogo no Dante Launcher e use "Associar jogo da Steam".
+
+Um jogo ficou sem capa.
+  O programa procura de novo sozinho de tempos em tempos. Para escolher
+  agora, abra o jogo e clique em "Editar".
+
+As mudanças de tema não foram aplicadas.
+  Verifique se o CDP Proxy está instalado e ativo em Plugins > Componentes
+  da Steam e se o teste de integração passa. Se a Steam não estiver rodando
+  ou o proxy não estiver disponível, o tema é salvo e aplicado no próximo
+  início da Steam.
+
+Como tiro tudo da Steam?
+  Configurações > Remover da Steam > "Remover tudo". Jogos e saves não
+  são tocados.
+
+Achei um problema.
+  Use o botão "Relatar problema" no menu lateral do programa ou abra uma
+  issue no repositório do projeto.
+
+
+APOIE O PROJETO
+---------------
+O Dante Launcher é gratuito. Se ele te ajudou, a aba "Apoiar" mostra como
+contribuir com o projeto original (GitHub Sponsors e, no Brasil, PIX) e com
+o desenvolvimento do fork.
+
+
+CRÉDITOS E LICENÇA
+------------------
+O Dante Launcher é um fork modificado do Taiga Launcher, criado por Taiga
+(GabrielTaiga). https://github.com/GabrielTaiga
+Fork mantido por eisora08: https://github.com/eisora08/dante-launcher
+
+Licença Apache 2.0 (arquivo LICENSE): qualquer pessoa pode usar, estudar,
+modificar e distribuir. DAR OS CRÉDITOS É OBRIGATÓRIO: quem distribuir o
+programa ou uma versão baseada nele precisa manter o arquivo NOTICE e citar
+o autor original de forma visível, por exemplo:
+  "Baseado no Taiga Launcher, criado por Taiga (GabrielTaiga)".
+Versões modificadas precisam dizer que foram alteradas e não podem se
+apresentar como a versão oficial.
+
+Este fork é modificado e não é o Taiga Launcher oficial.
+
+Também usa, com agradecimento:
+  * NativeGameLink for Steam, de David Miranda (MIT): página do jogo na Steam.
+  * Electron e Chromium: base do programa.
+  * QR Code Generator, de Kazuhiko Arase (MIT): QR Code do PIX.
+  * Fontes Manrope e Sora (SIL Open Font License).
+  * Dados de SteamGridDB, IGDB, RetroAchievements, libretro, Wikipedia,
+    Wikidata, PCGamingWiki, Exophase e da loja da Steam.
+
+Agradecimentos aos projetos que inspiraram partes do programa: Millennium,
+SFP, BoilR, Playhub Metadata, Steam Achievement Notifier, e aos citados pelo
+NativeGameLink (game-data-linker, SteamAchievementManager,
+Achievement-Watcher e steam-non-steam-playtimes).
+
+Lista completa: arquivo NOTICE e resources\app\THIRD-PARTY-NOTICES.md.
+
+O Dante Launcher não é afiliado à Valve, Sony, Microsoft, Epic Games, GOG,
+Nintendo, RetroAchievements nem Exophase. As marcas pertencem aos donos.
+================================================================================

@@ -1,0 +1,247 @@
+================================================================================
+                               DANTE LAUNCHER
+  Deine Emulator-, PC-, Repack- und Store-Spiele direkt in Steam
+    Basierend auf Taiga Launcher, erstellt von Taiga (GabrielTaiga)
+      Modifizierter Fork von eisora08 - nicht der offizielle Taiga Launcher
+================================================================================
+
+WAS IST DAS
+-----------
+Dante Launcher fügt Spiele, die nicht von Steam stammen, in Steam ein, als
+wären sie Teil deiner eigenen Bibliothek:
+
+  * Cover, Hintergrund, Logo und Icon;
+  * eine vollständige Spielseite mit Beschreibung, News, Guides und
+    Spielzeit;
+  * Erfolge mit nativer Steam-Benachrichtigung oder eigenen Dante-Overlays;
+  * dein Spiel wird beim Spielen auf Discord angezeigt (optional);
+  * Themes, Steam-Komponenten/Plugins und PC-Recomps.
+
+Es funktioniert mit Emulatoren, losen PC-Spielen, Repacks, Konsolen-Ports
+sowie Spielen von Epic Games, GOG, EA, Ubisoft, Xbox und anderen Stores.
+
+Dante Launcher ist ein modifizierter Fork von Taiga Launcher. Er behält das
+Credits- und Lizenzsystem von Taiga Launcher bei und ergänzt neue Funktionen
+rund um die Integration mit Steam und Nicht-Steam-Spielen.
+
+
+NEUHEITEN IN DANTE LAUNCHER
+---------------------------
+ERFOLGE FÜR REPACKS, PORTS UND ANDERE STORES
+  * Liest Erfolge von Epic Games, GOG, Xbox, RetroAchievements und
+    PlayStation (RPCS3, shadPS4, Vita3K) sowie lokale Erfolgsordner, -dateien
+    und Port-Logs.
+  * Nicht-Steam-Spiele, Repacks und Konsolen-Ports erhalten ein Erfolgs-Panel
+    auf ihrer Steam-Bibliotheksseite im nativen Steam-Design.
+  * Ansichten Meine Erfolge / Globale Erfolge, Suche und Filter, Gruppen
+    freigeschaltet/gesperrt, Leuchten seltener Erfolge, versteckte Erfolge
+    und Medaillen (Platin, Gold, Silber, Bronze).
+  * Manuelles Markieren von Erfolgen ist für Ports und Repacks verfügbar,
+    deren Spiel den Fortschritt nicht selbst meldet. Manuelle Markierungen
+    werden nur in Dante Launcher gespeichert und nicht an RetroAchievements
+    gesendet.
+  * Die Icon-Reihe passt sich wie die native Bibliothek an die Steam-
+    Fenstergröße an: Sie zeigt so viele Icons, wie hineinpassen, und reserviert
+    die letzte Zelle für die "+N"-Kachel, wenn es mehr Erfolge gibt.
+  * Die Store-Bibliothekssynchronisierung führt wiederhergestellte Einträge
+    zusammen, statt Duplikate anzulegen, und übernimmt installierte
+    Store-Spiele, denen Metadaten fehlten.
+
+TOAST-BENACHRICHTIGUNGEN UND OVERLAY
+  * Einstellungen > Overlay erlaubt die Wahl zwischen dem nativen Steam-
+    Erfolgs-Toast und dem eigenen Overlay-Fenster von Dante Launcher.
+  * Das eigene Overlay zeigt Erfolgs-Freischaltungen und beim Spielstart eine
+    "Läuft gerade"-Karte.
+  * Du kannst Dauer, Position, Skalierung, Karten-Presets, Sounds, Lautstärke
+    und die "Läuft gerade"-Karte anpassen.
+  * Jede Kategorie kann eigenes Preset, Sound, Lautstärke, Position und
+    Skalierung haben: Steam-Erfolge, seltene Erfolge, Platin, RPCS3, shadPS4,
+    Vita3K, Xbox, RetroAchievements, Repacker & Tenoki sowie Ports &
+    Recompilations.
+  * Jede Kategorie kann vor dem Speichern getestet werden.
+
+IN STEAM INJIZIERTE THEMES (LUMAFORGE)
+  * Einstellungen > Themes (LumaForge) enthält einen Theme-Katalog mit Suche,
+    Download/Installation, Vorschau und Auswahl des aktiven Themes.
+  * Du kannst Themes anwenden, deaktivieren, deinstallieren und Optionen sowie
+    Bedingungen anpassen (Dropdowns, Slider und Zurücksetzen).
+  * Themes werden über die CDP-Proxy-Komponente nach Steam exportiert, damit
+    Änderungen live wirken. Ist der Proxy nicht verfügbar, wird die Auswahl in
+    active.json gespeichert und beim nächsten Steam-Start angewendet.
+  * Theme-Steuerelemente sind schreibgeschützt, bis CDP Proxy unter
+    Plugins > Steam-Komponenten aktiviert ist.
+  * Wähle jederzeit "Steam-Standard", um die Themes zu deaktivieren.
+
+PLUGINS UND STEAM-KOMPONENTEN
+  * Einstellungen > Plugins hat zwei Bereiche: Erweiterungen und
+    Steam-Komponenten.
+  * Erweiterungen werden aus GitHub-Releases in den Plugins-Ordner installiert,
+    mit Aktivieren/Deaktivieren, Konfiguration und Lua-Backend-Unterstützung.
+  * Steam-Komponenten werden in den Steam-Ordner injiziert und lassen sich
+    einzeln umschalten. Die Schalter umfassen: Steuerelemente der Shop-Seite,
+    Seitenleiste und Downloads, Verwalten-Menü, Größe auf der Festplatte,
+    How Long To Beat, Recomp-Tab, Profil-Spiele, Profil-Erfolge und
+    Profil-Startseite.
+  * Komponenten werden umgeschaltet, indem ihre Dateien in .bak umbenannt
+    werden (und zurück). Schließe Steam, bevor du Komponentendateien manuell
+    änderst; gespeicherte Änderungen wirken beim nächsten Steam-Start oder
+    Seiten-Neuladen.
+  * Einstellungen > Integration testen prüft die Installation, und "Steam mit
+    Integration neu starten" hilft beim Anwenden. Dante Launcher nutzt seine
+    eigene lokale Integration: Millennium und SFP sind nicht erforderlich.
+
+RECOMP-KATALOG UND PC-RECOMPILATIONEN
+  * Einstellungen > Recomp bietet einen Katalog von PC-Recomps mit
+    Systemfilter, Suche, Version, Autor, Lizenz, Größe und Veröffentlichungs-
+    datum.
+  * "Herunterladen und hinzufügen" lädt einen Build mit Fortschritt herunter,
+    entpackt ihn und fügt ihn deiner Bibliothek und Steam hinzu.
+  * Tabs: Katalog, Installiert und Updates. Aktionen umfassen: Spiel in der
+    Bibliothek öffnen, Ordner öffnen, auf den neuesten Tag aktualisieren oder
+    "Keine Updates verfügbar" sehen, aus Bibliothek/Steam entfernen, Dateien
+    deinstallieren und erneut herunterladen.
+  * Builds liegen im Ordner für Recomp-Spiele, der auch der Standardordner im
+    Steam-Installationsdialog ist. Fehlende Dateien werden markiert, damit du
+    sie reparieren kannst.
+  * Der Recomp-Tab in Steam kann unter Plugins > Steam-Komponenten aktiviert
+    oder deaktiviert werden.
+
+
+VORAUSSETZUNGEN
+---------------
+  * Windows 10 oder 11 (64 Bit).
+  * Steam installiert, mit einem Account, der auf diesem PC mindestens einmal
+    verwendet wurde.
+  * Internet für Cover, Metadaten, Themes, Komponenten, Updates und Erfolge.
+    Die Spiele selbst laufen auch offline.
+
+Du musst nichts weiter installieren. Das Programm ist portabel. Dante
+Launcher nutzt seine eigene lokale Integration und benötigt weder Millennium
+noch SFP oder Node.js.
+
+
+INSTALLATION
+------------
+  1. Entpacke den gesamten Ordner an einen beliebigen Ort, zum Beispiel:
+       C:\Spiele\Dante Launcher
+     Trenne "Dante Launcher.exe" nicht von den anderen Ordnern und Dateien.
+  2. Starte "Dante Launcher.exe".
+  3. Beim ersten Start fragt ein Assistent nach Sprache, Steam-Account und
+     dem Speicherort deiner Spiele. Warte danach, bis alles gefunden wurde.
+
+Windows-Warnung: Es kann "Windows hat Ihren PC geschützt" erscheinen, weil
+das Programm noch keine kostenpflichtige digitale Signatur hat. Klicke auf
+"Weitere Informationen" und dann auf "Trotzdem ausführen".
+
+
+ALLTÄGLICHE NUTZUNG
+-------------------
+  * Es startet mit Windows minimiert im Tray (neben der Uhr), damit Steam die
+    angepassten Seiten bereits anzeigt. Du kannst das unter Einstellungen >
+    App > "Mit Windows starten" deaktivieren.
+  * Das Schließen des Fensters beendet das Programm NICHT: Es bleibt im Tray,
+    damit Spielseite, Themes und Erfolge in Steam weiter funktionieren.
+  * Zum echten Beenden: Rechtsklick auf das Tray-Icon und "Beenden" wählen.
+  * Spiele normal über Steam. Dante Launcher zählt die Spielzeit und meldet
+    Erfolge.
+  * Bei der ersten Nutzung der Steam-Integration muss Steam einmal neu
+    gestartet werden. Nutze Einstellungen > Integration testen oder "Steam mit
+    Integration neu starten", falls die Spielseite nicht erscheint.
+
+
+AKTUALISIEREN
+-------------
+Das Programm meldet, wenn eine neue Version verfügbar ist. Klicke auf "Jetzt
+aktualisieren".
+Zum manuellen Aktualisieren: Beende das Programm über den Tray und entpacke
+die neue Version über diesen Ordner. Deine Spiele und Einstellungen bleiben
+erhalten.
+
+
+KURZE FRAGEN
+------------
+Wo liegen meine Daten?
+  In %LOCALAPPDATA%\Dante Launcher. Der Programmordner kann verschoben oder
+  geändert werden, ohne dass etwas verloren geht.
+
+Verändert das Programm meine Spiele oder Accounts?
+  Nein. Es erstellt nur Steam-Verknüpfungen und liest Fortschrittsdateien. Bei
+  Accounts (Epic, GOG, Xbox, RetroAchievements, PlayStation) liest es nur
+  Erfolge. Logins werden von Windows verschlüsselt.
+
+Die Spielseite erschien nicht in Steam.
+  Einstellungen > "Integration testen". Oder nutze "Steam mit Integration neu
+  starten". Beim ersten Mal muss Steam einmal neu gestartet werden.
+
+Erfolge erscheinen nicht für einen Repack oder ein Nicht-Steam-Spiel.
+  Prüfe den Erfolgs-Tab des Spiels und stelle sicher, dass die richtige
+  Erfolgsquelle konfiguriert ist. Wähle für lokale Dateien, Logs oder Ports
+  den Ordner oder die Datei in den Spiel-/Erfolgsoptionen. Manche Konsolen-
+  Ports benötigen zusätzliche Konfiguration (zum Beispiel den PS4-Trophäen-
+  schlüssel für shadPS4). Du kannst Erfolge auch manuell markieren, wenn der
+  Port sie nicht meldet; manuelle Markierungen bleiben nur in Dante Launcher.
+
+Ein Spiel wurde mit dem falschen Steam-Spiel verknüpft.
+  Öffne das Spiel in Dante Launcher und nutze "Steam-Spiel verknüpfen".
+
+Ein Spiel hat kein Cover.
+  Das Programm sucht von Zeit zu Zeit selbst erneut danach. Um jetzt
+  auszuwählen, öffne das Spiel und klicke auf "Bearbeiten".
+
+Die Theme-Änderungen wurden nicht angewendet.
+  Prüfe, ob CDP Proxy unter Plugins > Steam-Komponenten installiert und
+  aktiviert ist und der Integrationstest erfolgreich ist. Wenn Steam nicht
+  läuft oder der Proxy nicht verfügbar ist, wird das Theme gespeichert und
+  beim nächsten Steam-Start angewendet.
+
+Wie entferne ich alles aus Steam?
+  Einstellungen > Aus Steam entfernen > "Alles entfernen". Spiele und
+  Spielstände werden nicht angefasst.
+
+Ich habe ein Problem gefunden.
+  Nutze "Problem melden" im Seitenmenü des Launchers oder öffne ein Issue im
+  Projekt-Repository.
+
+
+DAS PROJEKT UNTERSTÜTZEN
+------------------------
+Dante Launcher ist kostenlos. Wenn es dir geholfen hat, zeigt der Tab
+"Unterstützen", wie du zum Originalprojekt (GitHub Sponsors und in Brasilien
+PIX) und zur Entwicklung des Forks beitragen kannst.
+
+
+CREDITS UND LIZENZ
+------------------
+Dante Launcher ist ein modifizierter Fork von Taiga Launcher, erstellt von
+Taiga (GabrielTaiga). https://github.com/GabrielTaiga
+Fork gepflegt von eisora08: https://github.com/eisora08/dante-launcher
+
+Lizenz Apache 2.0 (Datei LICENSE): Jeder darf das Programm nutzen,
+untersuchen, ändern und verbreiten. DIE NENNUNG DER CREDITS IST PFLICHT: Wer
+das Programm oder eine darauf basierende Version verbreitet, muss die Datei
+NOTICE behalten und den ursprünglichen Autor sichtbar nennen, zum Beispiel:
+  "Basierend auf Taiga Launcher, erstellt von Taiga (GabrielTaiga)".
+Modifizierte Versionen müssen angeben, dass sie verändert wurden, und dürfen
+sich nicht als offizielle Version ausgeben.
+
+Dieser Fork ist modifiziert und nicht der offizielle Taiga Launcher.
+
+Nutzt außerdem mit Dank:
+  * NativeGameLink for Steam von David Miranda (MIT): Spielseite in Steam.
+  * Electron und Chromium: Basis des Programms.
+  * QR Code Generator von Kazuhiko Arase (MIT): PIX-QR-Code.
+  * Schriften Manrope und Sora (SIL Open Font License).
+  * Daten von SteamGridDB, IGDB, RetroAchievements, libretro, Wikipedia,
+    Wikidata, PCGamingWiki, Exophase und dem Steam-Shop.
+
+Dank an die Projekte, die Teile des Programms inspiriert haben: Millennium,
+SFP, BoilR, Playhub Metadata, Steam Achievement Notifier sowie die von
+NativeGameLink genannten Projekte (game-data-linker, SteamAchievementManager,
+Achievement-Watcher und steam-non-steam-playtimes).
+
+Vollständige Liste: Datei NOTICE und resources\app\THIRD-PARTY-NOTICES.md.
+
+Dante Launcher ist nicht mit Valve, Sony, Microsoft, Epic Games, GOG,
+Nintendo, RetroAchievements oder Exophase verbunden. Die Marken gehören ihren
+jeweiligen Inhabern.
+================================================================================

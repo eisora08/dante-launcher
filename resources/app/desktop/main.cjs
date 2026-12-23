@@ -131,7 +131,7 @@ const deliverOverlay=p=>{try{if(!overlayWindow||overlayWindow.isDestroyed())retu
    ipcMain.on('win:set-material',(_e,m)=>{try{if(!mainWindow||mainWindow.isDestroyed())return;const mat=['mica','acrylic','none'].includes(m)?m:'none';mainWindow.setBackgroundMaterial(mat);mainWindow.setBackgroundColor(mat==='none'?'#0C1117':'#00000000');micaApplied=mat==='mica';try{nativeTheme.themeSource=mat==='none'?'system':'dark';}catch{}sendWinState();}catch{}});
    ipcMain.handle('win:material',()=>{let accent='';try{accent=systemPreferences.getAccentColor?.()||'';}catch{}return{mica:micaAvailable,acrylic:process.platform==='win32',accent};});
   ipcMain.on('app:open-data',()=>shell.openPath(service.dataDir));
-  ipcMain.on('app:open-readme',()=>shell.openPath(path.join(path.dirname(process.execPath),'LEIA-ME.txt')));
+  ipcMain.on('app:open-readme',()=>{const lang=String(desktopLocale.language||'en');const names=(lang&&lang!=='en'?['LEIA-ME.'+lang+'.txt']:[]).concat(['LEIA-ME.txt']);for(const dir of [path.dirname(process.execPath),path.join(__dirname,'..','..','..')]){for(const name of names){const file=path.join(dir,name);if(fs.existsSync(file)){shell.openPath(file);return;}}}shell.openPath(path.join(path.dirname(process.execPath),'LEIA-ME.txt'));});
   ipcMain.handle('app:about',async()=>{const options={type:'info',title:'Dante Launcher',message:'Dante Launcher · '+require('../package.json').version,detail:T('about.detail')};if(mainWindow&&!mainWindow.isDestroyed())await dialog.showMessageBox(mainWindow,options);else dialog.showMessageBoxSync(options);return true;});
   mainWindow.on('maximize',sendWinState);mainWindow.on('unmaximize',sendWinState);
   mainWindow.on('enter-full-screen',sendWinState);mainWindow.on('leave-full-screen',sendWinState);
