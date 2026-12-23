@@ -35,7 +35,7 @@ function Lg(e,t=6,n){
     return`<div class="dc7pWlMQLmU- gOQB7sP1H2s- gdl-ach-tip${side}">${!isLocked?glow(g):""}<img class="${isLocked?"CK7wluN09Eo-":iconCls(g)}" loading="lazy" alt="${name(g)}" src="${C(src)}">${tipbox(g)}</div>`;
   };
   const more=k=>k>0?`<div class="LXuyTO7ejPo- sa-yPhXDpWI- Yf-BDVYAocE- ZHwuNyPjFYY- _60WSfkXr2MM- uGLQ-lijlWA- Bj8vGJI7AGo- _2AVS3LuARvU- gOQB7sP1H2s- PmISXgz3FoQ-" style="--width: var(--icon-size); --height: var(--icon-size); --flex-shrink: 0; --border-color: var(--color-dull-9); --text-align: center; --direction: column; --justify: space-around;"><span class="onLSYXBtvEU- RIS7imY3rYQ- oDEFTUumdv8-" style="--text-weight: var(--font-weight-heavy); --text-color: var(--color-text-body-title);">+${k}</span></div>`:"";
-  const row=(list,isLocked,cap)=>{if(!list.length)return"";const max=Math.max(1,Math.min(cap,12)),shown=Math.min(list.length,max),extra=list.length-shown;
+  const row=(list,isLocked,cap)=>{if(!list.length)return"";const max=Math.max(1,Math.min(cap,12)),hasMore=list.length>max,shown=hasMore?Math.max(1,max-1):list.length,extra=list.length-shown;
     const items=list.slice(0,shown), len=items.length+(extra?1:0);
     return`<div class="_5Hx3QdjAWRs- n7tV1f0-oi8- Ptd-YqbMTf8- DpD67dmxucQ- ZwJja6fjHhk-" style="--grid-columns: repeat(auto-fill, var(--icon-size)); --grid-rows: repeat(1, var(--icon-size)); --grid-gap: var(--spacing-1); --icon-size: 48px;">${items.map((g,i)=>icon(g,isLocked,i,len)).join("")}${more(extra)}</div>`;};
   const first=earned[0]||null;
