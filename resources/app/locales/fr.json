@@ -1608,5 +1608,17 @@
   "about.about": "À propos de Dante Launcher",
  "lib.railPrev": "Défiler à gauche",
  "lib.railNext": "Défiler à droite",
- "tray.quitBackground": "Quitter complètement (sans intégration)"
+ "tray.quitBackground": "Quitter complètement (sans intégration)",
+  "dante.plugins.config": "Configuration",
+  "dante.plugins.configTitle": "Activez ou désactivez les fonctionnalités individuelles de ce plugin.",
+  "dante.plugins.featureSaved": "Enregistré. S'applique au prochain démarrage de Steam ou au rechargement de la page.",
+  "dante.plugins.feature.store": "Contrôles de la page du magasin",
+  "dante.plugins.feature.sidebar": "Barre latérale et téléchargements",
+  "dante.plugins.feature.manageMenu": "Menu Gérer",
+  "dante.plugins.feature.sizeOnDisk": "Taille sur le disque",
+  "dante.plugins.feature.hltb": "How Long To Beat",
+  "dante.plugins.feature.recompTab": "Onglet Recomp",
+  "dante.plugins.feature.profileGames": "Jeux du profil",
+  "dante.plugins.feature.profileAchievements": "Succès du profil",
+  "dante.plugins.feature.profileHome": "Accueil du profil"
 }
