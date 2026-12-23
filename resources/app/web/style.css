@@ -614,6 +614,11 @@ main:has(.batch-bar){padding-bottom:140px}
 .owned-card:hover .owned-cover{transform:translateY(-5px)}.owned-cover img{width:100%;height:100%;object-fit:cover}
 .owned-edit{position:absolute;left:8px;right:8px;bottom:8px;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;border-radius:10px;background:rgba(10,14,20,.78);color:#fff;font-size:.8rem;font-weight:700;opacity:0;transform:translateY(6px);transition:.18s}.owned-edit svg{width:15px}
 .owned-card:hover .owned-edit,.owned-card:focus-visible .owned-edit{opacity:1;transform:none}
+.src-badge{position:absolute;top:8px;right:8px;z-index:3;width:24px;height:24px;border-radius:8px;display:flex;align-items:center;justify-content:center;pointer-events:none;border:1px solid rgba(255,255,255,.16);box-shadow:0 2px 8px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+.src-badge::before{content:"";display:block;width:15px;height:15px;background:center/contain no-repeat}
+.src-badge.steam{background:rgba(27,40,56,.9)}.src-badge.steam::before{background-image:url("/src-steam.svg")}
+.src-badge.epic{background:rgba(16,17,20,.92)}.src-badge.epic::before{background-image:url("/src-epic.svg")}
+.src-badge.windows{background:rgba(0,120,212,.9)}.src-badge.windows::before{background-image:url("/src-windows.svg")}
 .owned-card b{font-size:.88rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.owned-card small{color:var(--muted);margin-top:-4px}
 .idexec .inp{width:100%}#identify-status{margin-top:16px}.sheet[role=dialog]:focus,.sheet[role=dialog]:focus-visible{outline:none}
 
@@ -1545,7 +1550,7 @@ body.dropping::after{content:attr(data-drop);position:fixed;inset:14px;z-index:9
 .bug-dlg{max-width:520px}
 .bug-l{display:flex;flex-direction:column;gap:6px;margin:14px 0 10px;font-weight:600;font-size:.9rem}
 .bug-l textarea{min-height:110px;resize:vertical;font:inherit;line-height:1.45;padding:10px 12px}
-.set-note{margin:0 0 8px;color:var(--muted);font-size:.9rem}
+.set-note{margin:0 0 8px;color:var(--muted);font-size:.9rem}.set-note.set-warn{color:#f2b705;font-weight:600}
 /* 2.2.5: varredura visual. Botões secundários visíveis nos cartões de configuração; faixa de cima mais baixa. */
 .set-card .btn-ghost{background:var(--surface-2);border-color:var(--line)}
 .set-card .btn-ghost:hover{border-color:var(--muted)}
