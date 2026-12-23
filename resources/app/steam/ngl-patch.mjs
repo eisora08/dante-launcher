@@ -909,6 +909,21 @@ const PATCHES = [
     pattern: /function \$o\(e\)\{e\.getElementById\("gdl-library-style-sentinel"\)\|\|\(zt\(e,"gdl-library-style-sentinel",`[\s\S]*?`\),IL\(e\),qf\(e\),PL\(e\),ML\(e\),NL\(e\),RL\(e\),BL\(e\)\)\}/,
     replace: 'function $o(e){e.getElementById("gdl-library-style-sentinel")?.remove(),IL(e),qf(e),PL(e),ML(e),NL(e),RL(e),BL(e)}',
   },
+  {
+    // Play -> Install flash: Steam swaps the selected game by mutating the
+    // existing play bar (attributes/text) rather than inserting the whole
+    // container, so the childList observer never fired and the native Play
+    // button stayed visible until the next 1s tick. Watch those mutations too.
+    name: 'install observer game switch mutations',
+    find: 'tc.observe(e.body,{childList:!0,subtree:!0})',
+    replace: 'tc.observe(e.body,{childList:!0,subtree:!0,characterData:!0,attributes:!0,attributeFilter:["class","data-appid","data-app-id"]})',
+  },
+  {
+    // Fallback for switches that do not touch the watched attributes.
+    name: 'install tick 100ms fallback',
+    find: '(ea.has(pe(e)||0)||Date.now()-Jf>5e3)&&Yf())},1e3)',
+    replace: '(ea.has(pe(e)||0)||Date.now()-Jf>5e3)&&Yf())},100)',
+  },
 ];
 
 export function patchNgl(source) {
