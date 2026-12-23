@@ -6,7 +6,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import {spawn,execFile} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {atomic,json,save,normalize,digest} from './lib/files.mjs';
+import {atomic,json,save,snapshot,normalize,digest} from './lib/files.mjs';
 import {inspectGame,scanGames as scan,launchFor,PROFILES,auxiliaryExecutable} from './lib/games.mjs';
 import {parseVDF,encodeVDF,shortcuts,upsert,value,shortcutInfo,windowsPath} from './lib/vdf.mjs';
 import {iconBytes,imageType} from './lib/images.mjs';
@@ -143,7 +143,7 @@ export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,l
  };
  const configFile=path.join(dataDir,'config.json'),dbFile=path.join(dataDir,'games.json');
  let config=json(configFile,{emulator:'',steamDir:'',account:'',roots:[],sgdbKey:'',igdbId:'',igdbSecret:'',raUser:'',raKey:'',adminToken:crypto.randomBytes(32).toString('hex'),readToken:crypto.randomBytes(32).toString('hex')});
- openSecrets(config,secretBox);const saveConfig=()=>save(configFile,sealSecrets(config,secretBox));
+ openSecrets(config,secretBox);const saveConfig=()=>{save(configFile,sealSecrets(config,secretBox));snapshot(configFile);};
  // Configuração copiada ou editada sem as chaves internas: gera de novo em vez de travar o programa.
  attachBuiltinKeys(config,readBuiltinKeys([ROOT,path.dirname(process.execPath),path.join(path.dirname(process.execPath),'resources'),dataDir]));
  if(!config.adminToken)config.adminToken=crypto.randomBytes(32).toString('hex');if(!config.readToken)config.readToken=crypto.randomBytes(32).toString('hex');
@@ -359,6 +359,35 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
  function placeholderGame(it){const key=itemStoreKey(it),title=String(it.title||'').slice(0,200);
   return {id:digest('store-'+key).slice(0,20),path:path.join(dataDir,'not-installed',digest(key).slice(0,16)+'.exe'),title,fileTitle:title,internalTitle:title,identitySource:'Loja',bytes:0,mtime:0,sizeBasis:null,profile:'store',profileLocked:true,platformName:PROFILES.store.platform,platformKey:'pc',platformSource:'store',discId:'',serial:'',revision:null,region:[],languages:[],discNumber:null,needsReview:false,art:{},bindings:{},metadata:{},addedAt:new Date().toISOString(),notInstalled:true,...(it.titleEn&&it.titleEn!==title?{storeTitleEn:String(it.titleEn).slice(0,200)}:{}),
    store:{name:it.store,label:it.storeName,id:it.id||'',...(it.store==='epic'?{namespace:it.namespace,appName:it.appName,catalogItemId:it.catalogItemId}:{pfn:it.pfn,productId:it.productId||'',titleId:it.titleId||''})},storeImages:it.images||{}};}
+ function storeItemFields(it){return {name:it.store,label:it.storeName,id:it.id||'',...(it.store==='epic'?{namespace:it.namespace,appName:it.appName,catalogItemId:it.catalogItemId}:{pfn:it.pfn,productId:it.productId||'',titleId:it.titleId||''})};}
+ // Recovered/legacy entries may lack the store link even though the title already exists locally.
+ // Reuse them instead of creating a second placeholder game with a new UUID and Steam shortcut.
+ function findLegacyGameForStoreItem(it){
+  const title=normalize(it.title);if(!title)return null;
+  let fallback=null;
+  for(const g of db.games){
+   if(g.demo||g.hidden||g.store||g.native)continue;
+   const profile=g.profile||'pc';if(profile!=='pc'&&profile!=='store')continue;
+   if(normalize(g.title)!==title)continue;
+   if(g.bindings?.[config.account]&&g.notInstalled)return g;
+   if(!fallback)fallback=g;
+  }
+  return fallback;
+ }
+ function adoptStoreItemToGame(g,it){
+  const key=itemStoreKey(it);
+  g.store={...(g.store||{}),...storeItemFields(it)};
+  if(it.titleEn&&normalize(it.titleEn)!==normalize(g.title)&&!g.storeTitleEn)g.storeTitleEn=String(it.titleEn).slice(0,200);
+  if(it.images&&!g.storeImages)g.storeImages=it.images;
+  if(g.notInstalled||!isFile(g.path)){
+   g.notInstalled=true;installWatch.delete(g.id);
+   g.profile='store';g.profileLocked=true;
+   g.platformName=PROFILES.store.platform;g.platformKey='pc';g.platformSource='store';
+   g.path=path.join(dataDir,'not-installed',digest(key).slice(0,16)+'.exe');
+   delete g.gameRoot;delete g.installedAt;delete g.installedBytes;delete g.launch;
+   g.bytes=0;g.mtime=0;
+  }
+ }
  // A entrada "não instalada" vira o jogo instalado encontrado pela busca das lojas.
  function convertInstalled(g,s){
   delete g.notInstalled;installWatch.delete(g.id);g.path=s.path;g.gameRoot=s.root||null;g.installedAt=new Date().toISOString();
@@ -550,7 +579,10 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
   if(config.xboxAuth){const s=await xboxAuthNow();if(s)try{lib.push(...await xboxLibrary(s,{language:lang}));fetched.add('xbox');out.stores.push('Xbox');}catch(e){out.errors.push({file:'Xbox',message:e.message});}}
   const known=new Set([...db.games.map(gameStoreKey).filter(Boolean),...byKey.keys()]);
   const added=[],libKeys=new Set();
-  for(const it of lib){const k=itemStoreKey(it);if(!k)continue;libKeys.add(k);if(known.has(k))continue;known.add(k);const g=placeholderGame(it);if(db.games.some(o=>o.id===g.id))continue;db.games.push(g);added.push(g.id);}
+  for(const it of lib){const k=itemStoreKey(it);if(!k)continue;libKeys.add(k);if(known.has(k))continue;
+   const legacy=findLegacyGameForStoreItem(it);
+   if(legacy){adoptStoreItemToGame(legacy,it);known.add(k);continue;}
+   known.add(k);const g=placeholderGame(it);if(db.games.some(o=>o.id===g.id))continue;db.games.push(g);added.push(g.id);}
   // Jogo que saiu da conta (devolvido, fim do Game Pass): a entrada não instalada sai também.
   const gone=notInstalledGames().filter(g=>fetched.has(g.store?.name)&&!libKeys.has(gameStoreKey(g))&&!installWatch.has(g.id)&&!legendary.state(g.store?.appName||''));
   if(gone.length){const bound=gone.filter(g=>g.bindings?.[config.account]).map(g=>g.id);let ok=true;if(bound.length)try{await sync(bound,{remove:true,restart:false,openSteam:false});}catch{ok=false;}if(ok){const drop=new Set(gone.map(g=>g.id));db.games=db.games.filter(g=>!drop.has(g.id));out.removed=gone.length;}}
@@ -1002,7 +1034,7 @@ const nglBackend=createNglBackend({dataVersion:()=>{try{return dataVersion;}catc
  let dataVersion=1,packaging=null;
  const TEST_TEXT={'pt-BR':['Teste do Dante Launcher','Se você está vendo isto com som, as notificações estão funcionando.'],en:['Dante Launcher test','If you see this with sound, notifications are working.'],es:['Prueba de Dante Launcher','Si ves esto con sonido, las notificaciones funcionan.'],fr:['Test de Dante Launcher','Si vous voyez ceci avec le son, les notifications fonctionnent.'],de:['Dante Launcher Test','Wenn du das mit Ton siehst, funktionieren die Benachrichtigungen.']};
  const TX_SERVER=k=>{const r=TEST_TEXT[config.language||sysLang]||TEST_TEXT.en;return k==='test.title'?r[0]:r[1];};
- const persist=()=>{dataVersion++;assignUUIDs();save(dbFile,db);if(nativeGames.size){const f=path.join(dataDir,'steam-art-edits.json'),stored=json(f,{});for(const [id,g] of nativeGames)stored[id]={art:g.art,artPinned:g.artPinned,sgdbId:g.sgdbId,achievementSettings:g.achievementSettings,metadataSteamAppId:g.metadataSteamAppId};save(f,stored);}},getGame=id=>{const g=db.games.find(x=>x.id===id)||nativeGames.get(id);if(!g)throw Error('Jogo não encontrado.');return g;};
+ const persist=()=>{dataVersion++;assignUUIDs();save(dbFile,db);snapshot(dbFile);if(nativeGames.size){const f=path.join(dataDir,'steam-art-edits.json'),stored=json(f,{});for(const [id,g] of nativeGames)stored[id]={art:g.art,artPinned:g.artPinned,sgdbId:g.sgdbId,achievementSettings:g.achievementSettings,metadataSteamAppId:g.metadataSteamAppId};save(f,stored);snapshot(f);}},getGame=id=>{const g=db.games.find(x=>x.id===id)||nativeGames.get(id);if(!g)throw Error('Jogo não encontrado.');return g;};
  if(db.games.map(ensureDemoSize).some(Boolean))persist();
  // 1.9.2: a limpeza automática do NativeGameLink desligava a página de jogos adicionados com a Steam aberta
  // (o atalho ainda não estava no shortcuts.vdf). Religa as páginas desligadas desse jeito.

@@ -61,5 +61,24 @@ export function save(file,value){
  } catch {}
  atomic(file,serialized);
 }
+// Daily snapshot in <dir>/snapshots/<name>-YYYY-MM-DD.json, keeping the latest `keep` days.
+export function snapshot(file,{keep=7}={}){
+ try{
+  if(!fs.existsSync(file))return null;
+  const dir=path.join(path.dirname(file),'snapshots'),base=path.basename(file).replace(/\.json$/i,''),now=new Date();
+  const day=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+  const dest=path.join(dir,base+'-'+day+'.json');
+  if(!fs.existsSync(dest)){
+   const raw=fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'');
+   if(!raw.trim())return null;
+   JSON.parse(raw);
+   fs.mkdirSync(dir,{recursive:true});
+   atomic(dest,raw);
+   const old=fs.readdirSync(dir).filter(n=>n.startsWith(base+'-')&&n.endsWith('.json')).sort();
+   for(const name of old.slice(0,Math.max(0,old.length-keep)))try{fs.unlinkSync(path.join(dir,name));}catch{}
+  }
+  return dest;
+ }catch{return null;}
+}
 export const normalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 export const digest=s=>crypto.createHash('sha256').update(s).digest('hex');
