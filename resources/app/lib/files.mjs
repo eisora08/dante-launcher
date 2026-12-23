@@ -50,13 +50,15 @@ export function json(file,fallback){
   return fallback;
  }
 }
-export function save(file,value){
+export function save(file,value,{backup=true}={}){
  const serialized=JSON.stringify(value,null,2);
- // Rotate the previous valid content to a recovery backup before replacing the file.
  try {
   if(fs.existsSync(file)){
    const current=fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'');
-   if(current.trim()){JSON.parse(current);atomic(file+'.bak',current);}
+   // Skip identical writes to avoid pointless disk churn.
+   if(current===serialized)return;
+   // Rotate the previous valid content to a recovery backup before replacing the file.
+   if(backup&&current.trim()){JSON.parse(current);atomic(file+'.bak',current);}
   }
  } catch {}
  atomic(file,serialized);
