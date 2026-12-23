@@ -578,8 +578,17 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
   if(config.epicAuth){const auth=await epicAuthNow();if(auth)try{lib.push(...await epicLibrary(auth,{cacheDir:path.join(dataDir,'cache'),language:lang}));fetched.add('epic');out.stores.push('Epic Games');}catch(e){out.errors.push({file:'Epic Games',message:e.message});}}
   if(config.xboxAuth){const s=await xboxAuthNow();if(s)try{lib.push(...await xboxLibrary(s,{language:lang}));fetched.add('xbox');out.stores.push('Xbox');}catch(e){out.errors.push({file:'Xbox',message:e.message});}}
   const known=new Set([...db.games.map(gameStoreKey).filter(Boolean),...byKey.keys()]);
-  const added=[],libKeys=new Set();
-  for(const it of lib){const k=itemStoreKey(it);if(!k)continue;libKeys.add(k);if(known.has(k))continue;
+  const added=[],libKeys=new Set(),pathKey=p=>{try{return path.resolve(String(p||'')).toLowerCase();}catch{return String(p||'').toLowerCase();}};
+  for(const it of lib){const k=itemStoreKey(it);if(!k)continue;libKeys.add(k);
+   if(known.has(k)){
+    // Instalado pela loja sem vínculo no banco (ex.: entrada recuperada sem store): adota pelo caminho.
+    if(!db.games.some(g=>gameStoreKey(g)===k)){
+     const s=byKey.get(k),p=s?.path?pathKey(s.path):'';
+     const legacy=p?db.games.find(g=>!g.demo&&!g.hidden&&!g.store&&!g.native&&g.path&&pathKey(g.path)===p):null;
+     if(legacy&&it.store){adoptStoreItemToGame(legacy,it);continue;}
+    }
+    continue;
+   }
    const legacy=findLegacyGameForStoreItem(it);
    if(legacy){adoptStoreItemToGame(legacy,it);known.add(k);continue;}
    known.add(k);const g=placeholderGame(it);if(db.games.some(o=>o.id===g.id))continue;db.games.push(g);added.push(g.id);}
