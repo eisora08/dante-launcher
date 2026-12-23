@@ -175,8 +175,8 @@ function __taigaAchFill(doc,tip,slot){
  txt.appendChild(nm);txt.appendChild(ds);row.appendChild(txt);root.appendChild(row);
  if(unlock>0||pct!=null&&isFinite(pct)){
   var foot=mk("div","icJTR-r-wDw- Bj8vGJI7AGo- oln6i1TGpO0- okfAhWg-xsA- PmISXgz3FoQ-");foot.style.cssText="--direction: column; --gap: var(--spacing-2);position:relative;z-index:1;";
-  if(unlock>0){var s1=mk("span","oDEFTUumdv8-");s1.style.setProperty("--text-color","var(--color-text-body-subtitle)");s1.textContent=v("unlocked","Unlocked")+" "+__taigaAchDate(unlock);foot.appendChild(s1);}
-  if(pct!=null&&isFinite(pct)){var s2=mk("span","oDEFTUumdv8-");s2.style.setProperty("--text-color","var(--color-text-body-subtitle)");if(rare)s2.style.setProperty("--text-color","var(--color-amber-10)");s2.textContent=pct.toFixed(1)+"% "+v("of_players_have_this_achievement","of players have this achievement");foot.appendChild(s2);}
+  if(unlock>0){var s1=mk("span","oDEFTUumdv8-");s1.style.setProperty("--text-color","var(--color-text-body-subtitle)");s1.textContent=v("unlocked_on","Unlocked {date}",{date:__taigaAchDate(unlock)});foot.appendChild(s1);}
+  if(pct!=null&&isFinite(pct)){var s2=mk("span","oDEFTUumdv8-");s2.style.setProperty("--text-color","var(--color-text-body-subtitle)");if(rare)s2.style.setProperty("--text-color","var(--color-amber-10)");s2.textContent=v("players_have_achievement","{percent}% of players have this achievement",{percent:pct.toFixed(1)});foot.appendChild(s2);}
   root.appendChild(foot);
  }
  tip.appendChild(root);
