@@ -441,6 +441,13 @@ const PATCHES = [
     replace: achSummaryWithRibbon.trim(),
   },
   {
+    // Measure the rendered native grid (ResizeObserver + computed
+    // grid-template-columns) instead of the old fixed-width gdl-la-* rows.
+    name: 'native achievements summary resize',
+    find: 'function qd(e,t){let n=Od.get(e);n&&n(),Od.set(e,b6(e,t))}',
+    replace: 'function qd(e,t){let n=Od.get(e);n&&n(),Od.set(e,__taigaAchFit(e))}',
+  },
+  {
     // Steam games already render their own native Achievements section.
     // Never draw Dante's clone on top of it - only paint where Steam has
     // nothing (non-Steam shortcuts), which is what Dante exists for.
