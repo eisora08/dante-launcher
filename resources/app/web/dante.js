@@ -322,9 +322,44 @@
       btn.setAttribute('data-dante', section.id);
       btn.appendChild(icon(section.id));
       btn.appendChild(el('span', null, section.label));
+      if (section.id === 'plugins') {
+        var badge = el('span', 'dante-nav-badge');
+        badge.hidden = true;
+        btn.appendChild(badge);
+      }
       btn.addEventListener('click', function () { openSection(section.id); });
       nav.appendChild(btn);
     });
+    refreshPluginBadge();
+    if (!window.__dantePluginBadgeTimer) {
+      window.__dantePluginBadgeTimer = setInterval(refreshPluginBadge, 600000);
+      setTimeout(refreshPluginBadge, 3000);
+    }
+  }
+
+  var pluginBadge = { plugins: 0, tools: 0 };
+
+  function paintPluginBadge() {
+    var badge = document.querySelector('button.dante-nav[data-dante="plugins"] .dante-nav-badge');
+    if (!badge) return;
+    var total = (pluginBadge.plugins || 0) + (pluginBadge.tools || 0);
+    badge.textContent = String(total);
+    badge.hidden = total <= 0;
+  }
+
+  function countUpdates(list) {
+    return (Array.isArray(list) ? list : []).filter(function (item) { return item && item.updateAvailable; }).length;
+  }
+
+  function refreshPluginBadge() {
+    api('dante-plugins').then(function (data) {
+      pluginBadge.plugins = countUpdates(data && data.plugins);
+      paintPluginBadge();
+    }).catch(function () {});
+    api('dante-tools').then(function (data) {
+      pluginBadge.tools = countUpdates(data && data.tools);
+      paintPluginBadge();
+    }).catch(function () {});
   }
 
   function icon(id) {
@@ -2020,6 +2055,8 @@
         pluginsState.loading = false;
         pluginsState.list = data.plugins || [];
         pluginsState.dir = data.dir || '';
+        pluginBadge.plugins = countUpdates(pluginsState.list);
+        paintPluginBadge();
         paint();
       }).catch(function (err) {
         pluginsState.loading = false;
@@ -2040,6 +2077,8 @@
         pluginsState.steamRunning = !!data.steamRunning;
         pluginsState.writeAllowed = data.canWrite !== undefined ? !!data.canWrite : !data.steamRunning;
         pluginsState.writeReason = data.writeReason || '';
+        pluginBadge.tools = countUpdates(pluginsState.tools);
+        paintPluginBadge();
         paint();
       }).catch(function (err) {
         pluginsState.toolsLoading = false;
