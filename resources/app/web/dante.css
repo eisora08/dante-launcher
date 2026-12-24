@@ -152,6 +152,13 @@
   font-size: .58rem; font-weight: 800; letter-spacing: .5px; text-transform: uppercase;
   background: var(--accent); color: var(--accent-ink);
 }
+.dp-theme-badge.dp-theme-rec { left: auto; right: 8px; background: #f59e0b; color: #1a1204; }
+.dp-theme-rec-note {
+  display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 10px;
+  padding: 4px 9px; border-radius: 999px; font-size: .68rem; font-weight: 700;
+  color: #fbbf24; background: rgba(245, 158, 11, .12); border: 1px solid rgba(245, 158, 11, .35);
+}
+.dp-source-link { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 
 .dp-theme-sheet .dp-sheet-inner { padding-bottom: 34px; }
 .dp-section-title { margin: 20px 0 4px; font-size: .84rem; font-weight: 800; color: var(--text); }

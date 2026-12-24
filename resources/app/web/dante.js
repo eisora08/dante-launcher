@@ -160,6 +160,10 @@
       pop.style.bottom = flip ? (vh - r.top + 6) + 'px' : 'auto';
     }
     function openPop() {
+      if (!document.contains(sel)) return;
+      // El portal vive en <body>; si un re-render de la app lo retiró antes de
+      // que el panel se reinsertara, volver a conectarlo en vez de quedar mudo.
+      if (!pop.isConnected && document.body) document.body.appendChild(pop);
       paintPop();
       pop.hidden = false;
       positionPop();
@@ -216,9 +220,17 @@
         for (var i = 0; i < m.addedNodes.length; i++) scanPopSelects(m.addedNodes[i]);
       });
       // Un render() destruye el widget: su pop (portal en body) se limpia.
+      // Diferido: el panel de Dante puede reinsertarse en el mismo ciclo de
+      // observers (render() reemplaza #app y luego nuestro observer lo repone).
+      var stalePops = [];
       document.querySelectorAll('.dp-pop').forEach(function (p) {
-        if (p._sel && !document.contains(p._sel)) p.remove();
+        if (p._sel && !document.contains(p._sel)) stalePops.push(p);
       });
+      if (stalePops.length) setTimeout(function () {
+        stalePops.forEach(function (p) {
+          if (p._sel && !document.contains(p._sel)) p.remove();
+        });
+      }, 0);
     });
     popObserver.observe(document.body, { childList: true, subtree: true });
     scanPopSelects(document.body);
@@ -1166,6 +1178,15 @@
     return '/api/dante-theme-catalog-preview?id=' + encodeURIComponent(entry.id);
   }
 
+  function sourceAnchor(url) {
+    if (!url) return null;
+    var a = el('a', 'btn btn-ghost btn-sm dp-source-link', t('dante.themes.viewSource', 'View source'));
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noreferrer';
+    return a;
+  }
+
   function catalogCard(entry) {
     var btn = el('button', 'card dp-theme' + (entry.installed ? ' installed' : ''));
     var art = el('div', 'cover dp-theme-art');
@@ -1180,6 +1201,7 @@
       art.appendChild(el('div', 'dp-theme-placeholder', entry.name.slice(0, 1).toUpperCase()));
     }
     if (entry.installed) art.appendChild(el('span', 'dp-theme-badge', t('dante.recomp.installed', 'Installed')));
+    if (entry.recommended) art.appendChild(el('span', 'dp-theme-badge dp-theme-rec', t('dante.themes.recommended', 'Recommended')));
     btn.appendChild(art);
     btn.appendChild(el('div', 'card-t', entry.name));
     var meta = el('div', 'card-s');
@@ -1211,6 +1233,7 @@
     inner.appendChild(el('h2', 'dp-sheet-name', entry.name));
     var byline = [entry.owner && t('dante.themes.by', 'by {owner}', { owner: entry.owner }), entry.version && 'v' + entry.version].filter(Boolean).join(' \u00b7 ');
     if (byline) inner.appendChild(el('p', 'dp-sheet-game', byline));
+    if (entry.recommended) inner.appendChild(el('div', 'dp-theme-rec-note', t('dante.themes.recommendedNote', 'Recommended \u00b7 fork with better compatibility')));
     if (entry.description) inner.appendChild(el('p', 'dp-sheet-blurb', entry.description));
 
     var tags = el('div', 'dp-tags');
@@ -1235,6 +1258,9 @@
       });
     });
     actions.appendChild(installBtn);
+    var catalogSource = entry.sourceUrl || (entry.owner && entry.repo ? 'https://github.com/' + entry.owner + '/' + entry.repo : '');
+    var catalogSourceLink = sourceAnchor(catalogSource);
+    if (catalogSourceLink) actions.appendChild(catalogSourceLink);
     inner.appendChild(actions);
     inner.appendChild(status);
     body.appendChild(inner);
@@ -1269,6 +1295,7 @@
       placeholder();
     }
     if (theme.id === themesState.active) art.appendChild(el('span', 'dp-theme-badge', t('dante.themes.active', 'Active')));
+    if (theme.recommended) art.appendChild(el('span', 'dp-theme-badge dp-theme-rec', t('dante.themes.recommended', 'Recommended')));
     btn.appendChild(art);
 
     btn.appendChild(el('div', 'card-t', theme.name));
@@ -1306,6 +1333,7 @@
     inner.appendChild(el('h2', 'dp-sheet-name', theme.name));
     var byline = [theme.author && t('dante.themes.by', 'by {owner}', { owner: theme.author }), theme.version && 'v' + theme.version].filter(Boolean).join(' \u00b7 ');
     if (byline) inner.appendChild(el('p', 'dp-sheet-game', byline));
+    if (theme.recommended) inner.appendChild(el('div', 'dp-theme-rec-note', t('dante.themes.recommendedNote', 'Recommended \u00b7 fork with better compatibility')));
     if (theme.description) inner.appendChild(el('p', 'dp-sheet-blurb', theme.description));
 
     var tags = el('div', 'dp-tags');
@@ -1338,6 +1366,8 @@
       });
       actions.appendChild(off);
     }
+    var themeSourceLink = sourceAnchor(theme.sourceUrl);
+    if (themeSourceLink) actions.appendChild(themeSourceLink);
     inner.appendChild(actions);
 
     var status = el('div', 'dp-note dp-sheet-status');
@@ -1570,7 +1600,24 @@
       return dflt || v || '';
     }
 
+    var ui = { genSummary: null, catSummary: {}, modeBtns: [], hint: null };
+
+    function syncUi() {
+      if (ui.genSummary) ui.genSummary.textContent = labelOf(POSITIONS, S.position);
+      CATS.forEach(function (c) {
+        var ov = S.categories[c[0]] || {}, node = ui.catSummary[c[0]];
+        if (node) node.textContent = labelOf(PRESETS, ov.preset || S.preset) + ' · ' + labelOf(SOUNDS, ov.sound || S.sound);
+      });
+      ui.modeBtns.forEach(function (pair) {
+        var active = S.mode === pair[0];
+        pair[1].className = 'btn ' + (active ? 'btn-primary' : 'btn-ghost') + ' btn-sm';
+        pair[1].classList.toggle('on', active);
+      });
+      if (ui.hint) ui.hint.style.display = S.mode === 'custom' ? 'none' : '';
+    }
+
     function save() {
+      syncUi();
       return api('dante-overlay', {
         overlayMode: S.mode, overlayNowPlaying: S.nowPlaying, overlayDuration: S.duration,
         overlayPosition: S.position, overlayScale: S.scale,
@@ -1581,7 +1628,7 @@
         S.position = data.overlayPosition; S.scale = data.overlayScale;
         S.preset = data.overlayPreset; S.sound = data.overlaySound; S.volume = data.overlayVolume !== undefined ? data.overlayVolume : S.volume;
         S.categories = data.overlayCategories || {};
-        paint();
+        syncUi();
         return data;
       });
     }
@@ -1632,7 +1679,9 @@
       var body = section(cat, title, '', cat === 'steam');
       var curPreset = ov.preset || '';
       var curSound = ov.sound || '';
-      body._summary.appendChild(el('span', 'dp-ov-sum', labelOf(PRESETS, curPreset || S.preset) + ' · ' + labelOf(SOUNDS, curSound || S.sound)));
+      var sumNode = el('span', 'dp-ov-sum', labelOf(PRESETS, curPreset || S.preset) + ' · ' + labelOf(SOUNDS, curSound || S.sound));
+      body._summary.appendChild(sumNode);
+      ui.catSummary[cat] = sumNode;
       body.appendChild(field(t('dante.overlay.preset', 'Card preset'), select(
         withGeneral(PRESETS), curPreset,
         function (v) {
@@ -1695,8 +1744,10 @@
 
     function paint() {
       box.innerHTML = '';
+      ui.genSummary = null; ui.catSummary = {}; ui.modeBtns = []; ui.hint = null;
 
       var gen = section('general', t('dante.overlay.general', 'General'), labelOf(POSITIONS, S.position), true);
+      ui.genSummary = gen._summary.querySelector('.dp-ov-sum');
       gen.appendChild(field(t('dante.overlay.mode', 'Notifications'), (function () {
         var r = el('div', 'dp-overlay-row');
         [['native', 'Native (Steam)'], ['custom', 'Custom (Dante)']].forEach(function (pair) {
@@ -1704,6 +1755,7 @@
           if (S.mode === pair[0]) b.classList.add('on');
           b.addEventListener('click', function () { S.mode = pair[0]; save().catch(function () {}); });
           r.appendChild(b);
+          ui.modeBtns.push([pair[0], b]);
         });
         return r;
       })()));
@@ -1772,14 +1824,14 @@
       testRow.appendChild(testEnd);
       gen.appendChild(testRow);
 
-      if (S.mode !== 'custom') {
-        gen.appendChild(el('div', 'dp-note', t('dante.overlay.testHint', 'Test cards always open the overlay window. Switch to Custom so real unlocks use it instead of the Steam toast.')));
-      }
+      var testHint = el('div', 'dp-note', t('dante.overlay.testHint', 'Test cards always open the overlay window. Switch to Custom so real unlocks use it instead of the Steam toast.'));
+      testHint.style.display = S.mode === 'custom' ? 'none' : '';
+      gen.appendChild(testHint);
+      ui.hint = testHint;
 
       CATS.forEach(function (c) { categoryBody(c[0], c[1]); });
     }
 
-    paint();
     api('state').then(function (data) {
       var s = (data && data.settings) || {};
       S.mode = s.overlayMode === 'custom' ? 'custom' : 'native';

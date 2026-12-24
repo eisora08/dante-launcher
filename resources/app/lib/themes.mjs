@@ -171,6 +171,44 @@ function ipcSync() {
 }
 
 export function createThemes({ log = () => {} } = {}) {
+  const BUILTIN_CATALOG = [
+    {
+      id: 'glass-dawn',
+      name: 'Glass Dawn',
+      owner: 'eisora08',
+      repo: 'glass-dawn',
+      description: 'Fork of Glass Dusk by Yareli with better compatibility and faster game switching. Smoked glass over the art of the game you have open.',
+      version: '2.0.17',
+      tags: ['Dark', 'Glass', 'Dynamic', 'Big Picture'],
+      download: 'https://github.com/eisora08/glass-dawn/archive/refs/heads/main.zip',
+      preview: 'https://raw.githubusercontent.com/eisora08/glass-dawn/main/images/header.jpg',
+      sourceUrl: 'https://github.com/eisora08/glass-dawn',
+      builtin: true,
+      recommended: true,
+    },
+  ];
+
+  function withBuiltins(entries) {
+    const list = Array.isArray(entries) ? entries : [];
+    const builtinIds = new Set(BUILTIN_CATALOG.map((entry) => entry.id));
+    return [
+      ...BUILTIN_CATALOG.map((entry) => ({ ...entry })),
+      ...list.filter((entry) => entry && !builtinIds.has(entry.id)),
+    ];
+  }
+
+  function skinSourceUrl(skin) {
+    const gh = skin && typeof skin === 'object' ? skin.github : null;
+    const owner = gh && typeof gh.owner === 'string' ? gh.owner.trim() : '';
+    const repo = gh && (typeof gh.repo_name === 'string' ? gh.repo_name : typeof gh.repo === 'string' ? gh.repo : '');
+    if (owner && repo && validRepoRef(owner) && validRepoRef(repo)) return 'https://github.com/' + owner + '/' + repo;
+    for (const key of ['source', 'sourceUrl', 'html_url', 'url', 'homepage']) {
+      const value = skin && typeof skin[key] === 'string' ? skin[key].trim() : '';
+      if (/^https:\/\/(www\.)?github\.com\/[^/\s]+\/[^/\s]+\/?$/i.test(value)) return value.replace(/\/$/, '');
+    }
+    return '';
+  }
+
   function dir() {
     return themesDir();
   }
@@ -193,22 +231,21 @@ export function createThemes({ log = () => {} } = {}) {
         continue;
       }
       if (!skin || typeof skin !== 'object') continue;
+      const entry = catalogCache.find((row) => row && row.id === item.name);
       let preview = resolvePreview(full, skin);
       let previewSource = preview ? 'theme' : '';
-      if (!preview) {
-        const entry = catalogCache.find((row) => row && row.id === item.name);
-        if (entry && entry.preview) {
-          const file = previewFile(entry.preview);
-          if (file) {
-            preview = file;
-            previewSource = 'catalog';
-          }
+      if (!preview && entry && entry.preview) {
+        const file = previewFile(entry.preview);
+        if (file) {
+          preview = file;
+          previewSource = 'catalog';
         }
       }
       let previewMtime = 0;
       if (preview) {
         try { previewMtime = fs.statSync(preview).mtimeMs; } catch {}
       }
+      const entrySource = entry && (entry.sourceUrl || (entry.owner && entry.repo ? 'https://github.com/' + entry.owner + '/' + entry.repo : ''));
       themes.push({
         id: item.name,
         name: skinStr(skin, ['name', 'Name']) || item.name,
@@ -216,6 +253,9 @@ export function createThemes({ log = () => {} } = {}) {
         description: skinStr(skin, ['description', 'Description']),
         version: skinStr(skin, ['version', 'Version']),
         tags: Array.isArray(skin.tags) ? skin.tags.filter((t) => typeof t === 'string') : [],
+        sourceUrl: entrySource || skinSourceUrl(skin),
+        recommended: !!(entry && entry.recommended),
+        builtin: !!(entry && entry.builtin),
         hasPreview: !!preview,
         previewMtime,
         previewSource,
@@ -303,9 +343,9 @@ export function createThemes({ log = () => {} } = {}) {
   function cachedCatalogEntries() {
     try {
       const rows = json(catalogFile(), null);
-      return Array.isArray(rows) ? rows : [];
+      return withBuiltins(Array.isArray(rows) ? rows : []);
     } catch {
-      return [];
+      return withBuiltins([]);
     }
   }
 
@@ -364,6 +404,7 @@ export function createThemes({ log = () => {} } = {}) {
         tags: Array.isArray(row.tags) ? row.tags.filter((t) => typeof t === 'string') : [],
         download,
         preview,
+        sourceUrl: 'https://github.com/' + owner + '/' + repo,
       });
     }
     const seen = new Set();
@@ -443,7 +484,7 @@ export function createThemes({ log = () => {} } = {}) {
       }
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const rows = await res.json();
-      const entries = parseCatalog(rows);
+      const entries = withBuiltins(parseCatalog(rows));
       memory.at = Date.now();
       memory.entries = entries;
       try { atomic(catalogFile(), JSON.stringify(entries)); } catch (e) { log('catálogo: cache ' + e.message); }
@@ -454,15 +495,22 @@ export function createThemes({ log = () => {} } = {}) {
       log('catálogo: ' + e.message);
       try {
         const cached = json(catalogFile(), null);
-        if (Array.isArray(cached)) return { entries: cached, source: 'cache' };
+        if (Array.isArray(cached)) return { entries: withBuiltins(cached), source: 'cache' };
       } catch {}
       memory.entries = null;
-      return { entries: [], source: 'empty' };
+      return { entries: withBuiltins([]), source: 'empty' };
     }
   }
 
   async function catalog(force = false) {
     const loaded = await loadCatalog(force);
+    for (const entry of loaded.entries) {
+      if (!entry.builtin || !entry.preview) continue;
+      const file = previewFile(entry.preview);
+      if (file && !fs.existsSync(file)) {
+        try { await catalogPreview(entry.id); } catch (e) { log('catálogo: prévia ' + entry.id + ': ' + e.message); }
+      }
+    }
     const installed = new Set(state().themes.map((t) => t.id));
     const entries = loaded.entries.map((entry) => {
       const file = entry.preview ? previewFile(entry.preview) : null;
@@ -560,12 +608,14 @@ export function createThemes({ log = () => {} } = {}) {
       const root = findThemeRoot(extract);
       if (!root) throw new Error('O arquivo não contém skin.json.');
       copyDir(root, path.join(dir(), id));
-      fetch(CATALOG_API + '/download', {
-        method: 'POST',
-        headers: { 'User-Agent': UA, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ owner: entry.owner, repo: entry.repo }),
-        signal: AbortSignal.timeout(15000),
-      }).catch(() => {});
+      if (!entry.builtin) {
+        fetch(CATALOG_API + '/download', {
+          method: 'POST',
+          headers: { 'User-Agent': UA, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ owner: entry.owner, repo: entry.repo }),
+          signal: AbortSignal.timeout(15000),
+        }).catch(() => {});
+      }
       log('tema instalado: ' + id);
       return { ok: true, message: entry.name + ' installed.' };
     } finally {
