@@ -17,7 +17,9 @@
   "productName": "Dante Launcher",
   "description": "Dante Launcher - emulator, PC and console port games in the Steam library",
   "devDependencies": {
-    "electron": "44.7.1"
+    "electron": "44.7.1",
+    "esbuild": "^0.28.2",
+    "resedit": "^3.1.1"
   },
   "taigaUpdates": "eisora08/dante-launcher",
   "taigaDiscord": "",

@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build locales
+        run: node resources/app/tools/build-locales.mjs
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: echo "version=$(node -p "require('./resources/app/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare Electron runtime
+        shell: pwsh
+        run: |
+          Copy-Item "node_modules\electron\dist\*" . -Recurse -Force
+          if (Test-Path "resources\default_app.asar") { Remove-Item "resources\default_app.asar" -Force }
+          Rename-Item -Force "electron.exe" "Dante Launcher.exe"
+          node tools/exe-meta.cjs "Dante Launcher.exe" "Dante Launcher.out.exe" resources/app/desktop/icon.ico "${{ steps.version.outputs.version }}"
+          Move-Item -Force "Dante Launcher.out.exe" "Dante Launcher.exe"
+
+      - name: Package release zip
+        run: node tools/package-release.mjs
+
+      - name: Build release notes
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          tag="$GITHUB_REF_NAME"
+          base="$(git describe --tags --abbrev=0 "${tag}^" 2>/dev/null || true)"
+          if [ -z "$base" ]; then
+            base="4bcffd142da3c1e3fbc5a3d533c4770e0509c764"
+          fi
+          {
+            echo 'See the assets for download links.'
+            echo
+            echo "## What's Changed"
+            git log --no-merges --pretty='- `%h` %s' "${base}..${tag}"
+            echo
+            echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/${base}...${tag}"
+          } > release-notes.md
+
+      - uses: softprops/action-gh-release@v3
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: dist/*.zip
+          name: Dante Launcher ${{ github.ref_name }}
+          body_path: release-notes.md
+          prerelease: ${{ contains(github.ref_name, 'alpha') || contains(github.ref_name, 'beta') }}
