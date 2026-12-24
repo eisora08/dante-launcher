@@ -5,6 +5,9 @@
    and future theme changes apply here too.
    --------------------------------------------------------------------------- */
 .dante-mode > *:not(.dante-panel) { display: none !important; }
+/* Profile and other native modals live in #layer above the page. Keep Recomp
+   state alive underneath, but do not show its panel through the modal edges. */
+.dante-mode.dante-modal-open > .dante-panel { display: none !important; }
 
 .dante-panel {
   padding: 0 0 40px;

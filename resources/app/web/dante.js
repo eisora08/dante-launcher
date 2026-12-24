@@ -286,6 +286,7 @@
 
   var current = null;      // active Dante section id
   var panel = null;        // panel element currently in the page
+  var sectionView = null;  // native UI.view where the current section was opened
   var recompState = { q: '', origin: '', apps: [], origins: [], total: 0, offset: 0, loading: false, root: '', installed: {}, jobs: {}, updates: {} };
   var recompUpdatesAt = 0;
   var recompPendingImport = null; // { exe, at } — Recomp import waiting for Taiga to finish it.
@@ -424,12 +425,22 @@
   function exitDante() {
     current = null;
     panel = null;
+    sectionView = null;
     try { UI._focusQ = false; } catch (_) {}
-    var page = pageRoot();
-    if (page) page.classList.remove('dante-mode');
+    Array.prototype.forEach.call(document.querySelectorAll('main.dante-mode'), function (page) {
+      page.classList.remove('dante-mode');
+      page.classList.remove('dante-modal-open');
+    });
     var old = document.querySelector('.dante-panel');
     if (old) old.remove();
     clearActive();
+  }
+
+  function syncModalState() {
+    var open = !!document.querySelector('#layer .scrim');
+    Array.prototype.forEach.call(document.querySelectorAll('main'), function (page) {
+      page.classList.toggle('dante-modal-open', open && page.classList.contains('dante-mode'));
+    });
   }
 
   function openSection(id) {
@@ -439,19 +450,24 @@
       if (panel) panel.remove();
       panel = el('div', 'dante-panel');
       current = id;
+      try { sectionView = UI.view; } catch (_) { sectionView = null; }
       renderSection(id);
     }
     markActive(id);
     page.classList.add('dante-mode');
     if (!page.contains(panel)) page.appendChild(panel);
+    syncModalState();
     syncSearch();
   }
 
-  // Any click on Taiga's own sidebar entries leaves the Dante layer.
+  // Any click on Taiga's own sidebar entries or navigation actions leaves the
+  // Dante layer. This also catches programmatic views (promo cards, profile
+  // buttons, etc.) that render without touching nav.sb-nav.
   document.addEventListener('click', function (event) {
     var target = event.target;
-    if (target && target.closest && target.closest('nav.sb-nav button.sb-it') &&
-        !target.closest('button.dante-nav')) {
+    if (!target || !target.closest) return;
+    if (target.closest('[data-dante-open], button.dante-nav')) return;
+    if (target.closest('nav.sb-nav button.sb-it') || target.closest('[data-act="go"]')) {
       exitDante();
     }
   }, true);
@@ -475,7 +491,11 @@
     injectImportType();
     injectRepackFolders();
     injectAddLoadingCheck();
+    syncModalState();
     if (!current) { clearActive(); return; }
+    try {
+      if (sectionView !== null && UI.view !== sectionView) { exitDante(); return; }
+    } catch (_) {}
     markActive(current);
     var page = pageRoot();
     if (!page || !panel) return;
@@ -483,6 +503,7 @@
       page.classList.add('dante-mode');
       page.appendChild(panel);
     }
+    syncModalState();
     syncSearch();
   });
 
