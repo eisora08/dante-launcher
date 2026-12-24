@@ -21,7 +21,7 @@
   },
   "taigaUpdates": "eisora08/dante-launcher",
   "taigaDiscord": "",
-  "taigaServer": "https://taiga-launcher.taigadominio.workers.dev",
+  "taigaServer": "https://dante-launcher-api.eisora08.workers.dev",
   "author": "eisora08 (fork of Taiga by GabrielTaiga)",
   "repository": "https://github.com/eisora08/dante-launcher"
 }

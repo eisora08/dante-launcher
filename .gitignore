@@ -13,6 +13,9 @@ resources/app/chaves.json
 /vk_swiftshader_icd.json
 /LICENSES.chromium.html
 
+# Cloudflare Wrangler local state
+.wrangler/
+
 # Gerados
 /dist/
 node_modules/

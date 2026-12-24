@@ -1,0 +1,5 @@
+name = "dante-launcher-api"
+main = "src/index.js"
+compatibility_date = "2026-12-24"
+workers_dev = true
+preview_urls = false
