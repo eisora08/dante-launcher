@@ -255,10 +255,6 @@ export function createPlugins({ log = () => {} } = {}) {
     if (!known) throw new Error('Plugin desconhecido.');
     const dir = root();
     const target = path.join(dir, known.dir);
-    if (fs.existsSync(path.join(target, 'manifest.json'))) {
-      return { ok: true, alreadyInstalled: true, plugin: describe(target), message: known.name + ' is already installed.' };
-    }
-
     const release = await githubRelease(known, { force: true });
     if (!release.asset) {
       throw new Error('Sem release instalável para ' + known.name + ' (' + (release.error || 'sem asset') + ').');
