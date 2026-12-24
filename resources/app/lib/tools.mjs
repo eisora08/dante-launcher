@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { json, atomic } from './files.mjs';
 import { detectSteam, running } from './windows.mjs';
 import { zipEntries, readZipEntry } from './zip.mjs';
@@ -115,6 +116,75 @@ function resolveRel(root, rel) {
     if (fs.existsSync(flat) || fs.existsSync(flat + '.bak')) return flat;
   }
   return direct;
+}
+
+function sha256File(file) {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+function sameTree(a, b) {
+  if (!fs.existsSync(b)) return false;
+  const list = (dir, base = dir) => {
+    let out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      const rel = path.relative(base, full).replace(/\\/g, '/');
+      if (entry.isDirectory()) out = out.concat(list(full, base));
+      else if (entry.isFile()) out.push(rel);
+    }
+    return out;
+  };
+  const files = list(a);
+  return files.every((rel) => {
+    const other = path.join(b, rel);
+    return fs.existsSync(other) && fs.statSync(other).isFile() && sha256File(path.join(a, rel)) === sha256File(other);
+  });
+}
+
+// Self-updating components rewrite their files on disk without touching
+// thirdparty-state.json. Compare the installed files against the release asset
+// (direct SHA-256 for a .dll, or entries inside the release zip) before claiming
+// an update is available.
+async function installedMatchesRelease(root, tool, release) {
+  const asset = release.asset || {};
+  const digest = String(asset.digest || '').replace(/^sha256:/i, '').toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(digest)) return null;
+  const targets = tool.files.map((rel) => resolveRel(root, rel));
+  if (targets.some((file) => !fs.existsSync(file))) return false;
+  if (asset.ext !== 'zip') {
+    try { return sha256File(targets[0]) === digest; } catch { return null; }
+  }
+  const published = Date.parse(release.published || '');
+  if (Number.isFinite(published)) {
+    try {
+      if (targets.every((file) => fs.statSync(file).mtimeMs >= published - 60000)) return true;
+    } catch {}
+  }
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'dante-verify-'));
+  try {
+    const archive = path.join(temp, asset.name || 'release.zip');
+    await downloadTo(asset.url, archive);
+    if (sha256File(archive) !== digest) return null;
+    const extracted = path.join(temp, 'extracted');
+    extractZipTo(archive, extracted);
+    const base = payloadRoot(extracted, tool);
+    if (!base) return null;
+    for (let i = 0; i < tool.files.length; i++) {
+      const src = path.join(base, tool.files[i]);
+      const dst = targets[i];
+      if (!fs.existsSync(src)) return null;
+      if (fs.statSync(src).isDirectory()) {
+        if (!sameTree(src, dst)) return false;
+      } else if (sha256File(src) !== sha256File(dst)) {
+        return false;
+      }
+    }
+    return true;
+  } catch {
+    return null;
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
 }
 
 // enabled = marcador ativo presente; disabled = só a cópia .bak; missing = nada.
@@ -529,8 +599,21 @@ export function createTools({ log = () => {} } = {}) {
       const component = toolState(root, tool);
       const local = state[tool.id] || {};
       const release = await githubRelease(tool, { force });
-      const localVersion = local.version || '';
+      let localVersion = local.version || '';
       const remoteVersion = release.tag || '';
+      let updateAvailable = !!(localVersion && remoteVersion && isNewer(remoteVersion, localVersion));
+      if (updateAvailable && tool.selfUpdate && release.asset?.digest && component !== 'missing') {
+        const matches = await installedMatchesRelease(root, tool, release);
+        if (matches === true) {
+          updateAvailable = false;
+          localVersion = remoteVersion;
+          try {
+            writeThirdpartyEntry(tool.id, { ...local, version: remoteVersion, installed_at: local.installed_at || stampNow(), enabled: local.enabled !== false });
+          } catch {}
+        } else if (matches === null) {
+          updateAvailable = false;
+        }
+      }
       tools.push({
         id: tool.id,
         name: tool.name,
@@ -543,7 +626,7 @@ export function createTools({ log = () => {} } = {}) {
         localInstalledAt: local.installed_at || '',
         remoteVersion,
         remotePublished: release.published || '',
-        updateAvailable: !!(localVersion && remoteVersion && isNewer(remoteVersion, localVersion)),
+        updateAvailable,
         selfUpdate: !!tool.selfUpdate,
         checkFailed: remoteVersion ? '' : explainError(release.error),
         modified: newestBackup(root, tool),

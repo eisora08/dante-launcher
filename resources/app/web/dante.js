@@ -2178,7 +2178,7 @@
       install.addEventListener('click', function () { actions.installTool(tool); });
       side.appendChild(install);
     } else {
-      if (tool.updateAvailable && !tool.selfUpdate) {
+      if (tool.updateAvailable) {
         var update = btn(t('dante.update', 'Update'));
         update.disabled = !canWrite;
         update.title = canWrite
