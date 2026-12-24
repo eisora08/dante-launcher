@@ -4,6 +4,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing git tag to publish (optional)
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -14,6 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
 
       - uses: actions/setup-node@v4
@@ -49,10 +55,12 @@ jobs:
         run: node tools/package-release.mjs
 
       - name: Build release notes
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
         shell: bash
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          tag="$GITHUB_REF_NAME"
+          tag="$TAG"
           base="$(git describe --tags --abbrev=0 "${tag}^" 2>/dev/null || true)"
           if [ -z "$base" ]; then
             base="4bcffd142da3c1e3fbc5a3d533c4770e0509c764"
@@ -67,9 +75,10 @@ jobs:
           } > release-notes.md
 
       - uses: softprops/action-gh-release@v3
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           files: dist/*.zip
-          name: Dante Launcher ${{ github.ref_name }}
+          name: Dante Launcher ${{ inputs.tag || github.ref_name }}
           body_path: release-notes.md
-          prerelease: ${{ contains(github.ref_name, 'alpha') || contains(github.ref_name, 'beta') }}
+          prerelease: ${{ contains(inputs.tag || github.ref_name, 'alpha') || contains(inputs.tag || github.ref_name, 'beta') }}
