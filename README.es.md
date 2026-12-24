@@ -145,7 +145,7 @@ Dante Launcher conserva la idea principal de Taiga — llevar juegos de emulador
 ## 📦 Instalación
 
 1. Descarga la última versión desde la **[página de Releases](https://github.com/eisora08/dante-launcher/releases/latest)**.
-2. Extrae todo el archivo en una carpeta como `C:\Games\Dante Launcher`.
+2. Extrae todo el archivo en cualquier carpeta, por ejemplo `C:\Program Files\Dante Launcher`.
 3. Mantén `Dante Launcher.exe` junto con todos los archivos incluidos.
 4. Ejecuta `Dante Launcher.exe`. La aplicación es portable; tus datos se guardan por separado.
 
@@ -170,7 +170,7 @@ Dante Launcher funciona sin plugins externos, pero para la **mejor experiencia**
 
 Estos plugins habilitan una integración más profunda con Steam y funciones de biblioteca. Son opcionales: puedes instalar solo los que quieras y **desactivar funciones individuales** desde el panel de configuración de plugins en cualquier momento.
 
-> Los plugins de LumaForge son proyectos independientes y conservan sus propios autores y licencias. Dante Launcher no reclama su propiedad.
+> Los plugins de LumaForge forman parte del ecosistema LumaForge, mantenido por eisora08, y siguen siendo opcionales.
 
 ---
 

@@ -55,23 +55,23 @@
 
 ### Steam integration
 
+<p align="center"><i>Steam profile integration: a complete non-Steam game page.</i></p>
 <p align="center">
   <img src="docs/screenshots/profile-integration.png" alt="Dante Launcher integrated into the Steam profile" width="100%">
-</p>
-
-<p align="center"><i>Steam profile integration: a complete non-Steam game page.</i></p>
-
-<p align="center">
-  <img src="docs/screenshots/repack-integration.png" alt="Repack integration in Dante Launcher" width="100%">
 </p>
 
 <p align="center"><i>Repack support with native Steam styling.</i></p>
 
 <p align="center">
-  <img src="docs/screenshots/without-integration.png" alt="Game page without integration" width="100%">
+  <img src="docs/screenshots/repack-integration.png" alt="Repack integration in Dante Launcher" width="100%">
 </p>
 
 <p align="center"><i>Reference view: the same library page without Dante integration.</i></p>
+
+<p align="center">
+  <img src="docs/screenshots/without-integration.png" alt="Game page without integration" width="100%">
+</p>
+
 
 ### Achievements, overlay and toasts
 
@@ -145,7 +145,7 @@ Dante Launcher keeps the core Taiga idea — bringing emulator, PC and other-sto
 ## 📦 Installation
 
 1. Download the latest release from the **[Releases page](https://github.com/eisora08/dante-launcher/releases/latest)**.
-2. Extract the full archive to a folder such as `C:\Games\Dante Launcher`.
+2. Extract the full archive to any folder, for example `C:\Program Files\Dante Launcher`.
 3. Keep `Dante Launcher.exe` together with all included files.
 4. Run `Dante Launcher.exe`. The app is portable; your data is stored separately.
 
@@ -170,7 +170,7 @@ Dante Launcher works without external plugins, but for the **best experience** w
 
 These plugins enable deeper Steam integration and library features. They are optional: you can install only the ones you want and **disable individual features** from the plugin configuration panel at any time.
 
-> LumaForge plugins are independent projects and keep their own licenses and authors. Dante Launcher does not claim ownership over them.
+> LumaForge plugins are part of the LumaForge ecosystem, maintained by eisora08, and remain optional.
 
 ---
 
