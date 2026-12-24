@@ -19,6 +19,12 @@ node_modules/
 *.log
 tools/resedit.cjs
 
+# Backups locais e artefatos temporarios
+*.bak
+*.bak-*
+*.pre-install-flash-*
+/resources/app/steam/react-globals.js
+
 # Sistema e editores
 Thumbs.db
 desktop.ini

@@ -1,7 +1,10 @@
 # Créditos e componentes de terceiros
 
-**Taiga Launcher**, criado por **Taiga (GabrielTaiga)**. Licença Apache 2.0: livre para usar, modificar e
-distribuir, desde que os créditos ao autor sejam mantidos (arquivos `LICENSE` e `NOTICE` na pasta do programa).
+**Dante Launcher**, um fork modificado do **Taiga Launcher**, criado por **Taiga (GabrielTaiga)**.
+Licença Apache 2.0: livre para usar, modificar e distribuir, desde que os créditos ao autor original sejam
+mantidos (arquivos `LICENSE`, `NOTICE` e `THIRD-PARTY-NOTICES.md` na pasta do programa).
+
+Copyright 2026 eisora08 e contribuidores do Dante Launcher. Este fork não é a versão oficial do Taiga Launcher.
 
 ## Componentes incluídos
 
@@ -14,17 +17,19 @@ Cada um continua sob a sua própria licença.
 | Chromium | executável do programa | várias, `LICENSES.chromium.html` |
 | QR Code Generator, Kazuhiko Arase | `web/qrcode.js` (QR Code do PIX) | MIT, `licenses/qrcode-generator-MIT.txt` |
 | Manrope e Sora | `web/fonts` | SIL Open Font License 1.1, arquivos `*-OFL.txt` |
+| Achievements, JokerVerse ([PSerban93/Achievements](https://github.com/PSerban93/Achievements)) | `web/overlay.js`, `web/presets`, `web/sounds` | MIT, `licenses/Achievements-MIT.txt` |
 
 ## Programa baixado sob demanda
 
 | Componente | Onde | Licença |
 |---|---|---|
-| Legendary 0.21.1 ([legendary-gl/legendary](https://github.com/legendary-gl/legendary)) | baixado do GitHub na primeira instalação de um jogo da Epic, em `%LOCALAPPDATA%\Taiga Launcher\tools\legendary` (conferido pelo SHA-256 publicado) | GPL-3.0 |
+| Legendary 0.21.1 ([legendary-gl/legendary](https://github.com/legendary-gl/legendary)) | baixado do GitHub na primeira instalação de um jogo da Epic, em `%LOCALAPPDATA%\Dante Launcher\tools\legendary` (conferido pelo SHA-256 publicado) | GPL-3.0 |
 
-O Legendary roda como um programa separado e não faz parte do código do Taiga Launcher. O código-fonte está no
-repositório acima. Ele só é baixado quando o usuário instala um jogo da Epic pelo Taiga Launcher.
+O Legendary roda como um programa separado e não faz parte do código do Dante Launcher. O código-fonte está no
+repositório acima. Ele só é baixado quando o usuário instala um jogo da Epic pelo Dante Launcher.
 
-A página do jogo dentro da Steam é o NativeGameLink for Steam com alterações do Taiga Launcher (marcadas no código).
+A página do jogo dentro da Steam é o NativeGameLink for Steam com alterações do Taiga Launcher e do Dante Launcher
+(marcadas no código).
 
 ## Agradecimentos e projetos de referência
 
@@ -57,8 +62,16 @@ Nada disso vem junto com o programa: é baixado de cada serviço quando você us
 - **Exophase**: listas de troféus de PS4.
 - **Loja da Steam (Valve)**: informações, artes e conquistas de jogos com equivalente na Steam.
 - **Microsoft Translator, Google Tradutor e MyMemory**: tradução automática.
-- **Emuladores** (PCSX2, RPCS3, Vita3K, Xenia, mGBA, BizHawk, ares, Stella e outros): quando você pede, são baixados das páginas oficiais de cada projeto e continuam sob as licenças deles. O Taiga Launcher não traz nenhum emulador.
+- **Emuladores** (PCSX2, RPCS3, Vita3K, Xenia, mGBA, BizHawk, ares, Stella e outros): quando você pede, são baixados das páginas oficiais de cada projeto e continuam sob as licenças deles. O Dante Launcher não traz nenhum emulador.
 
 Os logotipos de GitHub Sponsors, PIX e Ko-fi na aba Apoiar são marcas dos respectivos donos e aparecem só para
-indicar cada forma de doação. O Taiga Launcher não é afiliado à Valve, Sony, Microsoft, Epic Games, GOG, Nintendo,
-SteamGridDB, Twitch/IGDB, RetroAchievements, Exophase nem à Wikimedia Foundation.
+indicar cada forma de doação. O Dante Launcher e o Taiga Launcher não são afiliados à Valve, Sony, Microsoft,
+Epic Games, GOG, Nintendo, SteamGridDB, Twitch/IGDB, RetroAchievements, Exophase nem à Wikimedia Foundation.
+
+## Temas e projetos relacionados
+
+- **Glass Dusk**, de **Yareli**: tema original no qual o fork **Glass Dawn** se baseia.
+- **Glass Dawn**, de **eisora08**: fork incluído como tema recomendado no catálogo do Dante Launcher.
+- Os temas de Steam pertencem aos seus respectivos autores. O Dante Launcher não reivindica propriedade sobre eles.
+- **LumaForge CDP Proxy** e **steam-store-helper** são plugins opcionais recomendados para uma experiência mais
+  completa e podem ter funções desativadas nas configurações de plugins.

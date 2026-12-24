@@ -1,3 +1,18 @@
+Dante Launcher
+Copyright 2026 eisora08 and contributors
+https://github.com/eisora08/dante-launcher
+
+Dante Launcher is a modified fork of Taiga Launcher, created by Taiga (GabrielTaiga).
+Copyright 2026 Taiga (GabrielTaiga)
+https://github.com/GabrielTaiga
+
+This fork modifies and extends Taiga Launcher and is not the official Taiga Launcher release.
+Dante Launcher is an unofficial community fork and is not affiliated with or endorsed by the original author.
+
+-----------------------------------------------------------------------------------------------------
+Original Taiga Launcher notice / Aviso original do Taiga Launcher
+-----------------------------------------------------------------------------------------------------
+
 Taiga Launcher
 Copyright 2026 Taiga (GabrielTaiga)
 https://github.com/GabrielTaiga
@@ -39,6 +54,13 @@ QR Code Generator
 Manrope and Sora fonts
   SIL Open Font License 1.1. resources/app/web/fonts/*-OFL.txt
 
+Achievements by JokerVerse (PSerban93/Achievements)
+  Copyright (c) 2025 JokerVerse. MIT License.
+  Overlay achievement-card presets and notification sounds adapted for Dante Launcher:
+  resources/app/web/overlay.js, resources/app/web/presets and resources/app/web/sounds.
+  Source: https://github.com/PSerban93/Achievements
+  License: resources/app/licenses/Achievements-MIT.txt
+
 -----------------------------------------------------------------------------------------------------
 Agradecimentos e projetos de referência / Acknowledgements and reference projects
 -----------------------------------------------------------------------------------------------------
@@ -75,8 +97,8 @@ under CC BY-SA 4.0 and data under CC0, wikipedia.org / wikidata.org) · PCGaming
 · Exophase (trophy lists, exophase.com) · Steam Store (Valve) · Microsoft Translator, Google Translate
 and MyMemory (automatic translation).
 Emulators downloaded on request (PCSX2, RPCS3, Vita3K, Xenia, mGBA, BizHawk, ares, Stella and others) come
-from each project's official release page and keep their own licenses; none is bundled with Taiga Launcher.
+from each project's official release page and keep their own licenses; none is bundled with Dante Launcher.
 
-Each service keeps its own terms. Taiga Launcher is not affiliated with Valve, Sony, Microsoft,
-Epic Games, GOG, Nintendo, SteamGridDB, Twitch/IGDB, RetroAchievements, Exophase or the Wikimedia
+Each service keeps its own terms. Dante Launcher and Taiga Launcher are not affiliated with Valve, Sony,
+Microsoft, Epic Games, GOG, Nintendo, SteamGridDB, Twitch/IGDB, RetroAchievements, Exophase or the Wikimedia
 Foundation. All trademarks belong to their owners.

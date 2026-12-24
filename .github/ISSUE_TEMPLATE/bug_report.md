@@ -1,6 +1,6 @@
 ---
 name: Problema / Bug report
-about: Algo não funcionou como deveria / Something didn't work as expected
+about: Algo não funcionou como deveria no Dante Launcher / Something didn't work as expected in Dante Launcher
 labels: bug
 ---
 
@@ -15,12 +15,12 @@ labels: bug
 2.
 
 **Versões / Versions**
-- Taiga Launcher:
+- Dante Launcher:
 - Windows:
 - Jogo e emulador (se for o caso) / Game and emulator (if any):
 
 **Arquivos / Files**
 Anexe o arquivo criado por **Relatar problema** (pasta Downloads) e, se a página da Steam estiver envolvida,
-`%LOCALAPPDATA%\Taiga Launcher\logs\steam-integracao.log`.
+`%LOCALAPPDATA%\Dante Launcher\logs\steam-integracao.log`.
 Attach the file created by **Report a problem** (Downloads folder) and, if the Steam page is involved,
-`%LOCALAPPDATA%\Taiga Launcher\logs\steam-integracao.log`.
+`%LOCALAPPDATA%\Dante Launcher\logs\steam-integracao.log`.

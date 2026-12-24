@@ -1,17 +1,20 @@
 <p align="center">
-  <img src="docs/logo.png" width="120" alt="Taiga Launcher">
+  <img src="docs/logo.png" width="120" alt="Dante Launcher">
 </p>
 
-<h1 align="center">Taiga Launcher</h1>
+<h1 align="center">Dante Launcher</h1>
 
 <p align="center">
-  <b>Deine Emulator-, PC- und Store-Spiele direkt in Steam, als wären es echte Steam-Spiele.</b><br>
-  Cover, vollständige Spielseite, Erfolge mit der nativen Steam-Benachrichtigung und Spielzeit. Ohne Plugins, ohne Einrichtung.
+  <b>Deine Emulator-, PC-, Recomp- und Store-Spiele direkt in Steam, als wären es echte Steam-Spiele.</b><br>
+  Native Spielseiten, Erfolge, Overlay-Hinweise, Themes und Plugins — mit einer sauberen Dante-Erfahrung auf Basis des Taiga Launchers.
 </p>
 
-<h2 align="center">
-  <a href="https://github.com/GabrielTaiga/Taiga-Launcher/releases/latest">Herunterladen</a>
-</h2>
+<p align="center">
+  <img src="https://img.shields.io/badge/version-1.0.0-blue?style=for-the-badge" alt="Version 1.0.0">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows" alt="Windows 10/11">
+  <img src="https://img.shields.io/badge/license-Apache%202.0-green?style=for-the-badge" alt="Apache 2.0">
+  <img src="https://img.shields.io/badge/sprachen-5-purple?style=for-the-badge" alt="5 Sprachen">
+</p>
 
 <p align="center">
   <a href="README.md">English</a> ·
@@ -21,196 +24,194 @@
   <b>Deutsch</b>
 </p>
 
-> [!WARNING]
-> **Frühe Version:** Das Programm kann noch viele Fehler enthalten. Melde Fehler, wenn du kannst, über **Problem melden** im Programm oder unter [Issues](https://github.com/GabrielTaiga/Taiga-Launcher/issues).
+<p align="center">
+  <a href="https://github.com/eisora08/dante-launcher/releases/latest"><img src="https://img.shields.io/github/v/release/eisora08/dante-launcher?style=for-the-badge&label=Neueste%20Version" alt="Neueste Version"></a>
+  <a href="https://github.com/eisora08/dante-launcher/issues"><img src="https://img.shields.io/badge/issues-fehler%20melden-red?style=for-the-badge" alt="Issues"></a>
+</p>
 
+> [!NOTE]
+> **Dante Launcher** ist ein veränderter, inoffizieller Fork von **Taiga Launcher** von **GabrielTaiga**, gepflegt von **eisora08**.
+> Taiga Launcher steht unter der Apache License 2.0; die ursprünglichen Credits, Hinweise und die Lizenz bleiben erhalten.
+> Dante Launcher ist weder mit dem Taiga-Launcher-Projekt verbunden noch von ihm unterstützt.
 
 ---
 
-## 🔥 Highlights
+## ✨ Highlights
 
 | | |
 |---|---|
-| 🎮 **Alles in einer Bibliothek** | PSP, PS2, PS3, Switch, Retro-Konsolen, Epic, GOG, Xbox, EA, Ubisoft, Riot, einzelne PC-Spiele und Konsolen-Ports, alles in Steam. |
-| 📄 **Eine echte Steam-Spielseite** | Beschreibung, Neuigkeiten, Erfolge, Spielzeit und Infos statt einer leeren Verknüpfung. |
-| 🏆 **Erfolge mit dem Steam-Hinweis** | Erfolg im Emulator oder in einem anderen Store freigeschaltet? Steam zeigt die eigene Benachrichtigung, mit Ton. |
-| 🔎 **Findet und erkennt alles selbst** | Durchsucht deine Laufwerke, erkennt jedes Spiel am Inhalt und verknüpft es mit dem richtigen Steam-Spiel. |
-| 🖼️ **Grafiken ohne API-Schlüssel** | Cover, Hintergrund, Logo und Symbol werden automatisch geladen. Fehlendes wird erneut gesucht, bis es da ist. |
-| 🌎 **5 Sprachen** | Deutsch, English, Português, Español und Français, einschließlich Spielbeschreibungen und Erfolgsnamen. |
+| 🎮 **Alles in einer Steam-Bibliothek** | PSP, PS2, PS3, Switch, Retro-Konsolen, Epic, GOG, Xbox, EA, Ubisoft, Riot, einzelne PC-Spiele, Konsolen-Ports und Recomp-Versionen — alles in Steam. |
+| 📄 **Echte Steam-Spielseiten** | Cover, Hintergrund, Logo, Symbol, Beschreibung, Neuigkeiten, Spielzeit und Metadaten statt einer leeren Verknüpfung. |
+| 🏆 **Nativer Erfolgs-Look** | Bibliotheksübersicht, detailliertes Modal, Hover-Tooltips, seltener Glow, perfekter 100%-Header und Post-Game Summary im nativen Steam-Design. |
+| 🎨 **Overlay, Presets und Sounds** | Nativer oder eigener Modus, animierte Erfolgskarten, Karten für Sitzungsbeginn/-ende, wählbare Presets und Benachrichtigungstöne. |
+| 🧩 **Recomp und eigene Erfolge** | Recomp-Katalog, Installieren/Deinstallieren, Versionsverlauf, Duplikat-Schutz und Laden eigener Erfolge mit Icons und Fortschritt. |
+| 🧱 **Themes und LumaForge-Plugins** | Nativer Steam-Themes-Bereich, integriertes empfohlenes Theme **Glass Dawn**, Quelllinks und Plugin-Panel mit Schaltern pro Funktion. |
+| ⚙️ **Startmodi und Quell-Badges** | Mit Fenster starten, im Tray mit Overlay starten oder nur die Integration ausführen. Sammlungskarten zeigen die Quelle Steam, Epic oder Windows. |
+| 🚀 **Leistung und Stabilität** | Schnellerer NativeGameLink-Start, weniger Hintergrundabfragen, weniger Listen-Rerender, sicherere JSON-Speicherung und optimierter Erfolgs-Cache. |
 
 ---
 
 ## 📸 Screenshots
 
-### Seite eines Nicht-Steam-Spiels ohne aktives Programm
-<img src="https://i.imgur.com/fWZLBqc.png" alt="Seite eines Nicht-Steam-Spiels ohne aktives Programm">
+### Steam-Integration
 
-### Emulator- und Store-Spiele direkt in Steam
-<img src="https://i.imgur.com/rvg56nz.png" alt="Emulator- und Store-Spiele direkt in Steam">
+<p align="center">
+  <img src="docs/screenshots/profile-integration.png" alt="Dante Launcher in das Steam-Profil integriert" width="100%">
+</p>
 
-### Alle Erfolge in Steam
-<img src="https://i.imgur.com/hVSNh4q.png" alt="Alle Erfolge in Steam">
+<p align="center"><i>Integration im Steam-Profil: eine vollständige Nicht-Steam-Spielseite.</i></p>
 
-### Alle Infos, wie bei einem nativen Spiel
-<img src="https://i.imgur.com/i2xpgKc.png" alt="Alle Infos, wie bei einem nativen Spiel">
+<p align="center">
+  <img src="docs/screenshots/repack-integration.png" alt="Repack-Integration in Dante Launcher" width="100%">
+</p>
 
-### Spiele zählen zur Gesamtzahl deiner Steam-Bibliothek
-<img src="https://i.imgur.com/ZT5MEqG.png" alt="Spiele zählen zur Gesamtzahl deiner Steam-Bibliothek">
+<p align="center"><i>Repack-Unterstützung im nativen Steam-Stil.</i></p>
 
-### Deine Spiele in deiner Steam-Sammlung
-<img src="https://i.imgur.com/J45O3bz.png" alt="Deine Spiele in deiner Steam-Sammlung">
+<p align="center">
+  <img src="docs/screenshots/without-integration.png" alt="Spielseite ohne Integration" width="100%">
+</p>
 
-### Alle Spielinfos ansehen und bearbeiten
-<img src="https://i.imgur.com/sCl5Pu1.png" alt="Alle Spielinfos ansehen und bearbeiten">
+<p align="center"><i>Referenzansicht: dieselbe Bibliotheksseite ohne Dante-Integration.</i></p>
 
-### Spiele von Epic, GOG, Xbox und anderen Stores
-<img src="https://i.imgur.com/B8UAbGW.png" alt="Spiele von Epic, GOG, Xbox und anderen Stores">
+### Erfolge, Overlay und Hinweise
 
-### Spiele aus vielen Emulatoren
-<img src="https://i.imgur.com/74aHDzy.png" alt="Spiele aus vielen Emulatoren">
+| | |
+|---|---|
+| <img src="docs/screenshots/achievements-recomp.png" alt="Erfolge für Recomp" width="100%"> | <img src="docs/screenshots/achievements-repack.png" alt="Erfolge für Repacks" width="100%"> |
+| **Erfolge für Recomp-Spiele** | **Erfolge für Repacks** |
+| <img src="docs/screenshots/achievement-toast.png" alt="Erfolgs-Toast" width="100%"> | <img src="docs/screenshots/overlay.png" alt="Erfolgs-Overlay" width="100%"> |
+| **Erfolgs-Toast** | **Erfolgs-Overlay** |
 
-### Verbinde deine Konten, um Erfolge in Steam zu erfassen
-<img src="https://i.imgur.com/x5WfOD1.png" alt="Verbinde deine Konten, um Erfolge in Steam zu erfassen">
+### Recomp-Ablauf
 
-### Einfach zu bedienen: Spiele werden automatisch gefunden
-<img src="https://i.imgur.com/8vbQ3ed.png" alt="Einfach zu bedienen: Spiele werden automatisch gefunden">
+<p align="center">
+  <img src="docs/screenshots/recomp-overview.png" alt="Recomp-Übersicht" width="100%">
+</p>
 
-### Cover direkt im Programm anpassen
-<img src="https://i.imgur.com/cY4pZbQ.png" alt="Cover direkt im Programm anpassen">
+<p align="center"><i>Recomp-Katalog und Bibliothek.</i></p>
 
-### Sieh dir deine Emulatoren an
-<img src="https://i.imgur.com/U4HKCdE.png" alt="Sieh dir deine Emulatoren an">
+<table>
+<tr>
+<td><img src="docs/screenshots/recomp-flow-1.png" alt="Recomp-Ablauf Schritt 1" width="100%"></td>
+<td><img src="docs/screenshots/recomp-flow-2.png" alt="Recomp-Ablauf Schritt 2" width="100%"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/recomp-flow-3.png" alt="Recomp-Ablauf Schritt 3" width="100%"></td>
+<td><img src="docs/screenshots/recomp-flow-4.png" alt="Recomp-Ablauf Schritt 4" width="100%"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/recomp-flow-5.png" alt="Recomp-Ablauf Schritt 5" width="100%"></td>
+<td><img src="docs/screenshots/recomp-flow-6.png" alt="Recomp-Ablauf Schritt 6" width="100%"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/recomp-flow-7.png" alt="Recomp-Ablauf Schritt 7" width="100%"></td>
+<td><img src="docs/screenshots/recomp-flow-8.png" alt="Recomp-Ablauf Schritt 8" width="100%"></td>
+</tr>
+</table>
 
----
+<p align="center">
+  <img src="docs/screenshots/recomp-extra.png" alt="Zusätzliche Recomp-Ansicht" width="100%">
+</p>
 
-## 🎮 Was es macht
+<p align="center"><i>Zusätzliche Recomp-Detail- und Bibliotheksansicht.</i></p>
 
-### Findet deine Spiele
-- ISOs und ROMs in den Ordnern deiner Emulatoren.
-- Installierte Spiele von **Epic, GOG, EA, Ubisoft, Battle.net, Rockstar, Xbox / Microsoft Store und Riot**.
-- Einzelne PC-Spiele auf jedem Laufwerk, auch **Konsolen-Ports** (wie SpartanPort).
-- Keine Duplikate: dasselbe Spiel aus zwei Stores oder ein Port zusammen mit dem Konsolen-Dump wird zu einem Eintrag.
+### Themes und LumaForge-Plugins
 
-### Erkennt jedes Spiel richtig
-- Am Dateiinhalt: **Redump / No-Intro**-Datenbanken, `PARAM.SFO`, ROM-Header und der im Programm gespeicherte Produktname.
-- Verknüpft PC-Spiele anhand von Belegen mit der **richtigen Steam-AppID**: Dateien im Spielordner (`steam_appid.txt`, Konfigurationen von Steam-Emulatoren, Steam-Manifeste) und Datenbanken mit AppID (Wikidata, PCGamingWiki, IGDB, SteamGridDB). Wenn die Quellen sich widersprechen, fragt es dich, statt zu raten.
-
-### Bringt sie in Steam
-- Jedes Spiel wird zu einer Steam-Verknüpfung mit **Cover, Hintergrund, Logo, Querformat-Kapsel und Symbol**, in einer Sammlung **„Taiga Launcher“**.
-- Bei geöffnetem Steam erscheinen die Spiele **sofort, ohne Steam neu zu starten**.
-- Jedes Spiel bekommt eine **vollständige Steam-Spielseite**: Beschreibung, Neuigkeiten, Community-Inhalte, Infos, Erfolge und Spielzeit (basierend auf einem angepassten NativeGameLink for Steam).
-- Die Spiele starten wie gewohnt über Steam, mit dem richtigen Emulator und den richtigen Einstellungen.
-
-### Erfolge
-| Spiele | Quelle | Was du brauchst |
-|---|---|---|
-| Emulatoren (PSP, PS1, PS2, Nintendo, Sega, Atari...) | RetroAchievements | Ein kostenloses Konto. Das bereits im Emulator genutzte wird übernommen. |
-| PS3 / PS Vita / PS4 im Emulator | Trophäen aus RPCS3, Vita3K und shadPS4 | Nichts |
-| Konsolen-Ports für den PC | Trophäenliste des Spiels + Protokoll des Ports | Nichts |
-| Epic Games / GOG / Xbox | Die Erfolge des jeweiligen Stores | Einmal anmelden |
-| PC-Spiele, die es auch auf Steam gibt | Offizielle Steam-Liste + auf dem PC gespeicherter Fortschritt | Nichts |
-
-Jede Freischaltung erscheint mit der **nativen Steam-Erfolgsbenachrichtigung**, mit Ton.
-
-### Spielzeit
-- Wird von Taiga Launcher bei jeder Sitzung gezählt.
-- Wird aus **Epic, GOG Galaxy und Playnite** importiert, damit dein Verlauf erhalten bleibt.
-
-### Grafiken ohne Schlüssel
-- Cover und Grafiken kommen vom eigenen Server von Taiga Launcher (SteamGridDB und IGDB mit gemeinsamem Cache), aus dem Steam-Shop, von libretro und Wikipedia. **Du musst keinen API-Schlüssel anlegen.**
-- Spiele ohne Cover werden direkt nach dem Hinzufügen gesucht und in den folgenden Tagen automatisch erneut.
-- Lieber ein anderes Bild? Wähle eine beliebige Grafik aus der Galerie oder von deinem PC.
-
-### Außerdem
-- **Emulatoren herunterladen** direkt im Programm (PCSX2, RPCS3, Vita3K, Xenia, mGBA, BizHawk, ares und mehr).
-- **Startet mit Windows**, minimiert im Infobereich, damit Steam immer die angepassten Seiten zeigt.
-- **Aktualisiert sich selbst** mit einem Klick.
-- **Bearbeite die Grafiken deiner anderen Steam-Spiele** im Tab Steam-Bibliothek.
-- **Nicht installierte Store-Spiele**: Deine Epic- und Xbox-Spiele erscheinen in Steam mit einer **Installieren**-Schaltfläche. Epic-Spiele werden mit Fortschritt und Abbrechen direkt auf der Steam-Seite geladen (über Legendary); Xbox-Spiele öffnen sich in der Xbox-App. Auf Wunsch eigene Sammlungen pro Store („Epic Games", „Xbox").
-- **An anderen PC senden**: erstellt ein Paket mit dem Programm, ohne deine Spiele, Konten oder Anmeldungen.
-- **Alles aus Steam entfernen** mit einem Klick. Deine Spiele und Spielstände werden nie angerührt.
+| | |
+|---|---|
+| <img src="docs/screenshots/steam-themes.png" alt="Steam-Themes-Bereich" width="100%"> | <img src="docs/screenshots/lumaforge-plugins.png" alt="LumaForge-Plugin-Panel" width="100%"> |
+| **Steam-Themes-Bereich** | **LumaForge-Plugin-Panel** |
 
 ---
 
-## 🕹️ Unterstützte Emulatoren
+## 🆕 Was Dante Launcher gegenüber Taiga Launcher hinzufügt
 
-PPSSPP, PCSX2, DuckStation, ePSXe, RPCS3, Vita3K, shadPS4, Dolphin, Cemu, Ryujinx, yuzu und Ableger (Citron, Eden, Sudachi, suyu), Azahar (Citra, Lime3DS), melonDS, DeSmuME, mGBA, VBA-M, Project64, RMG, simple64, Snes9x, Mesen, Flycast, Redream, xemu, Xenia, MAME, DOSBox, RetroArch, BizHawk, ares, Mednafen, Stella und Kega Fusion.
+Dante Launcher behält die Kernidee von Taiga — Emulator-, PC- und andere Store-Spiele in Steam zu bringen — und ergänzt:
 
----
-
-## 📥 Installation
-
-1. Lade die `.zip` der **[neuesten Version](https://github.com/GabrielTaiga/Taiga-Launcher/releases/latest)** herunter.
-2. Entpacke den ganzen Ordner, wohin du willst (zum Beispiel `C:\Spiele\Taiga Launcher`). Lass die `.exe` bei den anderen Dateien.
-3. Öffne **Dante Launcher.exe**. Ein kurzer Assistent fragt nach Sprache, Steam-Konto und dem Ort deiner Spiele.
-
-**Voraussetzungen:** Windows 10 oder 11 (64 Bit) und installiertes Steam, mit deinem Konto mindestens einmal auf diesem PC genutzt. Für Grafiken, Infos und Erfolgslisten wird Internet gebraucht; die Spiele selbst laufen offline.
-
-Portabel: kein Installer, kein Millennium, kein SFP, kein Node.js.
-
-> Windows zeigt eventuell „Der Computer wurde durch Windows geschützt“, weil das Programm noch keine digitale Signatur hat. Klicke auf **Weitere Informationen › Trotzdem ausführen**.
+- **Recomp-Bibliotheksablauf**: Katalogbrowsing, Detailseiten, Installation/Deinstallation, Versionsverlauf, Installer-Assets, ZIP64-Extraktion, Duplikat-Schutz und sicheres Neu-Ausrichten der Exe.
+- **Eigenes Erfolgssystem**: Erfolgs-Loader mit Katalog, Icons und `progress.txt`-Unterstützung sowie zusammengeführte globale Steam-Prozente für Repack-Erfolgslisten.
+- **Parität zur nativen Steam-Oberfläche**: natives Markup und Klassen für Linkleisten, Spieldetails, Installationsbutton, Erfolgsübersicht, Detail-Modal, Rare/Glow-Zustände, 100%-Header und Post-Game Summary.
+- **Overlay-Verbesserungen**: Xbox-360-v2- und weitere Presets, wählbare Sounds, native/benutzerdefinierte Modi, eigenes Stapeln von Benachrichtigungen und Sitzungsstart/-ende-Karten.
+- **Erkennung nativer Steam-Sitzungen**: erkennt offizielle Steam-Sitzungen und zeigt Freischalt-/Sitzungshinweise für unterstützte Spiele.
+- **Theme-Verbesserungen**: integriertes empfohlenes Theme **Glass Dawn**, Quell- und Vorschaulinks, Empfohlen-Markierungen und erhaltene Apache/Taiga-Credits.
+- **LumaForge-Plugin-Panel**: optionale Plugin-Integration mit Funktionsschaltern, um nicht benötigte Funktionen abzuschalten.
+- **Startmodi**: Fenster, Tray mit Hintergrundintegration/Overlay oder nur Integration ohne Oberfläche (`--tray` / `--hidden`).
+- **Quell-Badges**: visuelle Steam-/Epic-/Windows-Badges auf Sammlungskarten anhand der bereitgestellten Metadaten.
+- **Stabilität und Leistung**: sicherere JSON-Schreibvorgänge und Wiederherstellung, weniger Hintergrundabfragen, frühe NativeGameLink-Injektion, verzögerte schwere UI-Arbeit, optimierter Erfolgs-Cache und weniger Backups.
+- **Dante-Branding und UX**: neues Logo und Identität, Oberfläche auf Deutsch/Englisch/Portugiesisch/Spanisch/Französisch, Popover-Fixes, bearbeitbare Spielzeit und reaktionsschnellere Einstellungen.
 
 ---
 
-## ❓ Häufige Fragen
+## 📦 Installation
 
-**Verändert es meine Spiele oder Konten?**
-Nein. Es erstellt nur Steam-Verknüpfungen und liest Fortschrittsdateien. In deinen Konten (Epic, GOG, Xbox, RetroAchievements) liest es nur die Erfolge. Anmeldungen werden von Windows selbst verschlüsselt und nur dein Benutzer auf diesem PC kann sie lesen.
+1. Lade die neueste Version von der **[Releases-Seite](https://github.com/eisora08/dante-launcher/releases/latest)** herunter.
+2. Entpacke das gesamte Archiv in einen Ordner wie `C:\Games\Dante Launcher`.
+3. Lass `Dante Launcher.exe` zusammen mit allen enthaltenen Dateien im Ordner.
+4. Starte `Dante Launcher.exe`. Die App ist portabel; deine Daten werden separat gespeichert.
 
-**Bekomme ich Steam-Lizenzen, Sammelkarten oder echte Steam-Erfolge?**
-Nein. Alles wird lokal in deinem Steam angezeigt. Besitz, Inventar und dein öffentliches Steam-Profil ändern sich nicht.
+**Voraussetzungen:** Windows 10 oder 11 (64 Bit) und installiertes Steam. Für Artwork oder Metadaten sind keine API-Schlüssel nötig.
+Node.js 22+ wird nur benötigt, wenn du den Quellcode lokal ausführen oder bauen möchtest.
 
-**Warum muss Steam einmal neu starten?**
-Spielseite und Benachrichtigungen gelangen über den lokalen Debug-Port in Steam. Beim ersten Mal wird Steam mit dieser Option neu geöffnet; danach geht es automatisch.
+### Daten und Updates
 
-**Wo liegen meine Daten?**
-In `%LOCALAPPDATA%\Taiga Launcher`. Du kannst den Programmordner verschieben oder ersetzen, ohne etwas zu verlieren.
-
-**Die Spielseite ist in Steam nicht aufgetaucht.**
-Nutze **Einstellungen › Integration testen**. Es prüft jeden Teil und sagt dir, was zu tun ist.
-
-**Ich habe einen Fehler gefunden.**
-Nutze **Problem melden** im Seitenmenü oder eröffne ein [Issue](https://github.com/GabrielTaiga/Taiga-Launcher/issues).
+- Benutzerdaten: `%LOCALAPPDATA%\Dante Launcher`
+- Logs: `%LOCALAPPDATA%\Dante Launcher\logs`
+- Updates: nutze den integrierten Updater. Releases werden auf GitHub unter `eisora08/dante-launcher` veröffentlicht.
+- Du kannst den Programmordner verschieben oder ersetzen, ohne Daten zu verlieren.
 
 ---
 
-## 🗺️ Nächste Updates, wenn das Projekt unterstützt wird
+## 🧩 Optionale LumaForge-Plugins
 
-- 👥 **Deine Steam-Freunde in Taiga Launcher:** sieh in Steam, was deine Freunde außerhalb spielen, und vergleiche Erfolge.
-- 🎖️ **Deine Konsolen-Trophäen in Steam:** PlayStation-Trophäen und Xbox-Erfolge in deiner Steam-Bibliothek.
-- ✏️ **Die Steam-Spielseite nach deinem Geschmack:** Erfolge ändern, Überschriften, Abschnitte und Bilder hinzufügen, jedes Detail bearbeiten.
-- 💬 **Dein Spiel auf Discord, wie ein Steam-Spiel:** das Spiel, das du startest, erscheint in deinem Discord-Profil.
-- 🧩 **Erfolgs-Editor:** eigene Erfolge für deine Spiele erstellen, auch für Spiele ohne Erfolge.
+Dante Launcher funktioniert ohne externe Plugins, aber für die **beste Erfahrung** empfehlen wir:
 
----
+- **LumaForge CDP Proxy**
+- **steam-store-helper**
 
-## ☕ Projekt unterstützen
+Diese Plugins ermöglichen tiefere Steam-Integration und Bibliotheksfunktionen. Sie sind optional: Du kannst nur die gewünschten installieren und jederzeit **einzelne Funktionen im Plugin-Konfigurationspanel deaktivieren**.
 
-Taiga Launcher ist kostenlos. Wenn es deine Bibliothek besser gemacht hat, kannst du helfen, dass es weiter wächst:
-
-<a href="https://ko-fi.com/gabrieltaiga"><img src="https://img.shields.io/badge/Auf%20Ko--fi%20unterst%C3%BCtzen-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Auf Ko-fi unterstützen"></a> <a href="https://github.com/sponsors/GabrielTaiga"><img src="https://img.shields.io/badge/Auf%20GitHub%20unterst%C3%BCtzen-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Auf GitHub unterstützen"></a>
-
-Ein Stern ⭐ für das Repository hilft auch sehr.
+> LumaForge-Plugins sind unabhängige Projekte mit eigenen Autoren und Lizenzen. Dante Launcher beansprucht keine Eigentümerschaft daran.
 
 ---
 
-## 💖 Danksagungen
+## 🎨 Hinweis zu Themes
 
-Erstellt von **Taiga ([GabrielTaiga](https://github.com/GabrielTaiga))**.
-
-- **NativeGameLink for Steam** von David Miranda (Davidjarod11, MIT): die Grundlage der Spielseite in Steam.
-- **Legendary** (legendary-gl, GPL-3.0): installiert Epic-Spiele. Wird nur geladen, wenn du eines installierst, als separates Programm.
-- **Electron** und **Chromium**: die Basis des Programms.
-- **QR Code Generator** von Kazuhiko Arase (MIT) sowie die Schriften **Manrope** und **Sora** (SIL OFL).
-- Daten von **SteamGridDB, IGDB, RetroAchievements, libretro, Wikipedia / Wikidata, PCGamingWiki, Exophase** und dem **Steam-Shop**.
-- **Danke** an die Projekte, die Teile von Taiga Launcher inspiriert haben: [Millennium](https://github.com/SteamClientHomebrew/Millennium), [SFP](https://github.com/PhantomGamers/SFP), [BoilR](https://github.com/PhilipK/BoilR), [Playhub Metadata](https://github.com/LoZazaMastro/Playhub-Metadata), [Steam Achievement Notifier](https://github.com/SteamAchievementNotifier/SteamAchievementNotifier) sowie an die von NativeGameLink genannten: [game-data-linker](https://github.com/retrotoolsdev-wq/game-data-linker), [SteamAchievementManager](https://github.com/gibbed/SteamAchievementManager), [Achievement-Watcher](https://github.com/xan105/Achievement-Watcher) und [steam-non-steam-playtimes](https://github.com/k0d13/steam-non-steam-playtimes).
-
-Die vollständige Liste steht in [NOTICE](NOTICE) und [THIRD-PARTY-NOTICES](resources/app/THIRD-PARTY-NOTICES.md).
+- Steam-Themes gehören ihren jeweiligen Autoren. Dante Launcher beansprucht keine Eigentümerschaft daran.
+- Der **Glass-Dawn**-Eintrag im Katalog ist ein unabhängiger Fork von **Glass Dusk von Yareli**, gepflegt von `eisora08`.
+- Der Theme-Katalog bietet Vorschauen und Links zu den ursprünglichen Quell-Repositories.
+- Theme-Kompatibilität und -Installation sind optional; du kannst Themes jederzeit deaktivieren oder deinstallieren.
 
 ---
 
-## 📄 Lizenz
+## 🧠 Hinweis zu Recomp
 
-**Apache License 2.0**: Jeder darf Taiga Launcher nutzen, untersuchen, verändern und weitergeben. **Die Nennung des Autors ist Pflicht**: Wer das Programm oder eine darauf basierende Version weitergibt, muss die Datei [NOTICE](NOTICE) behalten und den ursprünglichen Autor sichtbar nennen, zum Beispiel *„Basiert auf Taiga Launcher, erstellt von Taiga (GabrielTaiga)“*. Veränderte Versionen müssen das angeben und dürfen sich nicht als offizielle Version ausgeben.
+Recomp-Versionen und -Patches sind Integrationsprojekte für Spiele, die du bereits besitzt. **Dante Launcher enthält keine Original-Spielkopien, ROMs, ISOs, Lizenzen oder urheberrechtlich geschützten Inhalte.** Um ein Recomp-Spiel zu spielen, musst du eine legale Originalkopie besitzen und selbst bereitstellen. Dante hilft nur bei Metadaten, Installationsablauf und Steam-Integration.
 
-Taiga Launcher ist nicht mit Valve, Sony, Microsoft, Epic Games, GOG, Nintendo, RetroAchievements oder Exophase verbunden. Alle Marken gehören ihren Inhabern.
+---
+
+## ⚖️ Bildungszweck und rechtlicher Hinweis
+
+Dante Launcher ist ein **Bildungs- und persönliches Integrationsprojekt**. Es dient zur Verwaltung legal erworbener Spiele, Emulatoren, Ports und Metadaten in einer persönlichen Steam-Bibliothek.
+
+- **Wir unterstützen, fördern oder tolerieren keine Piraterie.**
+- Wir verbreiten keine Spiele, ROMs, ISOs, Produktschlüssel, Kontodaten oder geschützten Inhalte.
+- Du bist dafür verantwortlich, das gesetzliche Recht zur Nutzung aller hinzugefügten Spiele, Emulatoren, BIOS-Dateien, Firmware oder Inhalte zu besitzen.
+- Emulatoren, Metadatendienste, Stores und Themes gehören ihren jeweiligen Eigentümern und unterliegen deren Bedingungen und Lizenzen.
+- Dante Launcher und Taiga Launcher sind weder mit Valve, Sony, Microsoft, Epic Games, GOG, Nintendo, SteamGridDB, Twitch/IGDB, RetroAchievements, Exophase noch einem anderen hier genannten Dienst verbunden.
+
+---
+
+## 🧾 Credits und Lizenz
+
+- **Dante Launcher** — Fork gepflegt von **eisora08** und Mitwirkenden. Copyright 2026.
+- **Taiga Launcher** — Originalprojekt von **Taiga (GabrielTaiga)** unter Apache 2.0. Dieser Fork bewahrt `NOTICE`, `LICENSE`, Credits und ursprüngliche Drittanbieter-Hinweise.
+- **NativeGameLink for Steam 4.0.3** — David Miranda (Davidjarod11), MIT-Lizenz.
+- **Achievements** — JokerVerse ([PSerban93/Achievements](https://github.com/PSerban93/Achievements)), MIT-Lizenz. Overlay-Kartenpresets und Benachrichtigungstöne sind an dieses Projekt angelehnt.
+- **Glass Dusk** — Yareli. **Glass Dawn** — Fork von eisora08.
+- **Electron** — MIT; **Chromium** — verschiedene Lizenzen; Schriften und weitere Komponenten sind in `NOTICE` und `resources/app/THIRD-PARTY-NOTICES.md` aufgeführt.
+
+**Lizenz:** Apache License 2.0 — siehe [`LICENSE`](LICENSE) und [`NOTICE`](NOTICE). Veränderte Versionen müssen die Namensnennung bewahren und angeben, dass sie verändert wurden.
+
+<p align="center">
+  <b>Dante Launcher</b> · auf der Basis des Taiga Launchers gebaut · für eine sauberere Steam-Bibliothek.
+</p>
