@@ -26,7 +26,9 @@ export function targetKind(info) {
  if (['page', 'webview', 'iframe'].includes(info.type) && /^https:\/\/steamcommunity\.com\/(id|profiles)\/[^/?#]+/i.test(url)) return 'community';
  if (info.type !== 'page') return null;
  if (title === 'Steam Big Picture Mode' || /^MainMenu_|^QuickAccess_/.test(title)) return title === 'Steam Big Picture Mode' ? 'bigpicture' : null;
- if (title === 'Steam' && /^https:\/\/steamloopback\.host\//.test(url)) return 'library';
+ // O alvo da biblioteca pode chegar como about:blank antes de a navega??o
+ // interna terminar; o t?tulo "Steam" identifica a janela principal.
+ if (title === 'Steam') return 'library';
  return null;
 }
 
