@@ -501,9 +501,15 @@ function addGameDialog(){if(!UI.discovering)IM=null;const sf=state.settings.shor
  const mini=(act,ic,label,hint)=>`<button class="add-mini" data-act="${act}" title="${esc(hint)}"><span>${ic}</span><b>${label}</b><small>${hint}</small></button>`;
  modal(`<div class="sheet add3s" role="dialog" aria-modal="true" aria-label="${T('add.title')}"><button class="icon-btn close" data-act="close" aria-label="${T("ui.7b2006fd7af8")}">${I.x}</button><h2 class="add3s-h">${T('add.title')}</h2>
  <button class="add-auto" data-act="import-discover"><span class="add-auto-ic">${I.search}</span><span><b>${T('add.autoTitle')}</b><small>${T('add.autoHint')}</small></span>${I.right}</button>
- <p class="add-or">${T('add.or')}</p><div class="add-minis">${mini('import-folder',I.folder,T('add.folderShort'),T('add.romFolderHint'))}${mini('installed',I.lib,T('inst.short'),T('inst.shortHint'))}${mini('import-files',I.file,T('add.filesShort'),T('add.filesHint'))}</div>
+ <p class="add-or">${T('add.or')}</p><div class="add-minis">${mini('import-folder',I.folder,T('add.folderShort'),T('add.romFolderHint'))}${mini('installed',I.lib,T('inst.short'),T('inst.shortHint'))}${mini('import-files',I.file,T('add.filesShort'),T('add.filesHint'))}${mini('shortcut-enrich',I.lib,T('enrich.short'),T('enrich.hint'))}</div>
  <p class="add2-drop">${I.upload}<span>${T('add.dropTip')}</span></p><p class="add-sc"><button class="link-btn" data-act="shortcut-guide">${T('add.shortcuts')}${sf?' · '+T('add.shortcutsOnCount',{count:pc}):''}</button></p></div>`,'import');}
 // Jogos instalados no PC: lista com caixinhas (os com prova forte já vêm marcados). Nada entra sozinho.
+// Atalhos já existentes na Steam: vincula sem reescrever o atalho e completa ficha/artes.
+async function enrichDialog(){const r=await api('steam-shortcuts-scan',{});const items=(r.items||[]).filter(x=>!x.linked&&!x.managed);UI.enr={items,sel:new Set(items.filter(x=>x.candidate).map(x=>x.appId))};renderEnrich();}
+function renderEnrich(){const st=UI.enr;if(!st)return;const items=st.items;const row=x=>`<label class="inst-row"><input type="checkbox" data-enr="${x.appId}" ${st.sel.has(x.appId)?'checked':''}><span class="inst-t"><b>${esc(x.title||String(x.appId))}</b><small title="${esc(x.exe)}">${esc(x.exe)}</small></span><span class="inst-tags"><em>${x.candidate?T('enrich.match',{title:x.candidate.title}):T('enrich.new')}</em></span></label>`;
+ modal(`<div class="sheet dlg inst" role="dialog" aria-modal="true" aria-labelledby="enr-t"><button class="icon-btn close" data-act="close" aria-label="${T("ui.7b2006fd7af8")}">${I.x}</button><h2 id="enr-t">${T('enrich.title')}</h2><p class="sa-lead">${items.length?T('enrich.lead'):T('enrich.none')}</p>
+ ${items.length?`<div class="inst-selbar"><label class="check-row"><input type="checkbox" data-enr-all ${items.every(x=>st.sel.has(x.appId))?'checked':''}><span>${T('enrich.all')}</span></label><span>${T('enrich.selected',{count:st.sel.size})}</span></div><div class="inst-list">${items.map(row).join('')}</div>`:''}
+ <div class="dlg-foot">${items.length?`<button class="btn btn-ghost" data-act="close">${T('account.later')}</button><button class="btn btn-primary" data-act="enrich-apply" ${st.sel.size?'':'disabled'}>${T('enrich.apply',{count:st.sel.size})}</button>`:`<button class="btn btn-primary" data-act="close">OK</button>`}</div></div>`,'enrich');}
 const EVID={unity:'Unity',unreal:'Unreal',godot:'Godot',gamemaker:'GameMaker',renpy:"Ren'Py",rpgmaker:'RPG Maker',steamworks:'Steam',eos:'Epic Online',bink:'Bink',fmod:'FMOD'};
 // Port para PC encontrado: entrou no lugar da versão do emulador do mesmo jogo.
 function portToast(r){if(r?.adopted?.length){toast(T('port.adopted',{names:r.adopted.map(a=>a.title).join(', ')}));reload().catch(()=>{});}}
@@ -823,6 +829,8 @@ case 'collection-hide':hideCollection([id]);break;
 case 'collection-delete':{const g=G(id);if(!g)break;modal(`<div class="sheet dlg" role="dialog" aria-modal="true" aria-label="${T('ui.deleteForever')}"><button class="icon-btn close" data-act="close" aria-label="${T("ui.7b2006fd7af8")}">${I.x}</button><h2>${T('remove.foreverTitle',{title:esc(g.title)})}</h2><p>${T('remove.foreverBody')}</p><div class="dlg-foot"><button class="btn btn-ghost" data-act="close">${T("ui.c111e0ab9ddb")}</button><button class="btn btn-danger" id="delete-forever-confirm">${I.trash}${T('ui.deleteForever')}</button></div></div>`,'delete-forever');$('#delete-forever-confirm').onclick=()=>task(async()=>{const r=await api('collection-delete',{id});closeModal(true);await reload();toast(r.message);},T('ui.deleteForever'));break;}
 case 'collection-restore':task(async()=>{const r=await api('collection-restore',{id});closeModal(true);await reload();toast(r.message);},T("ui.52d4b52bfd45"));break;
 case 'add-game':case 'add-files-mode':addGameDialog();break;
+case 'shortcut-enrich':closeModal(true);task(()=>enrichDialog(),T('enrich.scanning'));break;
+case 'enrich-apply':{const ids=[...(UI.enr?.sel||[])];if(!ids.length)break;closeModal(true);task(async()=>{let done=0,failed=0,first='';for(const appId of ids){try{await api('steam-shortcut-enrich',{appId});done++;}catch(e){failed++;first=first||e.message;}}await reload();toast(failed?T('enrich.partial',{done,failed,error:first}):T('enrich.done',{count:done}),!!failed);},T('enrich.applying'));break;}
 
 case 'import-files':task(()=>importGames('game'),T("ui.bdb62f55a61f"));break;
 case 'import-folder':task(()=>importGames('folder'),T("ui.9475b15638b6"));break;
@@ -965,6 +973,7 @@ document.addEventListener('pointerdown',e=>{if(UI.emuMenu&&!e.target.closest('.e
 document.addEventListener('pointerdown',e=>{const menu=$('#profile-menu');if(menu&&!menu.hidden&&!e.target.closest('.profile-control')){menu.hidden=true;$('[data-act=profile-menu]')?.setAttribute('aria-expanded','false');}});
 
 document.addEventListener('change',e=>{if(e.target.matches('[data-inst]')){const p=e.target.dataset.inst;e.target.checked?UI.inst.sel.add(p):UI.inst.sel.delete(p);renderInstalled();return;}if(e.target.matches('[data-inst-all]')){UI.inst.sel=e.target.checked?new Set(UI.inst.items.map(x=>x.path)):new Set();renderInstalled();}});
+document.addEventListener('change',e=>{if(e.target.matches('[data-enr]')){const id=Number(e.target.dataset.enr);e.target.checked?UI.enr.sel.add(id):UI.enr.sel.delete(id);renderEnrich();return;}if(e.target.matches('[data-enr-all]')){UI.enr.sel=e.target.checked?new Set(UI.enr.items.map(x=>x.appId)):new Set();renderEnrich();}});
 document.addEventListener('change',e=>{if(e.target.matches('[data-sort]')){UI.sort=e.target.value;render();}});
 // Galeria de temas: aplica e salva na hora; o botão Salvar fica para o resto.
 document.addEventListener('click',e=>{
