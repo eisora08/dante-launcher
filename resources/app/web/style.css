@@ -1078,6 +1078,8 @@ body{background:var(--bg)}
 .ltabs button.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:var(--text)}
 .ltabs button.on em{background:var(--text);color:var(--bg)}
 .ltabs .ltab-x{margin-left:auto;font-size:.84rem;font-weight:600}
+.ltabs .ltab-x+.ltab-x{margin-left:0}
+.ltab-x svg{width:15px;height:15px}
 .ltab-x i{width:7px;height:7px;border-radius:50%;background:var(--hot)}
 .lh2-extra{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 

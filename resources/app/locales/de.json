@@ -1639,5 +1639,10 @@
   "enrich.done": "{count} Verkn?pfung(en) verkn?pft. Deine Verkn?pfungen wurden nicht ver?ndert.",
   "enrich.partial": "{done} verkn?pft, {failed} fehlgeschlagen: {error}",
   "enrich.applying": "Verkn?pfungen werden bereichert?",
-  "enrich.scanning": "Steam-Verkn?pfungen werden gelesen?"
+  "enrich.scanning": "Steam-Verkn?pfungen werden gelesen?",
+  "enrich.refresh": "Refresh",
+  "enrich.refreshHint": "Steam erneut nach au?erhalb von Dante hinzugef?gten Verkn?pfungen durchsuchen",
+  "enrich.refreshing": "Steam-Verkn?pfungen werden gepr?ft?",
+  "enrich.refreshDone": "{count} Verkn?pfung(en) automatisch verkn?pft.",
+  "enrich.refreshNone": "Keine neuen Steam-Verkn?pfungen gefunden."
 }

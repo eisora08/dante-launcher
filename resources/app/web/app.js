@@ -21,7 +21,8 @@ const I = {
   trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>',
   file:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z"/><path d="M14 3v6h6"/></svg>',
   download:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>',
-  info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>'
+  info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+  refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4"/></svg>'
 };
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -288,7 +289,7 @@ function libHead(games){
  const auxChip=aux||UI.onlyAux?`<button class="fchip aux ${UI.onlyAux?'on':''}" data-act="aux-toggle" aria-pressed="${!!UI.onlyAux}" title="${T("ui.0e61a26dfbf2")}">${I.warn}${T("ui.3344fca6cc76")}<em>${aux}</em></button>`:'';
  const note=UI.onlyAux?`<div class="aux-note">${I.info}<p><b>${T("ui.509d945daea4")}</b>${T("ui.f67fd805010c")}</p><button class="btn btn-ghost btn-sm" data-act="aux-select-all">${T("ui.a54c2fdb6516")}</button></div>`:'';
  const add=games.filter(g=>!g.inSteam||g.syncNeeded).length,tab=UI.libTab||'all',pend=state.games.filter(g=>g.steamLinkPending).length;
- const tabs=`<nav class="ltabs" role="tablist" aria-label="${T('lib.title')}">${[['all',T('lib.tabAll'),games.length],['add',T('lib.tabAdd'),add],['in',T('lib.tabIn'),games.length-add]].map(([k,l,n])=>`<button role="tab" aria-selected="${tab===k}" class="${tab===k?'on':''}" data-act="lib-tab" data-t="${k}">${l}<em>${n}</em></button>`).join('')}${pend?`<button class="ltab-x" data-act="steam-confirm" title="${T('steamConfirm.banner',{count:pend})}"><i></i>${T('lib.confirm',{count:pend})}</button>`:''}</nav>`;
+ const tabs=`<nav class="ltabs" role="tablist" aria-label="${T('lib.title')}">${[['all',T('lib.tabAll'),games.length],['add',T('lib.tabAdd'),add],['in',T('lib.tabIn'),games.length-add]].map(([k,l,n])=>`<button role="tab" aria-selected="${tab===k}" class="${tab===k?'on':''}" data-act="lib-tab" data-t="${k}">${l}<em>${n}</em></button>`).join('')}${pend?`<button class="ltab-x" data-act="steam-confirm" title="${T('steamConfirm.banner',{count:pend})}"><i></i>${T('lib.confirm',{count:pend})}</button>`:''}<button class="ltab-x ltab-sync" data-act="steam-shortcuts-refresh" title="${T('enrich.refreshHint')}">${I.refresh}${T('enrich.refresh')}</button></nav>`;
  const extra=[UI.pcPending?.length?`<button class="pill" data-act="pc-review">${T('discover.pcPending',{count:UI.pcPending.length})}</button>`:'',UI.pendingImport?`<button class="pill" data-act="review-pending">${T('discover.pending',{count:UI.pendingImport.IM.items.length})}</button>`:'',UI.discovering?`<span class="pill busy">${T('discover.searching')}…</span>`:'',UI.newCandidates?`<button class="pill" data-act="rescan">${T("ui.dded1e28c28a")} ${UI.newCandidates} ${T("ui.320bd3d92aca")}</button>`:''].join('');
  const SEL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>';
  // 2.2.6: ordenar com menu do próprio programa (o select nativo abria no estilo do Windows).
@@ -501,7 +502,7 @@ function addGameDialog(){if(!UI.discovering)IM=null;const sf=state.settings.shor
  const mini=(act,ic,label,hint)=>`<button class="add-mini" data-act="${act}" title="${esc(hint)}"><span>${ic}</span><b>${label}</b><small>${hint}</small></button>`;
  modal(`<div class="sheet add3s" role="dialog" aria-modal="true" aria-label="${T('add.title')}"><button class="icon-btn close" data-act="close" aria-label="${T("ui.7b2006fd7af8")}">${I.x}</button><h2 class="add3s-h">${T('add.title')}</h2>
  <button class="add-auto" data-act="import-discover"><span class="add-auto-ic">${I.search}</span><span><b>${T('add.autoTitle')}</b><small>${T('add.autoHint')}</small></span>${I.right}</button>
- <p class="add-or">${T('add.or')}</p><div class="add-minis">${mini('import-folder',I.folder,T('add.folderShort'),T('add.romFolderHint'))}${mini('installed',I.lib,T('inst.short'),T('inst.shortHint'))}${mini('import-files',I.file,T('add.filesShort'),T('add.filesHint'))}${mini('shortcut-enrich',I.lib,T('enrich.short'),T('enrich.hint'))}</div>
+ <p class="add-or">${T('add.or')}</p><div class="add-minis">${mini('import-folder',I.folder,T('add.folderShort'),T('add.romFolderHint'))}${mini('installed',I.lib,T('inst.short'),T('inst.shortHint'))}${mini('import-files',I.file,T('add.filesShort'),T('add.filesHint'))}</div>
  <p class="add2-drop">${I.upload}<span>${T('add.dropTip')}</span></p><p class="add-sc"><button class="link-btn" data-act="shortcut-guide">${T('add.shortcuts')}${sf?' · '+T('add.shortcutsOnCount',{count:pc}):''}</button></p></div>`,'import');}
 // Jogos instalados no PC: lista com caixinhas (os com prova forte já vêm marcados). Nada entra sozinho.
 // Atalhos já existentes na Steam: vincula sem reescrever o atalho e completa ficha/artes.
@@ -844,6 +845,7 @@ case 'shortcut-folder-pick':task(async()=>{const r=await api('pick',{kind:'folde
 case 'shortcut-folder-sync':task(async()=>{const x=await api('shortcut-folder',{action:'sync'});await reload();if(UI.modalKey==='shortcut-guide')closeModal(true);render();toast(x.added||x.removed?T('shortcuts.synced',{added:x.added,removed:x.removed}):T('shortcuts.nothing'));shortcutErrors(x);},T('add.shortcuts'));break;
 case 'shortcut-folder-off':task(async()=>{await api('shortcut-folder',{action:'disable'});await reload();},T('add.shortcuts'));break;
 case 'steam-confirm':steamConfirmDialog(state.games.filter(g=>g.steamLinkPending).map(g=>g.id)).catch(e=>toast(e.message,true));break;
+case 'steam-shortcuts-refresh':task(async()=>{const r=await api('steam-shortcuts-refresh',{});await reload();toast(r.added?T('enrich.refreshDone',{count:r.added}):T('enrich.refreshNone'));},T('enrich.refreshing'));break;
 case 'epic-login':task(async()=>{const r=await api('epic-login',{});if(r.cancelled)return;await reload();toast(r.message);},T('storeAch.login'));break;
 case 'account-prompt':UI.view='accounts';render();break;
 case 'account-banner-off':accDismiss(Object.keys(accountNeeds()).map(k=>'banner:'+k));render();break;

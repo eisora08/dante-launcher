@@ -1141,11 +1141,11 @@ const nglBackend=createNglBackend({dataVersion:()=>{try{return dataVersion;}catc
   }
   // Novos atajos criados na Steam s?o detectados e vinculados sozinhos (sem tocar no atalho).
   let autoEnrichSeen=0,autoEnrichBusy=false;
-  async function autoEnrichNewShortcuts(){
+  async function autoEnrichNewShortcuts(force=false){
    if(autoEnrichBusy||closed||!config.steamDir||!config.account)return 0;
    const f=path.join(config.steamDir,'userdata',config.account,'config','shortcuts.vdf');let st;
    try{st=fs.statSync(f);}catch{return 0;}
-   if(st.mtimeMs===autoEnrichSeen)return 0;
+   if(!force&&st.mtimeMs===autoEnrichSeen)return 0;
    autoEnrichBusy=true;
    try{
     autoEnrichSeen=st.mtimeMs;readSteamSnapshot();
@@ -1927,7 +1927,12 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
     if(route==='/api/pick'){let paths=await picker(body.kind);if(/^steam/.test(body.kind))paths=await Promise.all(paths.map(p=>win.steamLocation(p)));if(body.kind==='art')paths.forEach(p=>pickedArts.add(p));return send({paths});}
     if(route==='/api/art-upload'){if(!pickedArts.has(body.path))throw Error('Selecione a imagem pelo botão do programa.');const stat=fs.statSync(body.path);if(!stat.isFile()||stat.size>16*1024*1024)throw Error('Use uma imagem de até 16 MB.');const bytes=fs.readFileSync(body.path),ext=imageType(bytes),name=digest(bytes)+'.'+ext;if(ext==='png'&&(bytes.length<24||!bytes.readUInt32BE(16)||!bytes.readUInt32BE(20)))throw Error('PNG inválido.');if(imageValidate)await imageValidate(bytes);atomic(path.join(dataDir,'art',name),bytes);uploadedArts.add(name);return send({name});}
     if(route==='/api/art-save'){const g=getGame(body.id),next={...g.art},pinned={...g.artPinned};if(!body.selections||typeof body.selections!=='object')throw Error('Seleção inválida.');for(const [kind,selection] of Object.entries(body.selections)){if(!['cover','hero','logo','icon','wide'].includes(kind))throw Error('Tipo de arte inválido.');if(typeof selection!=='string')throw Error('Seleção inválida.');if(selection===g.art?.[kind])continue;const choice=artChoices.get(selection);let name;if(choice&&choice.gameId===g.id&&choice.kind===kind)name=await providers.image(choice.url);else if(uploadedArts.has(selection))name=selection;else throw Error('Escolha uma imagem da galeria ou do computador.');if(kind!=='icon'&&name.endsWith('.ico'))throw Error('ICO pode ser usado somente no ícone.');next[kind]=name;pinned[kind]=true;}g.art=next;g.artPinned=pinned;persist();return send({message:'Artes escolhidas salvas. Atualize na Steam para aplicar.'});}
-    if(route==='/api/steam-shortcuts-scan'){
+    if(route==='/api/steam-shortcuts-refresh'){
+    if(!config.steamDir||!config.account)throw Error('Escolha a pasta da Steam e um perfil primeiro.');
+    const added=await autoEnrichNewShortcuts(true);
+    return send({added});
+   }
+   if(route==='/api/steam-shortcuts-scan'){
      if(!config.steamDir||!config.account)throw Error('Escolha a pasta da Steam e um perfil primeiro.');
      if(!fs.existsSync(path.join(config.steamDir,'userdata',config.account,'config','shortcuts.vdf')))throw Error('A conta selecionada ainda não tem atalhos da Steam.');
      readSteamSnapshot();
@@ -2317,7 +2322,7 @@ if(startInjector){setTimeout(()=>coverSweep().catch(()=>{}),15000).unref?.();con
  let refreshing=false;async function refreshSteamLive(){if(refreshing||closed||config.preferences?.autoSync===false||!config.steamDir)return;refreshing=true;try{try{relinkShortcuts();}catch{}if(!(injector?.status?.().connected||await win.running().catch(()=>false))||!(await liveReady()))return;const ids=db.games.filter(g=>!g.demo&&!g.hidden&&g.bindings?.[config.account]&&g.steamShortcutLocked?.[config.account]!==Number(g.bindings[config.account])&&g.applied?.[config.account]!==signature(g)&&launchReadyFor(g)&&!sessions.forGame(g.uuid,config.account)?.running).map(g=>g.id).slice(0,20);if(ids.length){await sync(ids,{restart:false});nglNote('Atualizado na Steam sem reiniciar: '+ids.length+' jogo(s).');}}catch(e){nglNote('Atualização automática na Steam: '+e.message);}finally{refreshing=false;}}
  if(startInjector){const ra=setTimeout(()=>{try{relinkShortcuts();}catch{}if((config.preferences.storeCollections||config.preferences.emuCollection)&&config.collectionsAppliedVersion!==VERSION)applyStoreCollections().then(r=>{if(r?.ok){config.collectionsAppliedVersion=VERSION;saveConfig();}}).catch(()=>{});reassignProfiles({startup:true}).catch(e=>nglNote('Emuladores: '+e.message));},45000);ra.unref?.();server.on('close',()=>clearTimeout(ra));}
  if(startInjector){const rt=setInterval(()=>refreshSteamLive(),120000);rt.unref?.();server.on('close',()=>clearInterval(rt));}
-  if(startInjector){const ae=setInterval(()=>{autoEnrichNewShortcuts().catch(()=>{});},20000);ae.unref?.();server.on('close',()=>clearInterval(ae));const aet=setTimeout(()=>autoEnrichNewShortcuts().catch(()=>{}),8000);aet.unref?.();server.on('close',()=>clearTimeout(aet));}
+  if(startInjector){const aet=setTimeout(()=>autoEnrichNewShortcuts().catch(()=>{}),8000);aet.unref?.();server.on('close',()=>clearTimeout(aet));}
  // 2.5.4: jogos de loja ainda sem a página da Steam tentam de novo, uma vez, com as regras novas (nome sem o sufixo
  // de edição, Wikidata pelo nome). Em segundo plano, um por vez.
  if(startInjector)setTimeout(async()=>{const todo=db.games.filter(g=>!g.demo&&!g.hidden&&g.store&&!steamAppIdFor(g)&&!g.steamLinkDisabled&&!g.storeLinkRetry254);for(const g of todo){if(closed)return;g.storeLinkRetry254=true;delete g.storeSteamCheckedAt;delete g.steamNameCheckedAt;delete g.steamResolve;try{await autoSteamLink(g);}catch{}}if(todo.length){persist();refreshSteamLive?.().catch?.(()=>{});}},90000).unref?.();

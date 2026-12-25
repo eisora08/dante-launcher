@@ -1639,5 +1639,10 @@
   "enrich.done": "{count} atalho(s) vinculados. Seus atalhos n?o foram alterados.",
   "enrich.partial": "{done} vinculados, {failed} falharam: {error}",
   "enrich.applying": "Enriquecendo atalhos?",
-  "enrich.scanning": "Lendo atalhos da Steam?"
+  "enrich.scanning": "Lendo atalhos da Steam?",
+  "enrich.refresh": "Refresh",
+  "enrich.refreshHint": "Procurar novamente na Steam atalhos adicionados fora do Dante",
+  "enrich.refreshing": "Verificando atalhos da Steam?",
+  "enrich.refreshDone": "{count} atalho(s) vinculados automaticamente.",
+  "enrich.refreshNone": "Nenhum atalho novo da Steam encontrado."
 }

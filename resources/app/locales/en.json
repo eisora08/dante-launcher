@@ -1639,5 +1639,10 @@
   "enrich.done": "{count} shortcut(s) linked. Your shortcuts were left untouched.",
   "enrich.partial": "{done} linked, {failed} failed: {error}",
   "enrich.applying": "Enriching shortcuts?",
-  "enrich.scanning": "Reading Steam shortcuts?"
+  "enrich.scanning": "Reading Steam shortcuts?",
+  "enrich.refresh": "Refresh",
+  "enrich.refreshHint": "Check Steam again for shortcuts added outside Dante",
+  "enrich.refreshing": "Checking Steam shortcuts?",
+  "enrich.refreshDone": "{count} shortcut(s) linked automatically.",
+  "enrich.refreshNone": "No new Steam shortcuts found."
 }

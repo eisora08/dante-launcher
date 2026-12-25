@@ -1639,5 +1639,10 @@
   "enrich.done": "{count} raccourci(s) associ?s. Vos raccourcis n?ont pas ?t? modifi?s.",
   "enrich.partial": "{done} associ?s, {failed} ?checs : {error}",
   "enrich.applying": "Enrichissement des raccourcis?",
-  "enrich.scanning": "Lecture des raccourcis Steam?"
+  "enrich.scanning": "Lecture des raccourcis Steam?",
+  "enrich.refresh": "Refresh",
+  "enrich.refreshHint": "Rechercher dans Steam les raccourcis ajout?s en dehors de Dante",
+  "enrich.refreshing": "V?rification des raccourcis Steam?",
+  "enrich.refreshDone": "{count} raccourci(s) associ?s automatiquement.",
+  "enrich.refreshNone": "Aucun nouveau raccourci Steam trouv?."
 }
