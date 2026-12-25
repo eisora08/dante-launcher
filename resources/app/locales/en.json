@@ -1644,5 +1644,12 @@
   "enrich.refreshHint": "Check Steam again for shortcuts added outside Dante",
   "enrich.refreshing": "Checking Steam shortcuts?",
   "enrich.refreshDone": "{count} shortcut(s) linked automatically.",
-  "enrich.refreshNone": "No new Steam shortcuts found."
+  "enrich.refreshNone": "No new Steam shortcuts found.",
+  "convert.title": "Convert to a Dante Launcher game",
+  "convert.lead": "This shortcut was created in Steam outside Dante. Continuing updates the same shortcut (same AppID and collections) to launch through Dante Launcher, enabling overlay, playtime and normal sync.",
+  "convert.note": "A backup of the original shortcut and its artwork is saved first. You can restore it from the game menu.",
+  "convert.confirm": "Convert and update",
+  "convert.working": "Converting shortcut?",
+  "convert.restore": "Restore original shortcut",
+  "convert.restoring": "Restoring shortcut?"
 }

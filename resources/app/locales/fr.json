@@ -1644,5 +1644,12 @@
   "enrich.refreshHint": "Rechercher dans Steam les raccourcis ajout?s en dehors de Dante",
   "enrich.refreshing": "V?rification des raccourcis Steam?",
   "enrich.refreshDone": "{count} raccourci(s) associ?s automatiquement.",
-  "enrich.refreshNone": "Aucun nouveau raccourci Steam trouv?."
+  "enrich.refreshNone": "Aucun nouveau raccourci Steam trouv?.",
+  "convert.title": "Convertir en jeu Dante Launcher",
+  "convert.lead": "Ce raccourci a ?t? cr?? dans Steam en dehors de Dante. Continuer met ? jour le m?me raccourci (m?me AppID et collections) pour se lancer via Dante Launcher, avec overlay, temps de jeu et synchronisation normaux.",
+  "convert.note": "Une sauvegarde du raccourci original et de ses illustrations est cr??e d?abord. Vous pourrez le restaurer depuis le menu du jeu.",
+  "convert.confirm": "Convertir et mettre ? jour",
+  "convert.working": "Conversion du raccourci?",
+  "convert.restore": "Restaurer le raccourci original",
+  "convert.restoring": "Restauration du raccourci?"
 }

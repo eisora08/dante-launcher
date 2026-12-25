@@ -1071,7 +1071,7 @@ const nglBackend=createNglBackend({dataVersion:()=>{try{return dataVersion;}catc
  const sessions=new SessionStore(dataDir);let discoveryResult=null,scanStatus={newCandidates:0,errors:[]};
  const steamLaunchFor=g=>{const direct=launchFor(g,config,demoExecutable);return launcherExecutable&&!g.demo?{exe:launcherExecutable,args:'--taiga-launch '+g.uuid}:direct;};
  const matchesLaunch=(entry,g)=>{const direct=launchFor(g,config,demoExecutable),proxy=steamLaunchFor(g);if(windowsPath(entry.exe)===windowsPath(proxy.exe)&&entry.options===proxy.args)return true;if(windowsPath(entry.exe)!==windowsPath(direct.exe))return false;if(g.profile==='pc')return true;return windowsPath(entry.options).includes(windowsPath(g.path));};
- const publicGame=g=>({id:g.id,uuid:g.uuid,steamAppId:Number(g.steamLink?.appId||g.achievementSettings?.steamAppId||g.metadataSteamAppId||0)||null,...gameStatus(g,config),playtime:sessions.forGame(g.uuid,config.account),legacyPlaytime:Number(g.legacyPlaytime)||0,steamLink:g.steamLink||null,steamLinkDisabled:!!g.steamLinkDisabled,steamLinkPending:!!g.steamLinkPending&&!g.steamLink&&!g.steamLinkDisabled,title:g.title,platformKey:platformOf(g)?.key||null,platformShort:platformOf(g)?.short||null,serial:g.serial||'',region:Array.isArray(g.region)?g.region:[],canonicalName:g.canonicalName||null,addedAt:g.addedAt||null,identification:g.identification||null,hidden:!!g.hidden,removedAt:g.removedAt||null,demo:!!g.demo,external:!!g.external,sizeBasis:g.sizeBasis||null,sizeApproximate:!!g.sizeApproximate,sizeSynthetic:!!g.sizeSynthetic,platformInferred:!!g.platformInferred,profile:g.profile||'psp',emulatorName:g.demo?null:emulatorDisplayName(g.profile||'psp',g.launch?.exe||config.launchers?.[g.profile||'psp']?.exe||(g.profile==='psp'||!g.profile?config.emulator:'')),media:g.media||[],platformName:g.platformName||'PlayStation Portable',presentationRevision:g.presentationRevision||0,discId:g.discId,bytes:Number.isFinite(g.installedBytes)?g.installedBytes:g.bytes,fileBytes:g.bytes,sizeKind:Number.isFinite(g.installedBytes)?'folder':(['pc','ps3'].includes(g.profile)?'executable':'file'),gameRoot:g.gameRoot||null,metadata:metadataView(g),art:g.art||{},raId:g.raId||null,cachedAchievements:achievementManager.cached(g)||((!g.achievementSettings?.provider||['auto','retroachievements'].includes(g.achievementSettings.provider))&&g.profile!=='ps3'?providers.cachedAchievements(g):null),achievementProvider:g.achievementSettings?.provider||'auto',language:config.language||sysLang,appId:g.bindings?.[config.account]||null,consolePort:['pc','custom'].includes(g.profile)&&!g.demo?(portOf(g)?.platform||null):null,aliases:g.aliases||[],available:!!g.demo||isFile(g.path),sgdbId:g.sgdbId||null,igdbId:g.igdbId||null,syncNeeded:!!g.bindings?.[config.account]&&(g.applied?.[config.account]!==signature(g)||!inSteamNow(g)),steamFound:inSteamNow(g)});
+ const publicGame=g=>({id:g.id,uuid:g.uuid,externalShortcut:!!g.steamShortcutLocked?.[config.account]&&g.steamShortcutLocked?.[config.account]===Number(g.bindings?.[config.account]),externalShortcutRestorable:!!g.externalShortcutOrigin?.[config.account]&&g.steamShortcutLocked?.[config.account]!==Number(g.bindings?.[config.account]),steamAppId:Number(g.steamLink?.appId||g.achievementSettings?.steamAppId||g.metadataSteamAppId||0)||null,...gameStatus(g,config),playtime:sessions.forGame(g.uuid,config.account),legacyPlaytime:Number(g.legacyPlaytime)||0,steamLink:g.steamLink||null,steamLinkDisabled:!!g.steamLinkDisabled,steamLinkPending:!!g.steamLinkPending&&!g.steamLink&&!g.steamLinkDisabled,title:g.title,platformKey:platformOf(g)?.key||null,platformShort:platformOf(g)?.short||null,serial:g.serial||'',region:Array.isArray(g.region)?g.region:[],canonicalName:g.canonicalName||null,addedAt:g.addedAt||null,identification:g.identification||null,hidden:!!g.hidden,removedAt:g.removedAt||null,demo:!!g.demo,external:!!g.external,sizeBasis:g.sizeBasis||null,sizeApproximate:!!g.sizeApproximate,sizeSynthetic:!!g.sizeSynthetic,platformInferred:!!g.platformInferred,profile:g.profile||'psp',emulatorName:g.demo?null:emulatorDisplayName(g.profile||'psp',g.launch?.exe||config.launchers?.[g.profile||'psp']?.exe||(g.profile==='psp'||!g.profile?config.emulator:'')),media:g.media||[],platformName:g.platformName||'PlayStation Portable',presentationRevision:g.presentationRevision||0,discId:g.discId,bytes:Number.isFinite(g.installedBytes)?g.installedBytes:g.bytes,fileBytes:g.bytes,sizeKind:Number.isFinite(g.installedBytes)?'folder':(['pc','ps3'].includes(g.profile)?'executable':'file'),gameRoot:g.gameRoot||null,metadata:metadataView(g),art:g.art||{},raId:g.raId||null,cachedAchievements:achievementManager.cached(g)||((!g.achievementSettings?.provider||['auto','retroachievements'].includes(g.achievementSettings.provider))&&g.profile!=='ps3'?providers.cachedAchievements(g):null),achievementProvider:g.achievementSettings?.provider||'auto',language:config.language||sysLang,appId:g.bindings?.[config.account]||null,consolePort:['pc','custom'].includes(g.profile)&&!g.demo?(portOf(g)?.platform||null):null,aliases:g.aliases||[],available:!!g.demo||isFile(g.path),sgdbId:g.sgdbId||null,igdbId:g.igdbId||null,syncNeeded:!!g.bindings?.[config.account]&&(g.applied?.[config.account]!==signature(g)||!inSteamNow(g)),steamFound:inSteamNow(g)});
  function readSteamSnapshot(){try{const f=path.join(config.steamDir,'userdata',config.account,'config','shortcuts.vdf');steamSnapshot=fs.existsSync(f)?shortcutInfo(parseVDF(fs.readFileSync(f))):[];steamSnapshotAt=fs.existsSync(f)?fs.statSync(f).mtimeMs:0;}catch{steamSnapshot=[];steamSnapshotAt=0;}}
  // Adicionado com a Steam aberta: a Steam só grava o shortcuts.vdf depois. Até lá o jogo conta como "na Steam".
  let steamSnapshotAt=0;const inSteamNow=g=>{const id=g.bindings?.[config.account];if(!id)return false;if(steamSnapshot.some(e=>e.appId===id))return true;const at=Number(g.liveAdded?.[config.account]||0);return at>0&&steamSnapshotAt<at;};
@@ -1157,6 +1157,69 @@ const nglBackend=createNglBackend({dataVersion:()=>{try{return dataVersion;}catc
     return n;
    }catch{return 0;}finally{autoEnrichBusy=false;}
   }
+
+  // Atalhos externos convertidos para o cat?logo do Dante: guarda origem para permitir restaura??o.
+  const externalOriginPath=()=>path.join(dataDir,'steam-external-origin.json');
+  const externalOriginStore=()=>json(externalOriginPath(),{});
+  const stripQuotes=v=>String(v||'').trim().replace(/^"+|"+$/g,'');
+  const shortcutRawInfo=entry=>{const get=k=>{const f=(entry.node?.value||[]).find(x=>x.key===k);return typeof f?.value==='string'?f.value:'';};return {title:entry.title||'',exe:entry.exe||'',options:entry.options||'',startDir:get('StartDir'),icon:get('icon')};};
+  const externalLocked=g=>!!g&&g.steamShortcutLocked?.[config.account]===Number(g.bindings?.[config.account]);
+  async function convertExternalShortcut(id){
+   if(!config.steamDir||!config.account)throw Error('Escolha a pasta da Steam e um perfil primeiro.');
+   const g=getGame(id);if(!externalLocked(g))throw Error('Este atalho n?o est? no modo externo.');
+   const appId=Number(g.bindings[config.account])>>>0;
+   readSteamSnapshot();
+   const entry=steamSnapshot.find(e=>Number(e.appId)>>>0===appId);
+   if(!entry)throw Error('Atalho n?o encontrado na conta Steam selecionada. Feche a Steam para salvar os atalhos e tente novamente.');
+   const base=path.join(config.steamDir,'userdata',config.account,'config'),file=path.join(base,'shortcuts.vdf'),grid=path.join(base,'grid');
+   const backupDir=path.join(dataDir,'backups','external-conversions',config.account,Date.now()+'-'+appId+'-'+g.id);
+   try{fs.mkdirSync(path.join(backupDir,'grid'),{recursive:true});}catch{}
+   if(fs.existsSync(file))atomic(path.join(backupDir,'shortcuts.vdf'),fs.readFileSync(file));
+   try{for(const name of fs.readdirSync(grid))if(name.toLowerCase().startsWith(String(appId)))fs.copyFileSync(path.join(grid,name),path.join(backupDir,'grid',name));}catch{}
+   const raw=shortcutRawInfo(entry);
+   const origin={appId,gameId:g.id,title:raw.title,exe:raw.exe,startDir:raw.startDir,options:raw.options,icon:raw.icon,backupDir,convertedAt:new Date().toISOString()};
+   const store=externalOriginStore();store[config.account]||={};store[config.account][String(appId)]=origin;save(externalOriginPath(),store);
+   g.externalShortcutOrigin={...(g.externalShortcutOrigin||{}),[config.account]:{appId,backupDir,convertedAt:origin.convertedAt}};
+   if(g.steamShortcutLocked)delete g.steamShortcutLocked[config.account];
+   try{
+    const result=await sync([g.id],{restart:true,installIntegration:true,art:false});
+    return {...result,converted:true,appId};
+   }catch(e){
+    g.steamShortcutLocked={...(g.steamShortcutLocked||{}),[config.account]:appId};persist();throw e;
+   }
+  }
+  async function restoreExternalShortcut(id){
+   if(!config.steamDir||!config.account)throw Error('Escolha a pasta da Steam e um perfil primeiro.');
+   const g=getGame(id),appId=Number(g.bindings?.[config.account])>>>0;
+   const store=externalOriginStore(),origin=store?.[config.account]?.[String(appId)]||g.externalShortcutOrigin?.[config.account];
+   if(!origin)throw Error('Nenhum atalho original guardado para restaurar.');
+   const targetId=Number(origin.appId||appId)>>>0;
+   const exe=stripQuotes(origin.exe),startDir=stripQuotes(origin.startDir);
+   if(!exe)throw Error('O atalho original n?o tem execut?vel guardado.');
+   const title=String(origin.title||g.title||'');
+   const wasRunning=await win.running({fresh:true}).catch(()=>false);
+   if(wasRunning&&await liveReady()){
+    const script='(async()=>{const a=window.SteamClient&&window.SteamClient.Apps;if(!a)return false;const id='+targetId+';await a.SetShortcutName(id,'+JSON.stringify(title)+');await a.SetShortcutExe(id,'+JSON.stringify('"'+exe+'"')+');await a.SetShortcutStartDir(id,'+JSON.stringify('"'+startDir+'"')+');await a.SetShortcutLaunchOptions(id,'+JSON.stringify(String(origin.options||''))+');try{await a.SetShortcutIcon(id,'+JSON.stringify(origin.icon||'')+');}catch(e){}return true;})()';
+    const ok=await injector.evaluateShared(script);
+    if(ok!==true)throw Error('A Steam n?o confirmou a restaura??o do atalho.');
+   }else{
+    if(wasRunning)throw Error('Feche a Steam para restaurar o atalho original.');
+    const base=path.join(config.steamDir,'userdata',config.account,'config'),file=path.join(base,'shortcuts.vdf');
+    if(!fs.existsSync(file))throw Error('Arquivo de atalhos da Steam n?o encontrado.');
+    const before=fs.readFileSync(file);
+    atomic(path.join(dataDir,'backups','external-conversions',config.account,Date.now()+'-restore-'+targetId+'-shortcuts.vdf'),before);
+    const root=parseVDF(before);shortcuts(root);
+    upsert(root,{title,appId:targetId,launchOptions:String(origin.options||'')},exe,startDir,origin.icon||'');
+    const node=shortcutInfo(root).find(e=>e.appId===targetId);
+    if(!origin.icon&&node?.node)node.node.value=node.node.value.filter(f=>f.key!=='icon');
+    const encoded=encodeVDF(root);parseVDF(encoded);
+    commitSteamFiles([[file,encoded]],[],path.join(dataDir,'backups','artwork',config.account,Date.now()+'-restore'));
+   }
+   g.steamShortcutLocked={...(g.steamShortcutLocked||{}),[config.account]:targetId};
+   g.applied||={};g.applied[config.account]=signature(g);
+   persist();readSteamSnapshot();try{injector?.reload?.();}catch{}
+   return {message:'Atalho original restaurado na Steam.',appId:targetId};
+  }
  const duplicateMessage=d=>({serial:'Este jogo já está na coleção como "'+d.title+'" (mesmo código do disco).',identical:'Este arquivo é uma cópia idêntica de "'+d.title+'", que já está na coleção.',path:'Este arquivo já está na coleção como "'+d.title+'".',store:'Este jogo da loja já está na coleção como "'+d.title+'".',steam:'Este jogo já está na coleção como "'+d.title+'" (mesmo jogo da Steam).',port:'Esta é a pasta do console usada pelo port "'+d.title+'", que já está na coleção.'})[d.reason]||'Já está na coleção.';
  // Separa da lista da busca o que já está na coleção (inclusive por outro caminho) e cópias repetidas na própria busca.
  function splitDuplicates(items,existing){const fresh=[];for(const item of items){const dup=duplicateOf(db.games,item,{steamAppIdOf:steamAppIdFor,portOf});if(dup){if(dup.game.notInstalled&&item.store?.name&&isFile(item.path)){convertInstalled(dup.game,{store:item.store.name,storeName:item.store.label,id:item.store.id,namespace:item.store.namespace,appName:item.store.appName,url:item.store.url,needsLauncher:item.store.needsLauncher,launcherExe:item.store.launcherExe,path:item.path,root:item.gameRoot});persist();}if(!existing.some(e=>e.id===dup.game.id))existing.push({id:dup.game.id,title:dup.game.title,path:dup.game.path,hidden:!!dup.game.hidden,duplicate:dup.reason,file:item.path});continue;}const twin=duplicateOf(fresh.map(f=>({...f,profile:f.profile})),item);if(twin)continue;fresh.push(item);}return fresh;}
@@ -1236,13 +1299,13 @@ const virtualSharedScript=()=>'window.__TAIGA_VIRTUAL_UNINSTALLED_IDS__='+JSON.s
   for(const [n,v] of onFor)if(!v)made.delete(n);config.storeCollectionsMade=[...made];saveConfig();return {ok:true,on,collections:[...groups.keys()].filter(n=>onFor.get(n))};
  }
  const collectionNamesFor=g=>[config.preferences.autoCollection!==false?'Taiga Launcher':'',storeCollectionName(g)].filter(Boolean);
- async function syncLive(games,{remove=false,fallback=false}={}){
+ async function syncLive(games,{remove=false,fallback=false,withArt=true}={}){
   const grid=path.join(config.steamDir,'userdata',config.account,'config','grid'),script=liveScript(),results=[],failures=[],failedIds=[];
   for(const g of games){
    const previousId=Number(g.bindings?.[config.account])||0;let item;
    if(remove)item={appid:previousId,remove:true};
    else{const launch=steamLaunchFor(g),exe=launch.exe,art=[];let icon='';
-    for(const [kind,name] of Object.entries(g.art||{})){const src=path.join(dataDir,'art',path.basename(name));if(!isFile(src))continue;let bytes=fs.readFileSync(src),ext=imageType(bytes);
+    if(withArt)for(const [kind,name] of Object.entries(g.art||{})){const src=path.join(dataDir,'art',path.basename(name));if(!isFile(src))continue;let bytes=fs.readFileSync(src),ext=imageType(bytes);
      if(kind==='icon'){try{bytes=await iconBytes(bytes,iconResize);icon=path.join(grid,'taiga-'+(g.uuid||g.id)+'_icon.ico');atomic(icon,bytes);}catch{icon='';}continue;}
      const type={cover:0,hero:1,logo:2,wide:3}[kind];if(type===undefined)continue;bytes=await normalizeArt(bytes,kind);try{ext=imageType(bytes);}catch{continue;}if(!['png','jpg'].includes(ext))continue;art.push({type,ext,b64:bytes.toString('base64')});}
     if(!icon)icon=launcherIcon(grid);
@@ -1265,9 +1328,13 @@ const virtualSharedScript=()=>'window.__TAIGA_VIRTUAL_UNINSTALLED_IDS__='+JSON.s
  // criavam o mesmo atalho duas vezes.
  let syncChain=Promise.resolve();
  function sync(ids,opts={}){const run=syncChain.then(()=>syncNow(ids,opts));syncChain=run.catch(()=>{});return run;}
- async function syncNow(ids,{remove=false,restart=false,openSteam=false,installIntegration=true,adopt={},classic=false,dropCollection=false}={}){
+ async function syncNow(ids,{remove=false,restart=false,openSteam=false,installIntegration=true,adopt={},classic=false,dropCollection=false,art=true}={}){
   validatePaths(false);if(!Array.isArray(ids))throw Error('Seleção inválida.');const games=[...new Set(ids)].map(getGame);if(!games.length)throw Error('Selecione pelo menos um jogo.');
-   if(!remove&&games.some(g=>g.steamShortcutLocked?.[config.account]===Number(g.bindings?.[config.account])))throw Error('Este atalho j? existe na Steam e n?o ? alterado pelo Dante Launcher.');
+  const lockedNow=g=>!!g&&g.steamShortcutLocked?.[config.account]===Number(g.bindings?.[config.account]);
+  const lockedGames=!remove?games.filter(lockedNow):[];
+  if(lockedGames.length){let touched=false;for(const g of lockedGames){g.applied||={};const sig=signature(g);if(g.applied[config.account]!==sig){g.applied[config.account]=sig;touched=true;}}if(touched)persist();}
+  games.splice(0,games.length,...games.filter(g=>!lockedNow(g)));
+  if(!games.length)return {message:'Altera??es salvas no Dante Launcher. O atalho existente da Steam n?o foi modificado.',results:[],warnings:[],failedIds:[]};
   // Jogo recém-importado (Recomp) com enriquecimento pendente: aplica capa e ficha antes de gravar o atalho,
   // para o botão "Adicionar à Steam" não criar um atalho sem arte na janela entre a importação e o fundo.
   if(!remove){let touched=false;for(const g of games){const job=pendingFinish.get(g.id);if(!job)continue;try{await quickCover(g,job.choice);}catch{}try{if(job.choice)await providers.enrich(g,{igdb:job.choice.igdb,sgdb:job.choice.sgdb,free:job.choice.free});}catch{}// Mantém o trabalho de fundo (vínculo com a Steam, tamanho, tradução), só evita repetir a ficha.
@@ -1277,7 +1344,7 @@ const virtualSharedScript=()=>'window.__TAIGA_VIRTUAL_UNINSTALLED_IDS__='+JSON.s
   // Steam aberta com a integração: adiciona/atualiza direto na Steam, sem fechar nem reiniciar.
   // Se a Steam recusar algum jogo ao vivo, ele é gravado do jeito clássico: fecha, grava e reabre a Steam.
   let liveResult=null;
-  if(wasRunning&&!classic&&!Object.keys(adopt).length&&await liveReady()){liveResult=await syncLive(games,{remove,fallback:restart});if(!liveResult.failedIds.length)return liveResult;games.splice(0,games.length,...liveResult.failedIds.map(getGame));nglNote('Steam recusou ao vivo: '+liveResult.warnings.join(' · ')+', gravando com reinício.');}
+  if(wasRunning&&!classic&&!Object.keys(adopt).length&&await liveReady()){liveResult=await syncLive(games,{remove,fallback:restart,withArt:art});if(!liveResult.failedIds.length)return liveResult;games.splice(0,games.length,...liveResult.failedIds.map(getGame));nglNote('Steam recusou ao vivo: '+liveResult.warnings.join(' · ')+', gravando com reinício.');}
   if(wasRunning&&!restart)throw Error('Feche a Steam pelo menu Steam > Sair ou marque a opção de reinício.');
   if(wasRunning)await win.stopSteam(config.steamDir);if(await win.running({fresh:true}))throw Error('Steam ainda aberta.');
   const base=path.join(config.steamDir,'userdata',config.account,'config'),file=path.join(base,'shortcuts.vdf'),grid=path.join(base,'grid');
@@ -1733,7 +1800,7 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
      if(typeof body.id!=='string'||!body.id)throw Error('Tema inválido.');
      return send(await themes.uninstall(body.id));
     }
-    if(route==='/api/native-art-apply'){const g=getGame(body.id);if(!g.native||g.account!==config.account)throw Error('Reabra a biblioteca da conta selecionada.');validatePaths(false);const grid=path.join(config.steamDir,'userdata',config.account,'config/grid'),writes=[];for(const [kind,name] of Object.entries(g.art||{})){const suffix={cover:'p',wide:'',hero:'_hero',logo:'_logo',icon:'_icon'}[kind];if(suffix===undefined)continue;let bytes=fs.readFileSync(path.join(dataDir,'art',path.basename(name))),ext=imageType(bytes);if(kind==='icon'){bytes=await iconBytes(bytes,iconResize);ext='ico';}else{bytes=await normalizeArt(bytes,kind);ext=imageType(bytes);}writes.push([path.join(grid,g.appId+suffix+'.'+ext),bytes]);}if(!writes.length)throw Error('Escolha uma arte primeiro.');const wasRunning=await win.running();if(wasRunning){const active=await win.activeAccount();if(active&&active!==config.account)throw Error('Selecione o perfil aberto na Steam antes de aplicar.');if(!body.restart)throw Error('Feche a Steam ou marque fechar e reabrir para aplicar.');await win.stopSteam(config.steamDir);}if(await win.running())throw Error('A Steam ainda está aberta.');const result=commitSteamFiles(writes,obsoleteArtwork(grid,writes.map(([f])=>f)),path.join(dataDir,'backups','native-art',config.account,Date.now().toString()));if(wasRunning&&body.restart)win.startSteam(config.steamDir,Number(config.steamDebugPort)||DEFAULT_DEBUG_PORT);return send({message:'Artes aplicadas. Confira na Steam.',result});}
+    if(route==='/api/native-art-apply'){const g=getGame(body.id);if(!g.native||g.account!==config.account)throw Error('Reabra a biblioteca da conta selecionada.');validatePaths(false);const grid=path.join(config.steamDir,'userdata',config.account,'config/grid'),writes=[];if(art)for(const [kind,name] of Object.entries(g.art||{})){const suffix={cover:'p',wide:'',hero:'_hero',logo:'_logo',icon:'_icon'}[kind];if(suffix===undefined)continue;let bytes=fs.readFileSync(path.join(dataDir,'art',path.basename(name))),ext=imageType(bytes);if(kind==='icon'){bytes=await iconBytes(bytes,iconResize);ext='ico';}else{bytes=await normalizeArt(bytes,kind);ext=imageType(bytes);}writes.push([path.join(grid,g.appId+suffix+'.'+ext),bytes]);}if(!writes.length)throw Error('Escolha uma arte primeiro.');const wasRunning=await win.running();if(wasRunning){const active=await win.activeAccount();if(active&&active!==config.account)throw Error('Selecione o perfil aberto na Steam antes de aplicar.');if(!body.restart)throw Error('Feche a Steam ou marque fechar e reabrir para aplicar.');await win.stopSteam(config.steamDir);}if(await win.running())throw Error('A Steam ainda está aberta.');const result=commitSteamFiles(writes,obsoleteArtwork(grid,writes.map(([f])=>f)),path.join(dataDir,'backups','native-art',config.account,Date.now().toString()));if(wasRunning&&body.restart)win.startSteam(config.steamDir,Number(config.steamDebugPort)||DEFAULT_DEBUG_PORT);return send({message:'Artes aplicadas. Confira na Steam.',result});}
     if(route==='/api/emulators-discover'){
      const roots=body.paths||defaultDiscoveryRoots(config,{appRoot:launcherExecutable?path.dirname(launcherExecutable):ROOT});const found=await inventory('emulators',roots);discoveryResult=found;const applied=applyDiscovery(config,found,{force:true});saveConfig();clearRetroArchCache();const moved=await reassignProfiles();return send({applied,moved:moved.changed,readyGames:moved.ready,...found});
     }
@@ -1927,6 +1994,16 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
     if(route==='/api/pick'){let paths=await picker(body.kind);if(/^steam/.test(body.kind))paths=await Promise.all(paths.map(p=>win.steamLocation(p)));if(body.kind==='art')paths.forEach(p=>pickedArts.add(p));return send({paths});}
     if(route==='/api/art-upload'){if(!pickedArts.has(body.path))throw Error('Selecione a imagem pelo botão do programa.');const stat=fs.statSync(body.path);if(!stat.isFile()||stat.size>16*1024*1024)throw Error('Use uma imagem de até 16 MB.');const bytes=fs.readFileSync(body.path),ext=imageType(bytes),name=digest(bytes)+'.'+ext;if(ext==='png'&&(bytes.length<24||!bytes.readUInt32BE(16)||!bytes.readUInt32BE(20)))throw Error('PNG inválido.');if(imageValidate)await imageValidate(bytes);atomic(path.join(dataDir,'art',name),bytes);uploadedArts.add(name);return send({name});}
     if(route==='/api/art-save'){const g=getGame(body.id),next={...g.art},pinned={...g.artPinned};if(!body.selections||typeof body.selections!=='object')throw Error('Seleção inválida.');for(const [kind,selection] of Object.entries(body.selections)){if(!['cover','hero','logo','icon','wide'].includes(kind))throw Error('Tipo de arte inválido.');if(typeof selection!=='string')throw Error('Seleção inválida.');if(selection===g.art?.[kind])continue;const choice=artChoices.get(selection);let name;if(choice&&choice.gameId===g.id&&choice.kind===kind)name=await providers.image(choice.url);else if(uploadedArts.has(selection))name=selection;else throw Error('Escolha uma imagem da galeria ou do computador.');if(kind!=='icon'&&name.endsWith('.ico'))throw Error('ICO pode ser usado somente no ícone.');next[kind]=name;pinned[kind]=true;}g.art=next;g.artPinned=pinned;persist();return send({message:'Artes escolhidas salvas. Atualize na Steam para aplicar.'});}
+    if(route==='/api/steam-shortcut-convert'){
+     if(!config.steamDir||!config.account)throw Error('Escolha a pasta da Steam e um perfil primeiro.');
+     const ids=(Array.isArray(body.ids)?body.ids:[body.id]).filter(Boolean),results=[],warnings=[];
+     for(const id of ids){try{results.push(await convertExternalShortcut(id));}catch(e){warnings.push(e.message);}}
+     if(!results.length&&warnings.length)throw Error(warnings[0]);
+     return send({message:results.length?results.length+' atalho(s) convertido(s) para o cat?logo do Dante Launcher.':'Nenhum atalho convertido.',results,warnings});
+    }
+    if(route==='/api/steam-shortcut-restore'){
+     return send(await restoreExternalShortcut(body.id));
+    }
     if(route==='/api/steam-shortcuts-refresh'){
     if(!config.steamDir||!config.account)throw Error('Escolha a pasta da Steam e um perfil primeiro.');
     const added=await autoEnrichNewShortcuts(true);

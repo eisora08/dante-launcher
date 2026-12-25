@@ -1644,5 +1644,12 @@
   "enrich.refreshHint": "Steam erneut nach au?erhalb von Dante hinzugef?gten Verkn?pfungen durchsuchen",
   "enrich.refreshing": "Steam-Verkn?pfungen werden gepr?ft?",
   "enrich.refreshDone": "{count} Verkn?pfung(en) automatisch verkn?pft.",
-  "enrich.refreshNone": "Keine neuen Steam-Verkn?pfungen gefunden."
+  "enrich.refreshNone": "Keine neuen Steam-Verkn?pfungen gefunden.",
+  "convert.title": "In Dante Launcher-Spiel umwandeln",
+  "convert.lead": "Diese Verkn?pfung wurde in Steam au?erhalb von Dante erstellt. Beim Fortfahren wird dieselbe Verkn?pfung (gleiche AppID und Sammlungen) aktualisiert, damit sie ?ber Dante Launcher startet ? mit Overlay, Spielzeit und normaler Synchronisierung.",
+  "convert.note": "Zuerst wird eine Sicherung der urspr?nglichen Verkn?pfung und ihrer Bilder gespeichert. Du kannst sie sp?ter im Spielmen? wiederherstellen.",
+  "convert.confirm": "Umwandeln und aktualisieren",
+  "convert.working": "Verkn?pfung wird umgewandelt?",
+  "convert.restore": "Urspr?ngliche Verkn?pfung wiederherstellen",
+  "convert.restoring": "Verkn?pfung wird wiederhergestellt?"
 }

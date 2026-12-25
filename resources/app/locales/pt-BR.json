@@ -1644,5 +1644,12 @@
   "enrich.refreshHint": "Procurar novamente na Steam atalhos adicionados fora do Dante",
   "enrich.refreshing": "Verificando atalhos da Steam?",
   "enrich.refreshDone": "{count} atalho(s) vinculados automaticamente.",
-  "enrich.refreshNone": "Nenhum atalho novo da Steam encontrado."
+  "enrich.refreshNone": "Nenhum atalho novo da Steam encontrado.",
+  "convert.title": "Converter em jogo do Dante Launcher",
+  "convert.lead": "Este atalho foi criado na Steam fora do Dante. Ao continuar, o mesmo atalho (mesmo AppID e cole??es) ser? atualizado para abrir pelo Dante Launcher, com overlay, playtime e sincroniza??o normal.",
+  "convert.note": "Antes ? salva uma c?pia de seguran?a do atalho original e de suas artes. Voc? poder? restaur?-lo pelo menu do jogo.",
+  "convert.confirm": "Converter e atualizar",
+  "convert.working": "Convertendo atalho?",
+  "convert.restore": "Restaurar atalho original",
+  "convert.restoring": "Restaurando atalho?"
 }
