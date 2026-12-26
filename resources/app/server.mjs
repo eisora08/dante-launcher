@@ -744,7 +744,7 @@ const tools=createTools({log:m=>nglNote('[tools] '+m)});
  // Depois de montadas, as cartas ficam salvas no jogo e não mudam mais (nada é refeito a cada abertura da página). Só
  // um conjunto vazio tenta de novo (uma vez por dia), e um conjunto feito só com imagens locais tenta achar personagens
  // ou conquistas uma vez por semana.
- function ensureCards(g){const set=g.cardSet,age=set?Date.now()-set.at:Infinity;if(set&&set.v===2&&(set.items?.length?(set.source!=='scenes'||age<7*86400000):age<86400000))return Promise.resolve(set);if(cardJobs.has(g.id))return cardJobs.get(g.id);
+ function ensureCards(g){const set=g.cardSet,age=set?Date.now()-set.at:Infinity;const hasMedia=()=>!!(g.media?.length||g.art?.hero||g.art?.wide||g.art?.cover||g.art?.logo||g.art?.icon);if(set&&set.v===2&&(set.items?.length?(set.source!=='scenes'||age<7*86400000):age<86400000&&!hasMedia()))return Promise.resolve(set);if(cardJobs.has(g.id))return cardJobs.get(g.id);
   const media=()=>[...(g.media||[]).map(m=>({file:path.basename(String(m.image||'')),name:g.title})),...['hero','wide','cover'].map(k=>g.art?.[k]?{file:path.basename(g.art[k]),name:g.title}:null).filter(Boolean)];
   const job=cardSet(g,{igAvailable:()=>providers.igAvailable?.(),ig:(q,e)=>providers.ig(q,e),image:url=>providers.image(url),achievements:async()=>(achievementManager.cached(g)||await achievementManager.get(g,{quiet:true}).catch(()=>null))?.achievements||[],media,platformIgdb:Number(platformOf(g)?.igdb)||0,artDir:path.join(dataDir,'art'),log:m=>nglNote(m)})
    .then(r=>{if(set?.items?.length&&!r.items.length)return set;g.cardSet={...r,v:2};if(r.items.length)nglNote('Cartas de '+g.title+': '+r.items.length+' ('+r.source+').');persist();return g.cardSet;}).catch(()=>set||null).finally(()=>cardJobs.delete(g.id));cardJobs.set(g.id,job);return job;}
@@ -1180,9 +1180,11 @@ const nglBackend=createNglBackend({dataVersion:()=>{try{return dataVersion;}catc
    const origin={appId,gameId:g.id,title:raw.title,exe:raw.exe,startDir:raw.startDir,options:raw.options,icon:raw.icon,backupDir,convertedAt:new Date().toISOString()};
    const store=externalOriginStore();store[config.account]||={};store[config.account][String(appId)]=origin;save(externalOriginPath(),store);
    g.externalShortcutOrigin={...(g.externalShortcutOrigin||{}),[config.account]:{appId,backupDir,convertedAt:origin.convertedAt}};
+   delete g.cardSet;
    if(g.steamShortcutLocked)delete g.steamShortcutLocked[config.account];
    try{
-    const result=await sync([g.id],{restart:true,installIntegration:true,art:false});
+    try{gameExtras.invalidate(g);}catch{}
+    const result=await sync([g.id],{restart:true,installIntegration:true});
     return {...result,converted:true,appId};
    }catch(e){
     g.steamShortcutLocked={...(g.steamShortcutLocked||{}),[config.account]:appId};persist();throw e;
@@ -1191,9 +1193,9 @@ const nglBackend=createNglBackend({dataVersion:()=>{try{return dataVersion;}catc
   async function restoreExternalShortcut(id){
    if(!config.steamDir||!config.account)throw Error('Escolha a pasta da Steam e um perfil primeiro.');
    const g=getGame(id),appId=Number(g.bindings?.[config.account])>>>0;
-   const store=externalOriginStore(),origin=store?.[config.account]?.[String(appId)]||g.externalShortcutOrigin?.[config.account];
+   const store=externalOriginStore(),accountStore=store?.[config.account]||{},origin=accountStore[String(appId)]||Object.values(accountStore).find(o=>o?.gameId===g.id)||g.externalShortcutOrigin?.[config.account];
    if(!origin)throw Error('Nenhum atalho original guardado para restaurar.');
-   const targetId=Number(origin.appId||appId)>>>0;
+   const targetId=(appId||Number(origin.appId||0))>>>0;
    const exe=stripQuotes(origin.exe),startDir=stripQuotes(origin.startDir);
    if(!exe)throw Error('O atalho original n?o tem execut?vel guardado.');
    const title=String(origin.title||g.title||'');
@@ -2124,9 +2126,9 @@ if(req.method==='GET'&&route==='/api/dante-theme-catalog'){
      // O AppID da Steam só é conhecido agora: o mesmo jogo já na coleção (outra loja/pasta) não entra duas vezes.
      const merged=[];for(const id of [...ids]){const g=db.games.find(x=>x.id===id);if(!g||g.bindings?.[config.account])continue;const sid=steamAppIdFor(g),twin=sid&&db.games.find(o=>o!==g&&!o.demo&&!o.native&&!o.hidden&&['pc','store','custom'].includes(o.profile)&&steamAppIdFor(o)===sid);if(twin){db.games.splice(db.games.indexOf(g),1);ids.splice(ids.indexOf(id),1);merged.push(twin.title);nglNote('Importação: '+g.title+' já estava na coleção como '+twin.title+'; não foi duplicado.');}}
      persist();const steam=ids.length?await autoAddToSteam(ids):null;try{injector?.reload?.();}catch{}setTimeout(()=>refreshSteamLive(),20000).unref?.();
-     for(const id of ids){const job=null;const g=db.games.find(x=>x.id===id);if(g?.gameRoot&&['pc','ps3','vita3k','shadps4'].includes(g.profile)&&!g.installedBytes)inventory('size',[g.gameRoot]).then(r=>{const sz=r.items[0];if(sz){g.installedBytes=sz.bytes;g.gameRoot=sz.root;g.sizeBasis='Arquivos da pasta do jogo, medidos em '+sz.at;g.sizeMeasuredAt=sz.at;persist();}}).catch(()=>{});}
+     for(const id of ids){const job=null;const g=db.games.find(x=>x.id===id);if(g?.gameRoot&&['pc','ps3','vita3k','shadps4'].includes(g.profile)&&!g.installedBytes)inventory('size',[g.gameRoot]).then(r=>{const sz=r.items[0];if(sz){const before=signature(g);g.installedBytes=sz.bytes;g.gameRoot=sz.root;g.sizeBasis='Arquivos da pasta do jogo, medidos em '+sz.at;g.sizeMeasuredAt=sz.at;const acc=config.account;if(acc&&g.bindings?.[acc]&&g.applied?.[acc]===before)g.applied[acc]=signature(g);persist();}}).catch(()=>{});}
      return send({steam,merged});}
-    if(route==='/api/game-size'){const g=getGame(body.id);if(g.native||g.demo)throw Error('Selecione um jogo com arquivo local.');const result=await inventory('size',[body.path||g.gameRoot]);if(!result.items[0])throw Error(result.errors[0]?.message||'Não foi possível medir a pasta.');const size=result.items[0];g.installedBytes=size.bytes;g.gameRoot=size.root;g.sizeBasis='Arquivos da pasta do jogo, medidos em '+size.at;g.sizeMeasuredAt=size.at;persist();return send({message:'Tamanho da pasta atualizado.',size});}
+    if(route==='/api/game-size'){const g=getGame(body.id);if(g.native||g.demo)throw Error('Selecione um jogo com arquivo local.');const result=await inventory('size',[body.path||g.gameRoot]);if(!result.items[0])throw Error(result.errors[0]?.message||'Não foi possível medir a pasta.');const size=result.items[0];const before=signature(g);g.installedBytes=size.bytes;g.gameRoot=size.root;g.sizeBasis='Arquivos da pasta do jogo, medidos em '+size.at;g.sizeMeasuredAt=size.at;const acc=config.account;if(acc&&g.bindings?.[acc]&&g.applied?.[acc]===before)g.applied[acc]=signature(g);persist();return send({message:'Tamanho da pasta atualizado.',size});}
     // Tempo de jogo: lê Steam + Dante; grava só a diferença para o total pedido.
     if(route==='/api/game-playtime'){const g=getGame(body.id);const minutes=Math.round(Number(body.minutes));if(!Number.isFinite(minutes)||minutes<0||minutes>60*24*365*50)throw Error('Tempo de jogo inválido.');const mode=body.mode==='steam'?'steam':null,sid=Number(g.bindings?.[config.account])>>>0,oldLegacy=Number(g.legacyPlaytime)||0,current=Math.round((Number(nglBackend.playtimeFor({shortcut_app_id:String(sid)}).seconds_forever)||0)/60),base=g.playtimeMode==='steam'?current:Math.max(0,current-oldLegacy),legacy=mode==='steam'?0:Math.max(0,minutes-base);if(legacy>0)g.legacyPlaytime=legacy;else delete g.legacyPlaytime;if(mode==='steam')g.playtimeMode='steam';else delete g.playtimeMode;persist();return send({message:'Tempo de jogo atualizado.',minutes:minutes,mode:mode||'auto',legacyPlaytime:legacy});}
     if(route==='/api/launch'){

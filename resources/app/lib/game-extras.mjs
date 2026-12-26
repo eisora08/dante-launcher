@@ -109,5 +109,6 @@ export function createGameExtras({cacheDir, ig, igAvailable = () => true, image,
    return {videos: [], shots: [], similar: [], pending: true};
   },
   async wait(g, opts, ms = 4000) { this.get(g, opts); const job = pending.get(g.uuid || g.id); if (job) await Promise.race([job, new Promise(r => setTimeout(r, ms))]); return this.get(g, opts); },
+  invalidate(g) { misses.delete(g.uuid || g.id); },
  };
 }

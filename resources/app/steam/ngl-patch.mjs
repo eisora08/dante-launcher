@@ -926,6 +926,36 @@ const PATCHES = [
     replace: 'tc.observe(e.body,{childList:!0,subtree:!0,characterData:!0,attributes:!0,attributeFilter:["class","data-appid","data-app-id"]})',
   },
   {
+    // Dante virtual AppIDs (1.9B-1.999B) are backed by the live Dante database, not Steam.
+    // Do not serve the 90-day localStorage game metadata cache; otherwise edits and
+    // converted shortcuts keep showing the stale name/description until the cache expires.
+    name: 'skip local cache for virtual game metadata',
+    find: 'delete qt[n]}let a=Ot(vA(e,t),_t.gameMetadata,pt.gameMetadata);',
+    replace: 'delete qt[n]}if(Number(e)>=1900000000&&Number(e)<=1999999999)return null;let a=Ot(vA(e,t),_t.gameMetadata,pt.gameMetadata);',
+  },
+  {
+    // Virtual news items are generated from game metadata. Clear their cached
+    // events when the catalog refreshes so a renamed game does not keep the old title.
+    name: 'clear virtual news cache on refresh',
+    find: 'function gy(){for(let e of Object.keys(qt))delete qt[e];uy.clear(),my.clear(),py.clear()}',
+    replace: 'function gy(){for(let e of Object.keys(qt))delete qt[e];uy.clear(),my.clear(),py.clear();let n=new Set;for(let i of Object.values(te)){let a=Number(i);a>=1900000000&&a<=1999999999&&n.add(String(a))}n.size&&Q2(n)}',
+  },
+  {
+    // Do not reuse the local events cache for virtual AppIDs; their metadata
+    // is live and the synthetic item must always be rebuilt from fresh data.
+    name: 'skip local events cache for virtual games',
+    find: 'function bo(e,t=Ae()||"english",n){let i=VP(e,t,n),a=X2(e,t,i),o=Ot(a,_t.news,pt.news),r=N_.peek(a),s=[...r||[],...o?.data||[]].filter(c=>R_(c,t));return{data:Id(e,t,rl(sl(e,s)),n),fresh:!!((o?.fresh||r!==null)&&s.length>0)}}',
+    replace: 'function bo(e,t=Ae()||"english",n){if(Number(e)>=1900000000&&Number(e)<=1999999999)return{data:[],fresh:!1};let i=VP(e,t,n),a=X2(e,t,i),o=Ot(a,_t.news,pt.news),r=N_.peek(a),s=[...r||[],...o?.data||[]].filter(c=>R_(c,t));return{data:Id(e,t,rl(sl(e,s)),n),fresh:!!((o?.fresh||r!==null)&&s.length>0)}}',
+  },
+  {
+    // Keep polling game extras while the server is still fetching IGDB data.
+    // Previously this retried only once, so slow IGDB responses left Images and
+    // "If you like this game" missing until Steam was restarted.
+    name: 'retry pending game extras',
+    find: 'i.data?.pending&&!i.retried&&(i.retried=!0,setTimeout(()=>{ox(e,!0)},2500))',
+    replace: 'i.data?.pending&&(i.retries=(i.retries||0)+1)<8&&(i.retried=!0,setTimeout(()=>{ox(e,!0)},2500))',
+  },
+  {
     // Fallback for switches that do not touch the watched attributes.
     name: 'install tick 100ms fallback',
     find: '(ea.has(pe(e)||0)||Date.now()-Jf>5e3)&&Yf())},1e3)',
