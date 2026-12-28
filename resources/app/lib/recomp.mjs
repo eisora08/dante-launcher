@@ -103,13 +103,37 @@ function searchable(app) {
   return normTitle([app.name, app.game, app.author, app.genre || '', (app.tags || []).join(' '), (app.features || []).join(' ')].join(' '));
 }
 
-export function createRecomp({ dataDir, log = () => {} }) {
+export function createRecomp({ dataDir, log = () => {}, server = '' }) {
   const dir = path.join(dataDir, 'cache', 'recomp');
   const catalogFile = path.join(dir, 'catalog.json');
   const metaFile = path.join(dir, 'catalog.meta.json');
+  const mirror = String(server || '').replace(/\/+$/, '');
 
   let cached = null; // { at, updated, etag, apps, origins }
   let inflight = null;
+
+  // Try the public origin first, then the Cloudflare mirror of the same file.
+  // A 304 only makes sense against the origin, where our ETag came from.
+  async function fetchJson(name, upstream, prev, etagKey, timeoutMs = 30000) {
+    const urls = [upstream];
+    if (mirror) urls.push(mirror + '/v1/recomp/' + name);
+    let last = null;
+    for (const url of urls) {
+      try {
+        const headers = { accept: 'application/json' };
+        if (etagKey && url === upstream && prev?.[etagKey]) headers['If-None-Match'] = prev[etagKey];
+        const res = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) });
+        if (res.status === 304 && prev) return { notModified: true, etag: prev[etagKey] || '' };
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        return { data, etag: res.headers.get('etag') || '' };
+      } catch (e) {
+        last = e;
+        log('recomp: ' + name + ' fallo (' + url + '): ' + e.message);
+      }
+    }
+    throw last || new Error('sin respuesta');
+  }
 
   function readDisk() {
     if (cached) return cached;
@@ -169,14 +193,13 @@ export function createRecomp({ dataDir, log = () => {} }) {
 
   async function fetchSupplement(prev) {
     try {
-      const headers = {};
-      if (prev?.supEtag) headers['If-None-Match'] = prev.supEtag;
-      const res = await fetch(SUPPLEMENT_URL, { headers, signal: AbortSignal.timeout(30000) });
-      if (res.status === 304 && prev?.supplement) return { apps: prev.supplement, etag: prev.supEtag || '' };
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const raw = await res.json();
-      const apps = (Array.isArray(raw.apps) ? raw.apps : []).map(pruneApp).filter((a) => a.id && a.name);
-      return { apps, etag: res.headers.get('etag') || '' };
+      const r = await fetchJson('supplement', SUPPLEMENT_URL, prev, 'supEtag');
+      if (r.notModified && prev?.supplement) return { apps: prev.supplement, etag: prev.supEtag || '' };
+      const raw = r.data;
+      const apps = (Array.isArray(raw?.apps) ? raw.apps : []).map(pruneApp).filter((a) => a.id && a.name);
+      if (!apps.length && prev?.supplement?.length) return { apps: prev.supplement, etag: prev.supEtag || '' };
+      if (prev?.supplement?.length && apps.length < prev.supplement.length * 0.5) return { apps: prev.supplement, etag: prev.supEtag || '' };
+      return { apps, etag: r.etag };
     } catch (e) {
       log('recomp: suplemento falló (' + e.message + ')');
       return { apps: prev?.supplement || [], etag: prev?.supEtag || '' };
@@ -187,13 +210,13 @@ export function createRecomp({ dataDir, log = () => {} }) {
   // endpoint the website's version rows read. Pruned to the headline score.
   async function fetchScores(prev) {
     try {
-      const res = await fetch(SCORES_URL, { signal: AbortSignal.timeout(30000) });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const j = await res.json();
+      const { data: j } = await fetchJson('scores', SCORES_URL, null, null);
       const out = {};
       for (const [id, s] of Object.entries(j?.pc || {})) {
         if (s && Number.isFinite(Number(s.score))) out[id] = { score: Number(s.score), all: Number(s.all) || 0, n: Number(s.n) || 0 };
       }
+      const prevN = prev?.scores ? Object.keys(prev.scores).length : 0;
+      if (!Object.keys(out).length || (prevN && Object.keys(out).length < prevN * 0.5)) return prev?.scores || null;
       return out;
     } catch (e) {
       log('recomp: scores falló (' + e.message + ')');
@@ -205,13 +228,13 @@ export function createRecomp({ dataDir, log = () => {} }) {
   // is its "Recommended" pick, mirroring the website's version list.
   async function fetchTrending(prev) {
     try {
-      const res = await fetch(TRENDING_URL, { signal: AbortSignal.timeout(30000) });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const j = await res.json();
+      const { data: j } = await fetchJson('trending', TRENDING_URL, null, null);
       const out = {};
       for (const e of (Array.isArray(j?.entries) ? j.entries : [])) {
         if (e && e.id && Number.isFinite(Number(e.rank))) out[e.id] = Number(e.rank);
       }
+      const prevN = prev?.trending ? Object.keys(prev.trending).length : 0;
+      if (!Object.keys(out).length || (prevN && Object.keys(out).length < prevN * 0.5)) return prev?.trending || null;
       return out;
     } catch (e) {
       log('recomp: trending falló (' + e.message + ')');
@@ -221,48 +244,46 @@ export function createRecomp({ dataDir, log = () => {} }) {
 
   async function download() {
     const prev = readDisk();
-    const headers = {};
-    if (prev?.etag) headers['If-None-Match'] = prev.etag;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 60000);
-    try {
-      const res = await fetch(URL, { headers, signal: controller.signal });
-      const sup = await fetchSupplement(prev);
-      const scores = await fetchScores(prev);
-      const trending = await fetchTrending(prev);
-      if (res.status === 304 && prev) {
-        prev.at = Date.now();
-        prev.supplement = sup.apps;
-        prev.supEtag = sup.etag;
-        prev.scores = scores;
-        prev.trending = trending;
-        writeDisk(prev);
-        cached = prev;
-        return prev;
-      }
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const raw = await res.json();
-      const origins = Array.isArray(raw.origins) ? raw.origins : [];
-      const apps = (raw.apps || []).map(pruneApp).filter((a) => a.id && a.name);
-      const bundle = {
-        at: Date.now(),
-        etag: res.headers.get('etag') || '',
-        updated: raw.updated || '',
-        origins,
-        apps,
-        supplement: sup.apps,
-        supEtag: sup.etag,
-        scores,
-        trending,
-      };
-      writeDisk(bundle);
-      cached = bundle;
-      const supAdded = sup.apps.filter((a) => !apps.some((p) => p.id === a.id)).length;
-      log('recomp: ' + apps.length + ' apps, ' + origins.length + ' origins, +' + supAdded + ' suplemento');
-      return bundle;
-    } finally {
-      clearTimeout(timer);
+    const [cat, sup, scores, trending] = await Promise.all([
+      fetchJson('catalog', URL, prev, 'etag', 60000),
+      fetchSupplement(prev),
+      fetchScores(prev),
+      fetchTrending(prev),
+    ]);
+    if (cat.notModified && prev) {
+      prev.at = Date.now();
+      prev.supplement = sup.apps;
+      prev.supEtag = sup.etag;
+      prev.scores = scores;
+      prev.trending = trending;
+      writeDisk(prev);
+      cached = prev;
+      return prev;
     }
+    const raw = cat.data;
+    if (!raw || !Array.isArray(raw.apps)) throw new Error('Catálogo vacío');
+    const origins = Array.isArray(raw.origins) ? raw.origins : [];
+    const apps = (raw.apps || []).map(pruneApp).filter((a) => a.id && a.name);
+    if (!apps.length) throw new Error('Catálogo vacío');
+    if (prev?.apps?.length && apps.length < prev.apps.length * 0.5) {
+      throw new Error('Catálogo truncado (' + apps.length + ' vs ' + prev.apps.length + ')');
+    }
+    const bundle = {
+      at: Date.now(),
+      etag: cat.etag || '',
+      updated: raw.updated || '',
+      origins,
+      apps,
+      supplement: sup.apps,
+      supEtag: sup.etag,
+      scores,
+      trending,
+    };
+    writeDisk(bundle);
+    cached = bundle;
+    const supAdded = sup.apps.filter((a) => !apps.some((p) => p.id === a.id)).length;
+    log('recomp: ' + apps.length + ' apps, ' + origins.length + ' origins, +' + supAdded + ' suplemento');
+    return bundle;
   }
 
   async function ensure(force = false) {

@@ -3,3 +3,10 @@ main = "src/index.js"
 compatibility_date = "2026-12-24"
 workers_dev = true
 preview_urls = false
+
+[[r2_buckets]]
+binding = "RECOMP"
+bucket_name = "dante-recomp-cache"
+
+[triggers]
+crons = ["0 */6 * * *"]

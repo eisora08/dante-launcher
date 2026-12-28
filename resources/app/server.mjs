@@ -188,7 +188,8 @@ export function createApp({dataDir=defaultDataDir(),port=48767,picker=win.pick,l
  // instalado (mesmo atalho da Steam, mesmas artes e tempo de jogo).
  const legendary=new Legendary({dataDir,log:m=>nglNote('[epic] '+m)});setLegendaryExe(legendary.exe);
 // Catálogo Recomp: só dados públicos (GPL-safe), cache de 6 h em cache/recomp.
-const recomp=createRecomp({dataDir,log:m=>nglNote('[recomp] '+m)});
+const launcherServer=(()=>{try{return String(JSON.parse(fs.readFileSync(path.join(ROOT,'package.json'),'utf8')).taigaServer||'');}catch{return '';}})();
+const recomp=createRecomp({dataDir,server:launcherServer,log:m=>nglNote('[recomp] '+m)});
 // Builds Recomp: release do GitHub, download streaming e extração ZIP.
 const recompDownloads=createRecompDownloads({dataDir,recomp,log:m=>nglNote('[recomp] '+m)});
 const recompReadmeCache=new Map();

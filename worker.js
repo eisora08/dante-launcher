@@ -58,6 +58,7 @@ export default {
    if (url.pathname === '/v1/igdb/characters' && request.method === 'POST') return await igdb(request, env, ctx, 'characters');
    const m = url.pathname.match(/^\/v1\/profiles\/(\d{17})$/);
    if (m) return await profiles(request, env, m[1]);
+   if (url.pathname.startsWith('/v1/recomp/') && request.method === 'GET') return await recompMirror(url.pathname.slice('/v1/recomp/'.length), env, ctx);
    if (url.pathname.startsWith('/v1/auth/') || url.pathname.startsWith('/v1/comments') || url.pathname.startsWith('/v1/admin')) return await comments(request, env, url);
   } catch (e) { return json({error: 'server', message: String(e && e.message || e).slice(0, 200)}, 500); }
   return json({error: 'not_found'}, 404);
@@ -99,6 +100,79 @@ async function shared(key, env, ctx, fetchOrigin) {
 // De vez em quando também tira o que passou de 90 dias, para o banco não crescer sem parar.
 // 0 = nada do cache de capas e dados vai para o banco (só o cache da borda, que é grátis e sem limite): o limite diário
 // de gravações da conta fica inteiro para os comentários. Para voltar a guardar, defina a variável CACHE_SAVE_RATE (0 a 1).
+// Espelho dos JSONs publicos do RecompLauncher. O launcher consulta estas rotas como fallback
+// quando recomplauncher.com falha ou some. O cache fica na borda e no D1 (o catalogo passa de
+// 1 MB, entao e dividido em partes na tabela cache). Atualiza a cada 6 h; se a origem cair,
+// serve a copia antiga em vez de devolver erro.
+const RECOMP_TTL = 6 * 60 * 60 * 1000;
+const RECOMP_CHUNK = 250000;
+const RECOMP_FILES = {
+ catalog: {path: 'pc-catalog.json', ok: j => j && Array.isArray(j.apps) && j.apps.length > 0},
+ supplement: {path: 'pc-catalog-web.json', ok: j => j && Array.isArray(j.apps)},
+ scores: {path: 'api/play.php?a=scores', ok: j => j && typeof j === 'object' && !Array.isArray(j)},
+ trending: {path: 'trending.json', ok: j => j && (Array.isArray(j) || Array.isArray(j.entries))},
+};
+async function recompRead(d, name) {
+ if (!d) return null;
+ try {
+  const meta = await d.prepare('SELECT v FROM cache WHERE k = ?').bind('r:' + name + ':m').first();
+  if (!meta) return null;
+  const info = JSON.parse(meta.v);
+  if (!info || !Number.isFinite(info.parts) || info.parts < 1 || info.parts > 100) return null;
+  let text = '';
+  for (let i = 0; i < info.parts; i++) {
+   const row = await d.prepare('SELECT v FROM cache WHERE k = ?').bind('r:' + name + ':' + i).first();
+   if (!row) return null;
+   text += row.v;
+  }
+  return text ? {text, at: Number(info.at) || 0} : null;
+ } catch { return null; }
+}
+async function recompSave(d, name, text, at) {
+ if (!d) return;
+ try {
+  const stmts = [d.prepare('DELETE FROM cache WHERE k LIKE ?').bind('r:' + name + ':%')];
+  const parts = Math.ceil(text.length / RECOMP_CHUNK);
+  for (let i = 0; i < parts; i++) {
+   const chunk = text.slice(i * RECOMP_CHUNK, (i + 1) * RECOMP_CHUNK);
+   stmts.push(d.prepare('INSERT OR REPLACE INTO cache (k, v, status, at) VALUES (?, ?, ?, ?)').bind('r:' + name + ':' + i, chunk, 200, at));
+  }
+  stmts.push(d.prepare('INSERT OR REPLACE INTO cache (k, v, status, at) VALUES (?, ?, ?, ?)').bind('r:' + name + ':m', JSON.stringify({at, parts}), 200, at));
+  await d.batch(stmts);
+ } catch {}
+}
+async function recompMirror(name, env, ctx) {
+ const file = RECOMP_FILES[name];
+ if (!file) return json({error: 'not_found'}, 404);
+ const edge = caches.default, edgeKey = new Request('https://cache.taiga-launcher/recomp/' + name);
+ const cached = await edge.match(edgeKey);
+ if (cached) return cached;
+ const headers = {'cache-control': 'public, max-age=300'};
+ const send = (text, source, ttl = 300) => {
+  const r = json(text, 200, {...headers, 'cache-control': 'public, max-age=' + ttl, 'x-taiga-cache': source});
+  if (ctx && ctx.waitUntil) ctx.waitUntil(edge.put(edgeKey, r.clone()));
+  return r;
+ };
+ const d = await db(env).catch(() => null);
+ const row = await recompRead(d, name);
+ if (row && Date.now() - row.at < RECOMP_TTL) return send(row.text, 'db');
+ try {
+  const res = await fetch('https://recomplauncher.com/' + file.path, {
+   headers: {'accept': 'application/json', 'user-agent': 'DanteLauncher/1.0 (+https://github.com/eisora08/dante-launcher)'},
+   signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) throw Error('HTTP ' + res.status);
+  const text = await res.text();
+  let parsed; try { parsed = JSON.parse(text); } catch { throw Error('json'); }
+  if (!file.ok(parsed)) throw Error('shape');
+  await recompSave(d, name, text, Date.now());
+  return send(text, 'origin');
+ } catch (e) {
+  if (row) return send(row.text, 'db-stale', 60);
+  return json({error: 'upstream', message: String(e && e.message || e).slice(0, 160)}, 502);
+ }
+}
+
 const SAVE_RATE = 0;
 async function saveCache(d, k, text, status) {
  const put = () => d.prepare('INSERT INTO cache (k, v, status, at) VALUES (?, ?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, status = excluded.status, at = excluded.at').bind(k, text, status, Date.now()).run();
