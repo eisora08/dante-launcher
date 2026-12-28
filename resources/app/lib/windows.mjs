@@ -1,11 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {execFile,spawn} from 'node:child_process';
+import {execFile,execFileSync,spawn} from 'node:child_process';
 import {promisify} from 'node:util';
 import {fileURLToPath} from 'node:url';
 const run=promisify(execFile),here=path.dirname(fileURLToPath(import.meta.url));
 export async function ps(code){if(process.platform!=='win32')throw Error('Esta operação requer Windows.');const {stdout}=await run('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(code,'utf16le').toString('base64')],{windowsHide:true,maxBuffer:4*1024*1024});return stdout.trim();}
 export async function detectSteam(){try{return await ps("(Get-ItemProperty 'HKCU:\\Software\\Valve\\Steam').SteamPath");}catch{return '';}}
+// Idioma do cliente Steam (string nativa do Steam, ex.: "spanish", "brazilian", "latam").
+// Lido do registro para que a interface injetada acompanhe o idioma da Steam mesmo quando o launcher esta em outro idioma.
+export function steamClientLanguage(){try{if(process.platform==='win32'){const out=execFileSync('reg.exe',['query','HKCU\\Software\\Valve\\Steam','/v','Language'],{encoding:'utf8',windowsHide:true,timeout:1500});const m=out.match(/Language\s+REG_SZ\s+([^\r\n]+)/i);if(m)return m[1].trim();}}catch{}return '';}
+export function taigaLanguageFromSteam(value){const l=String(value||'').toLowerCase().replace(/[_\s]+/g,'-');if(/^(spanish|latam|es)(-|$)/.test(l))return 'es';if(/^(brazilian|portuguese|pt)(-|$)/.test(l))return 'pt-BR';if(/^(french|fr)(-|$)/.test(l))return 'fr';if(/^(german|de)(-|$)/.test(l))return 'de';if(/^(english|en)(-|$)/.test(l))return 'en';return '';}
 export async function steamLocation(selected){let target=selected;if(path.extname(selected).toLowerCase()==='.lnk'){const literal=selected.replaceAll("'","''");target=await ps("(New-Object -ComObject WScript.Shell).CreateShortcut('"+literal+"').TargetPath");}if(fs.existsSync(target)&&fs.statSync(target).isDirectory())return target;if(path.basename(target).toLowerCase()!=='steam.exe')throw Error('Selecione a pasta da Steam, steam.exe ou um atalho para steam.exe.');return path.dirname(target);}
 // Steam aberta? Pelo tasklist (leve) em vez de um PowerShell inteiro; a resposta vale 3 s e pedidos juntos dividem a
 // mesma consulta. fresh: consulta agora (usado ao fechar/abrir a Steam).

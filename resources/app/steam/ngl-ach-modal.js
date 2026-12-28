@@ -6,7 +6,7 @@ async function wa(e,t){
   // too (Virtual Cottage 2), so the text check alone must not skip: only
   // bail when there is no Dante achievements section on the page at all.
   let n=Tt(e);if(!n||String(t.metadata_appid||t.appid)!==n.steamAppId)return;
-  try{if(!e.getElementById("gdl-achievements-section")&&[...e.querySelectorAll("span,div")].some(x=>!x.closest('[id^="gdl-"]')&&/You.ve unlocked \d+ \/ \d+|Pinned Achievements \(\d+\)/.test(x.textContent||"")))return;}catch(_){}
+  try{if(!e.getElementById("gdl-achievements-section")&&[...e.querySelectorAll("span,div")].some(x=>!x.closest('[id^="gdl-"]')&&/You.ve unlocked \d+ \/ \d+|Pinned Achievements \(\d+\)|Has desbloqueado \d+ \/ \d+|Logros fijados \(\d+\)|Você desbloqueou \d+ \/ \d+|Vous avez débloqué \d+ \/ \d+|Du hast \d+ von \d+/i.test(x.textContent||"")))return;}catch(_){}
   let i={};Dr.set(e,i);xg.add(e);
   let a=()=>Dr.get(e)===i&&!!(e.body&&!e.defaultView?.closed)&&ci(e,n);
   const rm=()=>{const m=e.getElementById("gdl-local-achievement-modal");if(m)(m.parentElement&&m.parentElement.classList.contains("_94dqu89EqN0-")?m.parentElement:m).remove();};
@@ -29,7 +29,7 @@ async function wa(e,t){
   const gpKnown=g=>g?.global_percent_known??gpOf(g)!=null;
   const rare=g=>{const p=gpOf(g);return p!=null&&gpKnown(g)&&p<10;};
   // Native row date: "Unlocked Dec 4, 2026, 01:31" (24h, zero-padded).
-  const date24=sec=>{const d=new Date(sec*1000);if(isNaN(d.getTime()))return"";const mo=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()],p=n=>String(n).padStart(2,"0");return`${mo} ${d.getDate()}, ${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`;};
+  const date24=sec=>{const d=new Date(sec*1000);if(isNaN(d.getTime()))return"";let mo="";try{mo=new Intl.DateTimeFormat(void 0,{month:"short"}).format(d).replace(/\.$/,"");}catch(_){mo=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()];}const p=n=>String(n).padStart(2,"0");return`${mo} ${d.getDate()}, ${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`;};
   const fill=(h,g,isL)=>{
     h=h.split("__TITLE__").join(esc(g.display_name||g.name||""));
     h=h.split("__DESC__").join(esc(g.description||""));
@@ -56,7 +56,9 @@ async function wa(e,t){
   const head=(txt,n)=>`<div class="JI70sNXU-F0- el0rQTeK5JM-"><span class="onLSYXBtvEU- oDEFTUumdv8-" style="--text-weight: var(--font-weight-heavy); --text-color: var(--color-text-body-description);">${esc(String(txt).toUpperCase())} (${n})</span></div>`;
   const rows=(un.length?head(v("unlocked_achievements","Unlocked achievements"),un.length)+un.map(g=>fill(__TAIGA_ACH_T__.rowU,g,false)).join(""):"")+(lk.length?head(v("locked_achievements","Locked achievements"),lk.length)+lk.map(g=>fill(__TAIGA_ACH_T__.rowL,g,true)).join(""):"");
   const rareUnlocked=ach.filter(g=>g.earned&&rare(g)).length;
-  const rareTxt=rareUnlocked?rareUnlocked+" rare":"";
+  const lang=String(typeof Ht==="function"?Ht():"english").toLowerCase();
+  const rareWord=({spanish:"raro",latam:"raro",brazilian:"rara",french:"rare",german:"selten",italian:"raro",portuguese:"rara"}[lang]||"rare");
+  const rareTxt=rareUnlocked?rareUnlocked+" "+rareWord:"";
   const pt=o.playtime||{},pfm=m=>{m=Math.max(0,Number(m)||0);return m>=60?(m/60).toFixed(1)+" h":m+" min";};
   const playTxt=pt.ok?E("Achievements_HeaderStats_Playtime_Label","Play time")+": "+pfm(pt.minutes_forever)+" · "+v("last_two_weeks","Last 2 weeks")+": "+pfm(pt.minutes_last_two_weeks):(o.minutes?E("Achievements_HeaderStats_Playtime_Label","Play time")+": "+pfm(o.minutes):"");
   let page=__TAIGA_ACH_T__.page
@@ -65,7 +67,7 @@ async function wa(e,t){
     .split("__HERO__").join(esc(r.heroImage||r.headerImage||""))
     .split("__ACH_LABEL__").join(esc(E("AppDetails_Achievements","Achievements")+": "+o.unlocked+" / "+o.total))
     .split("__PLAYTIME__").join(esc(playTxt))
-    .split("__UNLOCKED_LABEL__").join(esc(o.unlocked+"/"+o.total+" achievements unlocked")+' <span class="oDEFTUumdv8-" style="--text-color: var(--color-text-body-description);">('+pct+'%)</span>')
+    .split("__UNLOCKED_LABEL__").join(esc(v("achievements_unlocked","{unlocked} of {total} achievements unlocked",{unlocked:o.unlocked,total:o.total}))+' <span data-taiga-unlocked-label="1" class="oDEFTUumdv8-" style="--text-color: var(--color-text-body-description);">('+pct+'%)</span>')
     .split("__RARE__").join(rareTxt?'<span class="RIS7imY3rYQ- oDEFTUumdv8- hyh2usV4JzY-" style="--white-space: nowrap;">'+esc(rareTxt)+'</span>':"")
     .split("__GRID__").join(o.unlocked+"fr "+Math.max(0,o.total-o.unlocked)+"fr")
     .split("__ROWS__").join(rows);
@@ -77,7 +79,7 @@ async function wa(e,t){
   // rTzSEwIOQwQ-) FUERA de la card F0eRwJLT4Nw-, y award como flex item a la
   // izquierda del texto. Sin estilos propios: todo lo pinta el CSS de Steam.
   if(o.total>0&&o.unlocked>=o.total){
-   const labSpan=[...u.querySelectorAll("span")].find(s=>(s.textContent||"").includes("achievements unlocked"));
+   const labSpan=u.querySelector('span[data-taiga-unlocked-label="1"]');
    const card=labSpan?labSpan.closest(".F0eRwJLT4Nw-"):null;
    if(card&&card.parentElement){
     const starPath="M0.587033 11.2579L5.19606 9.85212C7.18647 9.24314 8.76501 7.75052 9.43443 5.83676L11.3101 0.476669C11.3336 0.404102 11.3734 0.344339 11.419 0.283155C11.4425 0.254698 11.4646 0.227663 11.494 0.199205C11.5632 0.138022 11.6426 0.0825266 11.7338 0.0498009C11.7617 0.0384177 11.797 0.0270346 11.8309 0.0227661C11.8824 0.0056914 11.9397 0 11.9971 0C12.0545 0 12.1118 0.0056914 12.1633 0.0227661C12.1972 0.0284577 12.2325 0.0398408 12.2604 0.0498009C12.3634 0.0882182 12.4488 0.143714 12.5179 0.214857C12.5517 0.241892 12.5752 0.27604 12.5988 0.308769C12.6326 0.35857 12.6621 0.414065 12.6841 0.473825L14.5598 5.83391C15.235 7.74771 16.8076 9.24187 18.8025 9.84928L23.4116 11.2551C23.7602 11.3604 24 11.6748 24 12.0291C24 12.3663 23.7823 12.6709 23.4571 12.7932L18.4185 14.6629C16.6458 15.3217 15.2557 16.6934 14.6098 18.4236L12.6944 23.529C12.6782 23.5717 12.6444 23.603 12.6209 23.6414C12.6061 23.6656 12.5929 23.6884 12.5752 23.7112C12.5458 23.7496 12.5164 23.7837 12.4781 23.815C12.4193 23.8677 12.3516 23.9132 12.2766 23.9445C12.231 23.9616 12.1854 23.9787 12.1398 23.9829L11.9912 24C11.9456 24 11.9 23.9943 11.8544 23.9829C11.8088 23.9772 11.7632 23.9602 11.7176 23.9445C11.6455 23.9132 11.5808 23.8691 11.5219 23.8179C11.4837 23.7851 11.4528 23.751 11.4219 23.7112C11.4013 23.6855 11.3866 23.6571 11.3704 23.6286C11.3498 23.5945 11.3204 23.5674 11.3071 23.529L9.39176 18.4236C8.74005 16.6919 7.34989 15.3204 5.57709 14.6629L0.53844 12.7932C0.211861 12.6709 6.89772e-06 12.3664 6.89772e-06 12.0291C-0.00146421 11.6777 0.232497 11.3618 0.587033 11.2579Z";

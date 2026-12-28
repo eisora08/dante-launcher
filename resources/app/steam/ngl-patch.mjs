@@ -33,6 +33,16 @@ const achSummaryWithRibbon=ribbonImg?achSummary.split("__TAIGA_RIBBON__").join(r
 // this appends a "What's New" section fed by Taiga's own release cache, with
 // an Update action for the newest release when it is newer than the build.
 const RECOMP_NEWS = `
+function __taigaRecompText(key){
+ var l=String(typeof Ht==="function"?Ht():"english").toLowerCase();
+ var d={
+  update:{english:"Update",spanish:"Actualizar",latam:"Actualizar",brazilian:"Atualizar",french:"Mettre à jour",german:"Aktualisieren"},
+  updated:{english:"Updated",spanish:"Actualizado",latam:"Actualizado",brazilian:"Atualizado",french:"À jour",german:"Aktualisiert"},
+  all:{english:"View all releases",spanish:"Ver todas las versiones",latam:"Ver todas las versiones",brazilian:"Ver todos os lançamentos",french:"Voir toutes les versions",german:"Alle Versionen anzeigen"},
+  beta:{english:"BETA",spanish:"BETA",latam:"BETA",brazilian:"BETA",french:"BÊTA",german:"BETA"}
+ };
+ return (d[key]&&d[key][l])||d[key].english;
+}
 function __taigaRecompSection(doc,ctx){
  try{
   if(!ctx||!ctx.shortcutAppId)return;
@@ -60,7 +70,7 @@ function __taigaRecompSection(doc,ctx){
    for(var i=0;i<list.length;i++){
     var rel=list[i];
     var ts=Date.parse(rel.published||"");
-    var label=(Number.isFinite(ts)?new Date(ts).toLocaleDateString(void 0,{month:"long",day:"numeric",year:"numeric"}):"").toUpperCase()+(rel.prerelease?" · BETA":"");
+    var label=(Number.isFinite(ts)?new Date(ts).toLocaleDateString(void 0,{month:"long",day:"numeric",year:"numeric"}):"").toUpperCase()+(rel.prerelease?" · "+__taigaRecompText("beta"):"");
     var day=makeDay(label);
     var card=Ft(doc,"div",cls(p.Event,p.PartnerEvent,"gdl-news-card","gdl-patch-note"));
     if(rel.url)card.setAttribute("data-gdl-open-url",rel.url);
@@ -82,7 +92,7 @@ function __taigaRecompSection(doc,ctx){
     var hasUpdate=i===0&&rel.tag&&(!data.installedTag||tag(rel.tag)!==tag(data.installedTag));
     if(hasUpdate){
      var up=Ft(doc,"button","gdl-load-more-activity");
-     up.type="button";up.textContent="Update";
+     up.type="button";up.textContent=__taigaRecompText("update");
      up.addEventListener("click",function(ev){ev.preventDefault();ev.stopPropagation();__taigaRecompUpdate(up,ctx);});
      body.appendChild(up);
     }
@@ -102,7 +112,7 @@ function __taigaRecompSection(doc,ctx){
     var row=Ft(doc,"div","gdl-load-more-row");
     row.setAttribute("data-taiga-recomp-news","");
     var more=Ft(doc,"button","gdl-load-more-activity");
-    more.type="button";more.textContent="View all releases";
+    more.type="button";more.textContent=__taigaRecompText("all");
     more.setAttribute("data-gdl-open-url","https://github.com/"+data.repo+"/releases");
     row.appendChild(more);
     frag.appendChild(row);
@@ -131,7 +141,7 @@ async function __taigaRecompUpdate(btn,ctx){
    var job=null;
    try{job=JSON.parse(await (0,ve.callable)("dante_recomp_job")({shortcut_app_id:ctx.shortcutAppId})||"{}");}catch(_){}
    if(job&&["resolving","downloading","extracting"].includes(job.status)){btn.textContent=job.percent?job.percent+"%":"…";setTimeout(poll,1500);return;}
-   btn.textContent="Updated";
+   btn.textContent=__taigaRecompText("updated");
   };
   setTimeout(poll,1200);
  }catch(_){btn.disabled=false;btn.textContent=label;}
@@ -176,7 +186,7 @@ function __taigaAchFill(doc,tip,slot){
  if(unlock>0||pct!=null&&isFinite(pct)){
   var foot=mk("div","icJTR-r-wDw- Bj8vGJI7AGo- oln6i1TGpO0- okfAhWg-xsA- PmISXgz3FoQ-");foot.style.cssText="--direction: column; --gap: var(--spacing-2);position:relative;z-index:1;";
   if(unlock>0){var s1=mk("span","oDEFTUumdv8-");s1.style.setProperty("--text-color","var(--color-text-body-subtitle)");s1.textContent=v("unlocked_on","Unlocked {date}",{date:__taigaAchDate(unlock)});foot.appendChild(s1);}
-  if(pct!=null&&isFinite(pct)){var s2=mk("span","oDEFTUumdv8-");s2.style.setProperty("--text-color","var(--color-text-body-subtitle)");if(rare)s2.style.setProperty("--text-color","var(--color-amber-10)");s2.textContent=v("players_have_achievement","{percent}% of players have this achievement",{percent:pct.toFixed(1)});foot.appendChild(s2);}
+  if(pct!=null&&isFinite(pct)){var s2=mk("span","oDEFTUumdv8-");s2.style.setProperty("--text-color","var(--color-text-body-subtitle)");if(rare)s2.style.setProperty("--text-color","var(--color-amber-10)");s2.textContent=pct.toFixed(1)+"% "+v("players_have_achievement","of players have this achievement");foot.appendChild(s2);}
   root.appendChild(foot);
  }
  tip.appendChild(root);
@@ -453,7 +463,7 @@ const PATCHES = [
     // nothing (non-Steam shortcuts), which is what Dante exists for.
     name: 'skip clone when native achievements section present',
     find: 'function Aa(e,t){if(!t||t.total<=0)return;let n=e.getElementById("gdl-achievements-section");if(!n)return;',
-    replace: 'function Aa(e,t){try{var _pg=Tt(e);if(_pg&&_pg.shortcutAppId&&typeof __taigaPostGameSection==="function")__taigaPostGameSection(e,{doc:e,shortcutAppId:_pg.shortcutAppId,steamAppId:_pg.steamAppId});}catch(_){}if(!t||t.total<=0)return;try{if([...e.querySelectorAll("span,div")].some(x=>!x.closest(\'[id^="gdl-"]\')&&/You.ve unlocked \\d+ \\/ \\d+|Pinned Achievements \\(\\d+\\)/.test(x.textContent||""))){e.getElementById("gdl-achievements-section")?.remove();return;}}catch(_){}let n=e.getElementById("gdl-achievements-section");if(!n)return;',
+    replace: 'function Aa(e,t){try{var _pg=Tt(e);if(_pg&&_pg.shortcutAppId&&typeof __taigaPostGameSection==="function")__taigaPostGameSection(e,{doc:e,shortcutAppId:_pg.shortcutAppId,steamAppId:_pg.steamAppId});}catch(_){}if(!t||t.total<=0)return;try{if([...e.querySelectorAll("span,div")].some(x=>!x.closest(\'[id^="gdl-"]\')&&/You.ve unlocked \\d+ \\/ \\d+|Pinned Achievements \\(\\d+\\)|Has desbloqueado \\d+ \\/ \\d+|Logros fijados \\(\\d+\\)|Você desbloqueou \\d+ \\/ \\d+|Vous avez débloqué \\d+ \\/ \\d+|Du hast \\d+ von \\d+/i.test(x.textContent||""))){e.getElementById("gdl-achievements-section")?.remove();return;}}catch(_){}let n=e.getElementById("gdl-achievements-section");if(!n)return;',
   },
   {
     // Full achievements page: same idea for the modal opened by the summary.
