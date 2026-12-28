@@ -172,6 +172,21 @@ Diese Plugins ermöglichen tiefere Steam-Integration und Bibliotheksfunktionen. 
 
 > LumaForge-Plugins sind Teil des LumaForge-Ökosystems, gepflegt von eisora08, und bleiben optional.
 
+### Was die LumaForge-Integration hinzufügt
+
+| | |
+|---|---|
+| <img src="docs/screenshots/lumaforge/lumaforge-integration.jpg" alt="LumaForge-Lua-Skript-Panel im Steam Store" width="100%"> | <img src="docs/screenshots/lumaforge/lumaforge-fixes.jpg" alt="LumaForge-Spiel-Fixes-Modal" width="100%"> |
+| **Lua-Skripte in Steam** — Lua-Skripte durchsuchen, installieren und anheften und Spiele mit „Add via LumaForge“ hinzufügen. | **Spiel-Fixes** — Fixes für kompatible Lua-Spiele direkt im Panel anwenden und verwalten. |
+| <img src="docs/screenshots/lumaforge/cloudsave-integration.jpg" alt="Cloud-Saves-Integration mit CloudRedirect" width="100%"> | <img src="docs/screenshots/lumaforge/lumaforge-version-manage.jpg" alt="LumaForge-Versionsverwaltung" width="100%"> |
+| **Cloud Saves** — Spielstände von Lua-Spielen per CloudRedirect mit Google Drive synchronisieren, inklusive Erfolge und Spielzeit. | **Versionskontrolle** — Version eines Lua-Spiels direkt aus Steam herunterladen, hochladen oder wechseln. |
+| <img src="docs/screenshots/lumaforge/recomp-catalog-integration.jpg" alt="Recomp-Katalog im Steam Store" width="100%"> | <img src="docs/screenshots/lumaforge/achievements-profile.jpg" alt="Erfolge und Aktivität im Steam-Profil" width="100%"> |
+| **Recomp-Katalog im Steam Store** — Katalog im Store durchsuchen und vollständige Spielseiten mit Versionen und Downloads öffnen. | **Erfolge und Aktivität im Profil** — integrierte Spiele zeigen Erfolge und aktuelle Aktivität im Steam-Profil. |
+| <img src="docs/screenshots/lumaforge/lua-downloader-modal.jpg" alt="LumaForge-Lua-Skript-Downloader-Modal" width="100%"> | <img src="docs/screenshots/lumaforge/recomp-game-details.jpg" alt="Recomp-Spielseite in Steam" width="100%"> |
+| **Lua-Skript-Downloader** — wähle einen Anbieter und lade das Lua-Paket eines Spiels in einem Steam-Modal herunter, mit Status, Limits und automatischem Manifest-Abruf. | **Recomp-Spielseiten** — vollständige Steam-Seiten für Recomp-Spiele mit Cover, Medien, Versionen, Anforderungen und Installieren- oder Aktualisieren-Aktionen. |
+| <img src="docs/screenshots/lumaforge/recent-activity-profile.jpg" alt="Aktuelle Aktivität im Steam-Profil" width="100%"> | |
+| **Aktuelle Aktivität im Profil** — aktuelle Aktivität integrierter Spiele erscheint im Steam-Profil wie bei nativen Spielen. | |
+
 ---
 
 ## 🎨 Hinweis zu Themes

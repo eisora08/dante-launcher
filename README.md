@@ -172,6 +172,21 @@ These plugins enable deeper Steam integration and library features. They are opt
 
 > LumaForge plugins are part of the LumaForge ecosystem, maintained by eisora08, and remain optional.
 
+### What the LumaForge integration adds
+
+| | |
+|---|---|
+| <img src="docs/screenshots/lumaforge/lumaforge-integration.jpg" alt="LumaForge Lua scripts panel inside the Steam store" width="100%"> | <img src="docs/screenshots/lumaforge/lumaforge-fixes.jpg" alt="LumaForge game fixes modal" width="100%"> |
+| **Lua scripts inside Steam** — browse, install and pin Lua scripts, and add games with the “Add via LumaForge” button. | **Game fixes** — apply and manage fixes for compatible Lua games from the panel. |
+| <img src="docs/screenshots/lumaforge/cloudsave-integration.jpg" alt="Cloud saves integration with CloudRedirect" width="100%"> | <img src="docs/screenshots/lumaforge/lumaforge-version-manage.jpg" alt="LumaForge version management" width="100%"> |
+| **Cloud saves** — sync Lua game saves with Google Drive through CloudRedirect, plus achievements and playtime stats. | **Version control** — download, upload or switch the version of a Lua game from Steam. |
+| <img src="docs/screenshots/lumaforge/recomp-catalog-integration.jpg" alt="Recomp catalog integrated into the Steam store" width="100%"> | <img src="docs/screenshots/lumaforge/achievements-profile.jpg" alt="Achievements and activity on the Steam profile" width="100%"> |
+| **Recomp catalog in the Steam store** — browse the catalog inside the store and open full game pages with versions and downloads. | **Profile achievements and activity** — integrated games show achievements and recent activity on your Steam profile. |
+| <img src="docs/screenshots/lumaforge/lua-downloader-modal.jpg" alt="LumaForge Lua script downloader modal" width="100%"> | <img src="docs/screenshots/lumaforge/recomp-game-details.jpg" alt="Recomp game page inside Steam" width="100%"> |
+| **Lua script downloader** — pick a provider and download a game's Lua package from a Steam modal, with status, limits and automatic manifest fetching. | **Recomp game pages** — full Steam pages for Recomp games with cover, media, versions, requirements and install or update actions. |
+| <img src="docs/screenshots/lumaforge/recent-activity-profile.jpg" alt="Recent activity on the Steam profile" width="100%"> | |
+| **Recent activity on your profile** — recent activity from integrated games shows on your Steam profile like native games. | |
+
 ---
 
 ## 🎨 Themes notice

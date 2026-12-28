@@ -172,6 +172,21 @@ Ces plugins activent une intégration Steam plus poussée et des fonctions de bi
 
 > Les plugins LumaForge font partie de l'écosystème LumaForge, maintenu par eisora08, et restent optionnels.
 
+### Ce que l’intégration LumaForge apporte
+
+| | |
+|---|---|
+| <img src="docs/screenshots/lumaforge/lumaforge-integration.jpg" alt="Panneau de scripts Lua LumaForge dans la boutique Steam" width="100%"> | <img src="docs/screenshots/lumaforge/lumaforge-fixes.jpg" alt="Fenêtre des fixes de jeux LumaForge" width="100%"> |
+| **Scripts Lua dans Steam** — parcourez, installez et épinglez des scripts Lua, et ajoutez des jeux avec le bouton « Add via LumaForge ». | **Fixes pour les jeux** — appliquez et gérez les fixes des jeux Lua compatibles depuis le panneau. |
+| <img src="docs/screenshots/lumaforge/cloudsave-integration.jpg" alt="Intégration des Cloud Saves avec CloudRedirect" width="100%"> | <img src="docs/screenshots/lumaforge/lumaforge-version-manage.jpg" alt="Gestion des versions LumaForge" width="100%"> |
+| **Cloud saves** — synchronisez les sauvegardes des jeux Lua avec Google Drive via CloudRedirect, ainsi que les succès et le temps de jeu. | **Contrôle des versions** — téléchargez, envoyez ou changez la version d’un jeu Lua depuis Steam. |
+| <img src="docs/screenshots/lumaforge/recomp-catalog-integration.jpg" alt="Catalogue Recomp intégré à la boutique Steam" width="100%"> | <img src="docs/screenshots/lumaforge/achievements-profile.jpg" alt="Succès et activité sur le profil Steam" width="100%"> |
+| **Catalogue Recomp dans la boutique Steam** — parcourez le catalogue dans la boutique et ouvrez des fiches complètes avec versions et téléchargements. | **Succès et activité sur le profil** — les jeux intégrés affichent leurs succès et leur activité récente sur votre profil Steam. |
+| <img src="docs/screenshots/lumaforge/lua-downloader-modal.jpg" alt="Fenêtre de téléchargement de scripts Lua LumaForge" width="100%"> | <img src="docs/screenshots/lumaforge/recomp-game-details.jpg" alt="Fiche de jeu Recomp dans Steam" width="100%"> |
+| **Téléchargeur de scripts Lua** — choisissez un fournisseur et téléchargez le paquet Lua d’un jeu depuis une fenêtre Steam, avec statut, limites et récupération automatique des manifests. | **Fiches de jeux Recomp** — pages Steam complètes pour les jeux Recomp avec jaquette, médias, versions, prérequis et installation ou mise à jour. |
+| <img src="docs/screenshots/lumaforge/recent-activity-profile.jpg" alt="Activité récente sur le profil Steam" width="100%"> | |
+| **Activité récente sur votre profil** — l’activité récente des jeux intégrés s’affiche sur votre profil Steam comme celle des jeux natifs. | |
+
 ---
 
 ## 🎨 Avis sur les thèmes
